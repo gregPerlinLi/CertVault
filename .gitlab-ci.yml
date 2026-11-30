@@ -394,9 +394,10 @@ image-sign:
   script:
     - |
       set -eu
+      # Fail loudly: a green job must mean the artifacts in Harbor are signed.
       if [ -z "${COSIGN_PRIVATE_KEY:-}" ]; then
-        echo "COSIGN_PRIVATE_KEY 未配置，跳过签名。"
-        exit 0
+        echo "COSIGN_PRIVATE_KEY 未配置（或该分支不是 protected，读不到 Protected 变量），无法签名。" >&2
+        exit 1
       fi
 
       cosign version
@@ -451,9 +452,17 @@ image-sign:
       : "${CHART_DIGEST:?helm-build did not export CHART_DIGEST}"
       echo "Signing chart ${VERSION} (${CHART_DIGEST})"
       sign "${HARBORHOST}/certvault/certvault-helm@${CHART_DIGEST}"
+
+      echo "Verifying signatures in ${HARBORHOST}"
+      cosign public-key --key cosign.key > cosign.pub
+      for ref in "${HARBORHOST}/certvault/certvault@${IMAGE_DIGEST}" \
+                 "${HARBORHOST}/certvault/certvault-helm@${CHART_DIGEST}"; do
+        cosign verify --key cosign.pub --insecure-ignore-tlog=true "${ref}" >/dev/null
+        echo "verified: ${ref}"
+      done
     - echo "VERSION=$VERSION" >> build.env
   after_script:
-    - rm -f cosign.key
+    - rm -f cosign.key cosign.pub
   artifacts:
     reports:
       dotenv: build.env
