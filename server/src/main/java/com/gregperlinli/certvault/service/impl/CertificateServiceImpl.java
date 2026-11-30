@@ -60,66 +60,31 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
         }
         QueryWrapper<Certificate> certificateQueryWrapper = new QueryWrapper<>();
-        if ( keyword == null || keyword.isEmpty() ) {
-            if ( Objects.equals(AccountTypeConstant.ADMIN.getAccountType(), user.getRole()) ) {
-                List<Object> uuids = caMapper.selectObjs(
-                        new QueryWrapper<Ca>()
-                                .select("uuid")
-                                .eq("owner", user.getId())
-                                .eq("deleted", false)
-                );
-                List<String> caUuids = uuids.stream().map(Object::toString).toList();
-                if ( caUuids.isEmpty() ) {
-                    throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The admin user does not have any CA.");
-                }
-                certificateQueryWrapper.or()
-                        .in("ca_uuid", caUuids)
-                        .eq("deleted", false);
-            } else if ( Objects.equals(AccountTypeConstant.SUPERADMIN.getAccountType(), user.getRole()) ) {
-                certificateQueryWrapper.eq("deleted", false);
-            } else {
-                certificateQueryWrapper.eq("owner", user.getId())
-                        .eq("deleted", false);
-            }
-        } else {
-            if ( Objects.equals( AccountTypeConstant.ADMIN.getAccountType(), user.getRole() ) ) {
-                List<Object> uuids = caMapper.selectObjs(
-                        new QueryWrapper<Ca>()
-                                .select("uuid")
-                                .eq("owner", user.getId())
-                                .eq("deleted", false)
-                );
-                List<String> caUuids = uuids.stream().map(Object::toString).toList();
-                certificateQueryWrapper.and(wrapper -> wrapper
-                                .like("uuid", keyword)
-                                .or()
-                                .like("comment", keyword)
-                                .or()
-                                .like("ca_uuid", keyword)
-                                )
-                        .in("ca_uuid", caUuids)
-                        .eq("deleted", false);
-                if ( caUuids.isEmpty() ) {
-                    throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The admin user does not have any CA.");
-                }
-            } else if ( Objects.equals( AccountTypeConstant.SUPERADMIN.getAccountType(), user.getRole() ) ) {
-                certificateQueryWrapper.and(wrapper -> wrapper
-                                .like("uuid", keyword)
-                                .or()
-                                .like("comment", keyword)
-                                .or()
-                                .like("ca_uuid", keyword))
-                        .eq("deleted", false);
+        certificateQueryWrapper.eq("deleted", false);
+        if ( keyword != null && !keyword.isEmpty() ) {
+            certificateQueryWrapper.and(wrapper -> wrapper
+                    .like("uuid", keyword)
+                    .or()
+                    .like("comment", keyword)
+                    .or()
+                    .like("ca_uuid", keyword));
+        }
+        if ( Objects.equals(AccountTypeConstant.ADMIN.getAccountType(), user.getRole()) ) {
+            // ADMIN: own certificates plus certificates issued by CAs bound to the admin
+            List<String> boundCaUuids = caBindingService.list(new QueryWrapper<CaBinding>()
+                            .select("ca_uuid")
+                            .eq("uid", user.getId()))
+                    .stream().map(CaBinding::getCaUuid).toList();
+            if ( boundCaUuids.isEmpty() ) {
+                certificateQueryWrapper.eq("owner", user.getId());
             } else {
                 certificateQueryWrapper.and(wrapper -> wrapper
-                                .like("uuid", keyword)
-                                .or()
-                                .like("comment", keyword)
-                                .or()
-                                .like("ca_uuid", keyword))
                         .eq("owner", user.getId())
-                        .eq("deleted", false);
+                        .or()
+                        .in("ca_uuid", boundCaUuids));
             }
+        } else if ( !Objects.equals(AccountTypeConstant.SUPERADMIN.getAccountType(), user.getRole()) ) {
+            certificateQueryWrapper.eq("owner", user.getId());
         }
         if ( orderBy != null && !orderBy.isEmpty() ) {
             if ( isAsc == null ) {
@@ -417,7 +382,7 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                     Objects.equals( ca.getOwner(), user.getId() ) ||
                     user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
             ) {
-                GenResponse genResponse = SslCertGenerator.renewSslCertificate(new CertRenewRequest(EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), oldCertUuid, EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), certificate.getCert(), expiry, certificate.getComment()));
+                GenResponse genResponse = SslCertGenerator.renewSslCertificate(new CertRenewRequest(EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), oldCertUuid, EncryptAndDecryptUtils.decrypt(certificate.getPrivkey()), certificate.getCert(), expiry, certificate.getComment()));
                 certificate.setCert(genResponse.getCert());
                 certificate.setNotBefore(genResponse.getNotBefore());
                 certificate.setNotAfter(genResponse.getNotAfter());
