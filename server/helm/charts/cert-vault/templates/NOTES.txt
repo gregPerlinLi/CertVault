@@ -65,7 +65,12 @@ http://<your-certvault-url>:{{ .Values.service.ports.management }}{{ .Values.ser
 # OIDC Authentication                               #
 #####################################################
 
-OIDC authentication is enabled. You can log in using the configured OIDC providers.
+OIDC authentication is enabled with the following providers:
+{{- range $id, $p := (include "cert-vault.oidcProviders" . | fromYaml) }}
+  - {{ $p.name | default (title $id) }} ({{ $id }})
+{{- else }}
+  (none, set oidc.providers.<id>.enabled=true)
+{{- end }}
 {{- end }}
 
 For more information, please visit: https://github.com/gregPerlinLi/CertVault
