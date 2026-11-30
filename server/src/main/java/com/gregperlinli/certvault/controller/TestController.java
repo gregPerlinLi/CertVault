@@ -1,16 +1,13 @@
 package com.gregperlinli.certvault.controller;
 
-import com.gregperlinli.certvault.constant.GeneralConstant;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.TestDTO;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
 import com.gregperlinli.certvault.service.interfaces.ITestService;
 import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.Parameter;
-import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
-import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.context.annotation.Profile;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -23,6 +20,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @Tag(name = "Test Controller", description = "Server Testing API")
 @RestController
+@Profile("dev")
 @RequestMapping
 public class TestController {
 
@@ -103,35 +101,6 @@ public class TestController {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success patching",
                 testDTO);
-    }
-
-    /**
-     * BCrypt 加密测试接口
-     *
-     * @param password 需要加密的密码
-     * @param response 响应对象
-     * @return 加密结果
-     */
-    @Operation(
-            summary = "BCrypt Test",
-            description = "Test BCrypt Encryption",
-            responses = {
-                    @ApiResponse(responseCode = "200", description = "Request success"),
-                    @ApiResponse(responseCode = "400", description = "Request failed")
-            }
-    )
-    @GetMapping(value = "/api/v1/test/bcrypt/{password}")
-    public ResultVO<String> testBCrypt(@Parameter(name = "password", description = "Password need to be encrypted") @PathVariable("password") String password,
-                                       HttpServletResponse response) {
-        String result = testService.getBCryptedPassword(password);
-        if ( result != null ) {
-            return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
-                    "Request success",
-                    result);
-        }
-        response.setHeader(GeneralConstant.STATUS_CODE.getValue(),
-                String.valueOf(ResultStatusCodeConstant.FAILED.getResultCode()));
-        return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "Request failed");
     }
 
 }

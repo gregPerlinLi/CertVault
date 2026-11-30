@@ -21,6 +21,7 @@ import com.gregperlinli.certvault.utils.CertUtils;
 import com.gregperlinli.certvault.utils.EncryptAndDecryptUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.nio.charset.StandardCharsets;
 import java.time.LocalDateTime;
@@ -140,9 +141,10 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                     .eq("available", true)
                     .eq("deleted", false);
         } else {
-            caQueryWrapper.like("uuid", keyword)
-                    .or()
-                    .like("comment", keyword)
+            caQueryWrapper.and(wrapper -> wrapper.like("uuid", keyword)
+                            .or()
+                            .like("comment", keyword)
+                    )
                     .in("uuid", caBindings.stream().map(CaBinding::getCaUuid).toList())
                     .eq("available", true)
                     .eq("deleted", false);
@@ -355,11 +357,12 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         if ( currentCa == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The certificate does not exist.");
         }
+        boolean boundAndAvailable = currentCa.getAvailable() && caBindingService.exists( new QueryWrapper<CaBinding>()
+                .eq("ca_uuid", currentCa.getUuid())
+                .eq("uid", user.getId()) );
         if ( !Objects.equals( currentCa.getOwner(), user.getId() ) &&
-                !(caBindingService.exists( new QueryWrapper<CaBinding>()
-                                .eq("ca_uuid", currentCa.getParentCa())
-                                .eq("uid", user.getId())) ) &&
-                user.getRole() != AccountTypeConstant.SUPERADMIN.getAccountType()
+                !boundAndAvailable &&
+                !Objects.equals( user.getRole(), AccountTypeConstant.SUPERADMIN.getAccountType() )
         ) {
             throw new ParamValidateException(
                     ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The certificate is not yours."
@@ -510,6 +513,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ResponseCaDTO importCa(ImportCertDTO importCertDTO, String owner) throws Exception {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
@@ -574,6 +578,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     }
 
     @Override
+    @Transactional(rollbackFor = Exception.class)
     public ResponseCaDTO requestCa(RequestCertDTO requestCertDTO, String owner) throws Exception {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
@@ -650,7 +655,8 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         CaRenewRequest caRenewRequest = new CaRenewRequest(ca, expiry);
         if ( ca.getParentCa() != null ) {
             caQueryWrapper.clear();
-            caQueryWrapper.eq("uuid", ca.getParentCa());
+            caQueryWrapper.eq("uuid", ca.getParentCa())
+                    .eq("deleted", false);
             Ca parentCa = this.getOne(caQueryWrapper);
             if ( parentCa == null ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The parent CA does not exist.");

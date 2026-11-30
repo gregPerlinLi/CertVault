@@ -48,6 +48,13 @@ public class EncryptAndDecryptUtils {
     public void init() {
         publicKeyString = injectPublicKeyString;
         privateKeyString = injectPrivateKeyString;
+        try {
+            getPublicKeyFromBase64(publicKeyString);
+            getPrivateKeyFromBase64(privateKeyString);
+        } catch (Exception e) {
+            throw new IllegalStateException("Invalid encryption key configuration (encrypt.rsa.key.*). "
+                    + "Please provide valid BASE64 encoded RSA keys via SPRING_RSA_PUBLIC_KEY / SPRING_RSA_PRIVATE_KEY.", e);
+        }
     }
 
     /**

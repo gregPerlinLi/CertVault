@@ -358,6 +358,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             if ( Objects.equals( updateRoleDTO.getUsername(), requestUser ) ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "You cannot modify your own role.");
             }
+            if ( updateRoleDTO.getRole() < AccountTypeConstant.USER.getAccountType() || updateRoleDTO.getRole() > AccountTypeConstant.SUPERADMIN.getAccountType() ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Invalid role: " + updateRoleDTO.getRole());
+            }
         }
 
         // 2. Check for users that exist normally
@@ -389,19 +392,24 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 })
                 .toList();
 
-        // 5. Batch update
-        BatchProcessingUtils.batchProcess(userBatchList, BATCH_SIZE, (users) -> {
-            List<String> batchUsernames = users.stream()
-                    .map(User::getUsername)
-                    .toList();
+        // 5. Batch update, grouped by target role
+        Map<Integer, List<User>> usersByRole = userBatchList.stream()
+                .collect(Collectors.groupingBy(User::getRole));
+        for ( Map.Entry<Integer, List<User>> entry : usersByRole.entrySet() ) {
+            BatchProcessingUtils.batchProcess(entry.getValue(), BATCH_SIZE, (users) -> {
+                List<String> batchUsernames = users.stream()
+                        .map(User::getUsername)
+                        .toList();
 
-            UpdateWrapper<User> uw = new UpdateWrapper<>();
-            uw.in("username", batchUsernames)
-                    .set("role", userBatchList.get(0).getRole())
-                    .set("modified_at", LocalDateTime.now());
+                UpdateWrapper<User> uw = new UpdateWrapper<>();
+                uw.in("username", batchUsernames)
+                        .eq("deleted", false)
+                        .set("role", entry.getKey())
+                        .set("modified_at", LocalDateTime.now());
 
-            return update(uw);
-        });
+                return update(uw);
+            });
+        }
         return true;
     }
 

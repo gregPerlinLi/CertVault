@@ -5,15 +5,15 @@ spring:
   datasource:
     type: com.alibaba.druid.pool.DruidDataSource
     driver-class-name: ${SPRING_DATASOURCE_DRIVER:com.mysql.cj.jdbc.Driver}
-    url: ${SPRING_DATASOURCE_URL:jdbc:mysql://10.9.0.5:3306/cert_vault?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
+    url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME:cert_vault}
-    password: ${SPRING_DATASOURCE_PASSWORD:cert_2025_vault}
+    password: ${SPRING_DATASOURCE_PASSWORD}
   data:
     redis:
-      host: ${SPRING_REDIS_HOST:10.9.0.4}
+      host: ${SPRING_REDIS_HOST}
       port: ${SPRING_REDIS_PORT:6379}
       database: ${SPRING_REDIS_DATABASE:8}
-      password: ${SPRING_REDIS_PASSWORD:cert_2025_vault}
+      password: ${SPRING_REDIS_PASSWORD:}
       timeout: 30000
       client-type: lettuce
       lettuce:
@@ -38,7 +38,7 @@ spring:
         registration:
           oidc:
             client-id: cert-vault
-            client-secret: changeme
+            client-secret: ${OIDC_CLIENT_SECRET:}
             scope: openid,email,profile
             redirect-uri: "${SERVER_BASE_URL:http://127.0.0.1:1888}/api/v1/auth/oauth/callback/oidc"
             authorization-grant-type: authorization_code
@@ -61,7 +61,7 @@ geoip:
 
 logging:
   level:
-    com.gregperlinli.certvault: ${SPRING_LOGGING_LEVEL_COM_GREGPERLINLI_CERTVAULT:debug}
+    com.gregperlinli.certvault: ${SPRING_LOGGING_LEVEL_COM_GREGPERLINLI_CERTVAULT:info}
     org.springframework: ${SPRING_LOGGING_LEVEL_ORG_SPRINGFRAMEWORK:warn}
 
 management:
@@ -70,12 +70,12 @@ management:
   endpoints:
     web:
       exposure:
-        include: "*"
+        include: ${SPRING_MANAGEMENT_ENDPOINTS_INCLUDE:health,info,prometheus}
   endpoint:
     prometheus:
       access: unrestricted
     health:
-      show-details: always
+      show-details: ${SPRING_MANAGEMENT_HEALTH_SHOW_DETAILS:when-authorized}
   prometheus:
     metrics:
       export:
@@ -105,10 +105,10 @@ init:
     username: ${SUPERADMIN_USERNAME:superadmin}
     display-name: ${SUPERADMIN_DISPLAY_NAME:Default Superadmin}
     email: ${SUPERADMIN_EMAIL:superadmin@certvault.example}
-    password: ${SUPERADMIN_PASSWORD:CertVault@2025}
+    password: ${SUPERADMIN_PASSWORD:}
 
 encrypt:
   rsa:
     key:
-      public-key: ${SPRING_PUBLIC_KEY:MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCnj/4CyjvJNfqtB5JsPnOWb/ylG/BL58hdsfKWmwzUEma1YibR1JYzLnJPISAimeOBm7sGSaSu4e582qzeutSZtzTUNGI9k8gfHItYZyCwyveYqBG6c3dG4XOQa/Ge8pUo2zf19ZvghBL3IjvhRzLuffmPZ9Ok8UnhBlPGRyr1nQIDAQAB}
-      private-key: ${SPRING_PRIVATE_KEY:MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP/gLKO8k1+q0Hkmw+c5Zv/KUb8EvnyF2x8pabDNQSZrViJtHUljMuck8hICKZ44GbuwZJpK7h7nzarN661Jm3NNQ0Yj2TyB8ci1hnILDK95ioEbpzd0bhc5Br8Z7ylSjbN/X1m+CEEvciO+FHMu59+Y9n06TxSeEGU8ZHKvWdAgMBAAECgYAZLyEkVjTqJvzIKM0vC6vfvnEgd7SEFBAfVPF7BU7GSQW62UewXd09UAvKLNZhnPN+tWNErKjdyANKLKuyxi3Rtexf9CCrp7JWo7poYpOPfZ80e1UINU3HlIfWDQxD12ppy7VobblepA2tFjx12QrAs+42ygqt78khDa15sc3nWQJBAOmJlITXuqwoXX/8QXXhdEvgyVTg2tk4ySWS5/0Jtn2JFFZ0o2Q8oe2yc1TPsmzQOPImxVXbMiBDTLasB0Ivh2sCQQC3recmttsNhHVNuwJv0alPqmClb3gM3BITbTIoDKJy6M5yYgNSRiD5Vo6d0io9ZCvVjwqEtBiEBB1PBIvWkyEXAkEA4bc1sseHBsnkxMScyEBl1MioDr9dBkIaN5SrYCe5F9Abtgv5t/HaWBD342ry+rSttW2/oOHAquohBRVz1oZ1jQJAdtbbMV8phytmQe52+yXpp5OSiDcAs0FHqK4Dv4m9KR+bQsJLZ9Xby7bG+zFZBvNisP+lTIrBOdj3pYJJf4Ed7QJBAL+LiUx9TE9+M2H0PjxDPtIhIsQfz91VB8VbAtS+p5i2abfTKwv4Aq5ClcinRyQE0OkUzUvju7nsfCqHy32GNtw=}
+      public-key: ${SPRING_RSA_PUBLIC_KEY:${SPRING_PUBLIC_KEY}}
+      private-key: ${SPRING_RSA_PRIVATE_KEY:${SPRING_PRIVATE_KEY}}
