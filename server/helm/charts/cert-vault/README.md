@@ -105,6 +105,10 @@ The following table lists the configurable parameters of the CertVault chart and
 | `nodeAffinity`                              | Node Affinity configuration                                           | See `values.yaml`          |
 | `podAffinity`                               | Pod Affinity configuration                                            | See `values.yaml`          |
 
+### OIDC providers
+
+Only providers with `enabled: true` are rendered; removing or disabling a provider removes it on the next `helm upgrade`. The OIDC configuration and all passwords/keys are stored in a Secret, and the Deployment carries a checksum of it, so pods restart automatically whenever they change.
+
 ## Dependencies
 
 - **Redis**: Version `20.11.3` from [Bitnami Charts](https://charts.bitnami.com/bitnami).

@@ -3,10 +3,7 @@ kind: Service
 metadata:
   name: {{ include "cert-vault.fullname" . }}
   labels:
-    app.kubernetes.io/name: {{ include "cert-vault.name" . }}
-    helm.sh/chart: {{ include "cert-vault.chart" . }}
-    app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    {{- include "cert-vault.labels" . | nindent 4 }}
 spec:
   type: ClusterIP
   ports:
@@ -19,5 +16,4 @@ spec:
       protocol: TCP
       name: management
   selector:
-    app.kubernetes.io/name: {{ include "cert-vault.name" . }}
-    app.kubernetes.io/instance: {{ .Release.Name }}
+    {{- include "cert-vault.selectorLabels" . | nindent 4 }}
