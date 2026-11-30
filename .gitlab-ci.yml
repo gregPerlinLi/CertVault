@@ -283,6 +283,9 @@ docker-build-and-push:
       done
     - echo "============================ EXPORT IMAGE TAGS ============================="
     - echo "VERSION=$VERSION" >> build.env
+    # Digest of the annotated index; image-sign signs exactly this artifact.
+    - echo "IMAGE_DIGEST=$(docker buildx imagetools inspect ${HARBORHOST}/certvault/certvault:${VERSION} --format '{{.Manifest.Digest}}')" >> build.env
+    - cat build.env
   after_script:
     - echo "============================ CLEAN BUILD CACHE ============================="
     - docker buildx prune -a -f
@@ -319,7 +322,9 @@ helm-build:
     - 'sed -i "s/name: cert-vault/name: certvault-helm/g" cert-vault/Chart.yaml'
     - helm package cert-vault --version ${VERSION}
     - echo "=============================== PUSH CHARTS ================================"
-    - helm push certvault-helm-* oci://${HARBORHOST}/certvault
+    - helm push certvault-helm-* oci://${HARBORHOST}/certvault 2>&1 | tee push.log
+    - echo "CHART_DIGEST=$(awk '/^Digest:/ {print $2}' push.log)" >> build.env
+    - cat build.env
   artifacts:
     reports:
       dotenv: build.env
@@ -363,75 +368,93 @@ image-sign:
   stage: signing
   tags:
     - dev
+  needs:
+    - job: docker-build-and-push
+      artifacts: true
+    - job: helm-build
+      artifacts: true
   before_script:
-    - echo "============================ CHANGE APT MIRROR ============================="
-    - sed -i 's/http:\/\/archive.ubuntu.com/http:\/\/mirrors.gdut.edu.cn/g' /etc/apt/sources.list
-    - sed -i 's/http:\/\/security.ubuntu.com/http:\/\/mirrors.gdut.edu.cn/g' /etc/apt/sources.list
-    - apt update -y
-    - echo "======================== INSTALL REQUIRED TOOLS ============================"
-    - apt install curl jq skopeo -y
+    - |
+      # The base image has no CA bundle, so use the HTTP mirror to bootstrap.
+      cat > /etc/apt/sources.list <<'EOF'
+      deb http://mirrors.gdut.edu.cn/ubuntu/ jammy main restricted universe multiverse
+      deb http://mirrors.gdut.edu.cn/ubuntu/ jammy-updates main restricted universe multiverse
+      deb http://mirrors.gdut.edu.cn/ubuntu/ jammy-security main restricted universe multiverse
+      EOF
+    - |
+      # Only the cosign .deb is taken from Debian forky (cosign 3.x, statically
+      # linked); the pin keeps every other package on the Ubuntu base.
+      printf '%s\n' 'deb [trusted=yes] http://mirrors.gdut.edu.cn/debian forky main' \
+        > /etc/apt/sources.list.d/debian-forky.list
+      printf '%s\n' 'Package: *' 'Pin: release n=forky' 'Pin-Priority: 1' \
+        > /etc/apt/preferences.d/debian-forky
+    - apt-get update -y
+    - apt-get install -y --no-install-recommends ca-certificates
+    - cd /tmp && apt-get download -t forky cosign && dpkg -i cosign_*.deb && cd "${CI_PROJECT_DIR}"
   script:
-    - echo "================================= LOAD ENV ================================="
-    - env
-    - echo "VERSION=$VERSION"
-    - echo "============================== INSTALL COSIGN =============================="
-    #- curl -fL -o cosign_1.6.0_amd64.deb --insecure "https://cn-gz-1.oss.gdutnic.com/gdutnic/public/cosign_1.6.0_amd64.deb"
-    - curl -fL -o cosign.deb --insecure "https://cn-gz-1.oss.gdutnic.com/gdutnic/public/cosign_3.0.4_amd64.deb"
-    - dpkg -i cosign.deb
-    #- mv /usr/local/bin/cosign-linux-amd64 /usr/local/bin/cosign
-    - echo "=============================== KEY GENERATE ==============================="
-    - export COSIGN_PASSWORD=$PASSWORD
-    - cosign generate-key-pair
-    - echo "============================= LOGIN TO HARBOR =============================="
-    - cosign login -u ${USERNAME} -p ${PASSWORD} ${HARBORHOST}
-    - echo "==================== EXTRACT ARCHITECTURE DIGESTS ========================="
-    # 使用 skopeo 获取镜像 manifest 信息
     - |
-      echo "Fetching manifest for ${HARBORHOST}/certvault/certvault:latest"
-      skopeo inspect --raw docker://${HARBORHOST}/certvault/certvault:latest > manifest.json
-      
-      # 解析 manifest，提取每个架构的 digest
-      cat manifest.json | jq -r '
-        if .manifests then
-          .manifests[] | "\(.platform.architecture):\(.digest)"
-        else
-          "single-arch:\(.config.digest // "unknown")"
-        end
-      ' > arch_digests.txt
-      
-      echo "Architecture digests:"
-      cat arch_digests.txt
-    - echo "===================== SIGN EACH ARCHITECTURE IMAGE ========================"
-    # 签名 manifest list (整体镜像)
-    - echo "Signing manifest list for latest tag..."
-    - cosign sign --key cosign.key ${HARBORHOST}/certvault/certvault:latest
-    # 签名每个架构的镜像
-    - |
-      echo "Signing individual architecture images..."
-      while IFS=: read -r arch digest; do
-        if [ "$arch" != "single-arch" ] && [ -n "$digest" ]; then
-          echo "Signing $arch architecture with digest: $digest"
-          cosign sign --key cosign.key ${HARBORHOST}/certvault/certvault@${digest}
-        else
-          echo "Skipping single-arch or empty digest"
-        fi
-      done < arch_digests.txt
-    - echo "================================ CHART SIGN ================================"
-    - cosign sign --key cosign.key $HARBORHOST/certvault/certvault-helm:${VERSION}
-    - echo "========================== FIX FILE PERMISSIONS ============================"
-    - chmod 644 cosign.key cosign.pub
-    - ls -la cosign.*
-    - echo "================================ EXPORT KEY ================================"
-    - echo "The Password of the key is Harbor account's password, the key will reserved for 30 minutes."
+      set -eu
+      if [ -z "${COSIGN_PRIVATE_KEY:-}" ]; then
+        echo "COSIGN_PRIVATE_KEY 未配置，跳过签名。"
+        exit 0
+      fi
+
+      cosign version
+
+      # Accept the key as raw PEM (multi-line variable), base64 (single-line
+      # variable, which is what the GitLab UI handles best) or a File variable.
+      case "${COSIGN_PRIVATE_KEY}" in
+        -----BEGIN*)
+          printf '%s' "${COSIGN_PRIVATE_KEY}" > cosign.key
+          ;;
+        /*)
+          if [ ! -f "${COSIGN_PRIVATE_KEY}" ]; then
+            echo "COSIGN_PRIVATE_KEY 指向的文件不存在：${COSIGN_PRIVATE_KEY}" >&2
+            exit 1
+          fi
+          cp "${COSIGN_PRIVATE_KEY}" cosign.key
+          ;;
+        *)
+          printf '%s' "${COSIGN_PRIVATE_KEY}" | base64 -d > cosign.key
+          ;;
+      esac
+
+      if ! grep -q 'BEGIN .*PRIVATE KEY' cosign.key; then
+        echo "COSIGN_PRIVATE_KEY 格式无法识别：请使用原始 PEM、base64 或 File 变量。" >&2
+        exit 1
+      fi
+
+      chmod 600 cosign.key
+      export COSIGN_PASSWORD="${COSIGN_PASSWORD:-}"
+
+      if ! cosign public-key --key cosign.key >/dev/null 2>&1; then
+        echo "COSIGN_PRIVATE_KEY 无法被当前 cosign 解密，请检查 COSIGN_PASSWORD 和密钥格式。" >&2
+        exit 1
+      fi
+
+      printf '%s' "${PASSWORD}" | cosign login -u "${USERNAME}" --password-stdin "${HARBORHOST}"
+
+      # rekor.sigstore.dev is unreachable from the runners (this is what made
+      # the old job time out), so sign with the key only and skip the public
+      # transparency log. cosign 3 needs the signing config disabled for that,
+      # and the legacy .sig tag layout is kept so that Harbor recognises it.
+      sign() {
+        cosign sign --key cosign.key --yes \
+          --use-signing-config=false --tlog-upload=false --new-bundle-format=false \
+          "$@"
+      }
+
+      : "${IMAGE_DIGEST:?docker-build-and-push did not export IMAGE_DIGEST}"
+      echo "Signing image ${VERSION} (${IMAGE_DIGEST}) and all platform manifests"
+      sign --recursive "${HARBORHOST}/certvault/certvault@${IMAGE_DIGEST}"
+
+      : "${CHART_DIGEST:?helm-build did not export CHART_DIGEST}"
+      echo "Signing chart ${VERSION} (${CHART_DIGEST})"
+      sign "${HARBORHOST}/certvault/certvault-helm@${CHART_DIGEST}"
     - echo "VERSION=$VERSION" >> build.env
+  after_script:
+    - rm -f cosign.key
   artifacts:
-    paths:
-      - cosign.key
-      - cosign.pub
-      - arch_digests.txt
-      - arch_digests_versioned.txt
-      - manifest.json
-      - manifest_versioned.json
     reports:
       dotenv: build.env
     expire_in: 30 min
