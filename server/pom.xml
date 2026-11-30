@@ -25,12 +25,13 @@
     </description>
     <groupId>com.gregperlinli</groupId>
     <artifactId>certvault-server</artifactId>
-    <version>3.0.1</version>
+    <version>3.0.2</version>
 
     <properties>
         <java.version>25</java.version>
         <maven.compiler.release>25</maven.compiler.release>
         <mybatis-plus.version>3.5.18.1</mybatis-plus.version>
+        <jsqlparser.version>5.3</jsqlparser.version>
         <druid.version>1.2.28</druid.version>
         <springdoc.version>3.2.1</springdoc.version>
         <bouncycastle.version>1.87</bouncycastle.version>
@@ -104,6 +105,12 @@
             <groupId>com.baomidou</groupId>
             <artifactId>mybatis-plus-jsqlparser</artifactId>
             <version>${mybatis-plus.version}</version>
+        </dependency>
+        <!-- JSqlParser 5.4 treats `uuid` as a keyword and breaks the pagination count SQL -->
+        <dependency>
+            <groupId>com.github.jsqlparser</groupId>
+            <artifactId>jsqlparser</artifactId>
+            <version>${jsqlparser.version}</version>
         </dependency>
         <dependency>
             <groupId>com.baomidou</groupId>

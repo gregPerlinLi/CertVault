@@ -42,6 +42,9 @@ data:
                   {{- if $config.jwkSetUri }}
                 jwk-set-uri: {{ required (printf "%s.jwkSetUri required" $provider) $config.jwkSetUri | quote }}
                   {{- end }}
+                  {{- if $config.usernameAttributes }}
+                user-name-attribute: {{ $config.usernameAttributes | quote }}
+                  {{- end }}
                 {{- end }}
               {{- end }}
     oidc:

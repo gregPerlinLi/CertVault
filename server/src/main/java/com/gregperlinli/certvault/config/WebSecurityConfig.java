@@ -6,6 +6,7 @@ import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
 import com.gregperlinli.certvault.security.AccessTokenService;
 import com.gregperlinli.certvault.security.BearerTokenAuthenticationFilter;
+import com.gregperlinli.certvault.security.DefaultUserNameAttributes;
 import com.gregperlinli.certvault.security.OAuth2LoginHandlers;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import jakarta.servlet.http.HttpServletRequest;
@@ -99,6 +100,9 @@ public class WebSecurityConfig {
                 .oauth2Login(oauth2 -> oauth2
                         .loginPage("/")
                         .redirectionEndpoint(endpoint -> endpoint.baseUri(OAUTH_CALLBACK_BASE_URI))
+                        .userInfoEndpoint(userInfo -> userInfo
+                                .oidcUserService(DefaultUserNameAttributes.oidcUserService())
+                                .userService(DefaultUserNameAttributes.oauth2UserService()))
                         .successHandler(oauth2LoginHandlers)
                         .failureHandler(oauth2LoginHandlers)
                 )
