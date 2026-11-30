@@ -43,8 +43,10 @@ public class SessionAuthFilter extends OncePerRequestFilter {
                                     HttpServletResponse response,
                                     FilterChain filterChain) throws ServletException, IOException {
         // 获取现有Session
-        HttpSession session = request.getSession();
-        if (session != null) {
+        // Pre-login sessions (e.g. the pending OIDC authorization request with its PKCE
+        // verifier) carry no account and must be left untouched.
+        HttpSession session = request.getSession(false);
+        if (session != null && session.getAttribute("account") != null) {
             String sessionId = session.getId();
             UserProfileDTO redisProfile = userService.loginVerify(sessionId);
             UserProfileDTO sessionProfile = (UserProfileDTO) session.getAttribute("account");

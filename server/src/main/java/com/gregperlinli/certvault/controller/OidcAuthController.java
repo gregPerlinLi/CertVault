@@ -15,8 +15,6 @@ import com.gregperlinli.certvault.service.interfaces.ILoginRecordService;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import com.gregperlinli.certvault.utils.AuthUtils;
 import com.gregperlinli.certvault.utils.IpUtils;
-import com.nimbusds.jwt.JWTClaimsSet;
-import com.nimbusds.jwt.SignedJWT;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -35,6 +33,14 @@ import org.springframework.security.oauth2.client.endpoint.OAuth2AuthorizationCo
 import org.springframework.security.oauth2.client.endpoint.RestClientAuthorizationCodeTokenResponseClient;
 import org.springframework.security.oauth2.client.registration.ClientRegistration;
 import org.springframework.security.oauth2.client.registration.ClientRegistrationRepository;
+import org.springframework.security.oauth2.client.oidc.authentication.OidcIdTokenDecoderFactory;
+import org.springframework.security.oauth2.client.web.AuthorizationRequestRepository;
+import org.springframework.security.oauth2.client.web.HttpSessionOAuth2AuthorizationRequestRepository;
+import org.springframework.security.oauth2.core.endpoint.OAuth2ParameterNames;
+import org.springframework.security.oauth2.core.oidc.IdTokenClaimNames;
+import org.springframework.security.oauth2.core.oidc.endpoint.OidcParameterNames;
+import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.security.oauth2.jwt.JwtException;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AccessTokenResponse;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationExchange;
 import org.springframework.security.oauth2.core.endpoint.OAuth2AuthorizationRequest;
@@ -45,7 +51,9 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.security.oauth2.core.user.OAuth2UserAuthority;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.Instant;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
@@ -82,6 +90,16 @@ public class OidcAuthController {
 
     @Resource
     OidcProperties oidcProperties;
+
+    private final AuthorizationRequestRepository<OAuth2AuthorizationRequest> authorizationRequestRepository =
+            new HttpSessionOAuth2AuthorizationRequestRepository();
+
+    private final OidcIdTokenDecoderFactory idTokenDecoderFactory = new OidcIdTokenDecoderFactory();
+
+    private static String nonceHash(String nonce) throws NoSuchAlgorithmException {
+        byte[] digest = MessageDigest.getInstance("SHA-256").digest(nonce.getBytes(StandardCharsets.US_ASCII));
+        return Base64.getUrlEncoder().withoutPadding().encodeToString(digest);
+    }
 
     /**
      * Get OIDC provider
@@ -243,19 +261,23 @@ public class OidcAuthController {
             return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "OIDC Disabled");
         }
 
-        ClientRegistration clientRegistration = clientRegistrationRepository.findByRegistrationId(Objects.requireNonNullElse(provider, "oidc"));
+        // The request saved by /oauth2/authorization/{provider} carries the PKCE code_verifier
+        // and nonce; it is looked up by the returned state, which also rejects forged callbacks.
+        OAuth2AuthorizationRequest authorizationRequest = authorizationRequestRepository.removeAuthorizationRequest(request, response);
+        if ( authorizationRequest == null ) {
+            log.warn("OIDC callback with unknown or expired state");
+            return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "OIDC login state is invalid or expired, please try again.");
+        }
+        String registrationId = authorizationRequest.getAttribute(OAuth2ParameterNames.REGISTRATION_ID);
+        if ( registrationId == null || ( provider != null && !provider.equals(registrationId) ) ) {
+            return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "OIDC provider does not match the login request.");
+        }
+        ClientRegistration clientRegistration = clientRegistrationRepository.findByRegistrationId(registrationId);
 
-        OAuth2AuthorizationRequest authorizationRequest = OAuth2AuthorizationRequest.authorizationCode()
-                .clientId(clientRegistration.getClientId())
-                .authorizationUri(clientRegistration.getProviderDetails().getAuthorizationUri())
-                .redirectUri(clientRegistration.getRedirectUri())
-                .state(state)
-                .build();
-
-        log.debug("Redirect URI: {}", clientRegistration.getRedirectUri());
+        log.debug("Redirect URI: {}", authorizationRequest.getRedirectUri());
 
         OAuth2AuthorizationResponse authorizationResponse = OAuth2AuthorizationResponse.success(code)
-                .redirectUri(clientRegistration.getRedirectUri())
+                .redirectUri(authorizationRequest.getRedirectUri())
                 .state(state)
                 .build();
 
@@ -273,21 +295,23 @@ public class OidcAuthController {
         if ( idTokenString != null ) {
             log.debug("OIDC ID Token: {}", idTokenString);
 
-            // 解析JWT获取声明参数
-            SignedJWT signedJWT = SignedJWT.parse(idTokenString);
-            JWTClaimsSet claimsSet = signedJWT.getJWTClaimsSet();
+            // Verify signature (jwk-set-uri), audience and expiry, then the nonce of this login
+            Jwt jwt;
+            try {
+                jwt = idTokenDecoderFactory.createDecoder(clientRegistration).decode(idTokenString);
+            } catch (JwtException e) {
+                log.warn("OIDC ID token validation failed: {}", e.getMessage());
+                return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "OIDC ID token is invalid.");
+            }
+            String expectedNonce = authorizationRequest.getAttribute(OidcParameterNames.NONCE);
+            if ( expectedNonce != null && !MessageDigest.isEqual(
+                    nonceHash(expectedNonce).getBytes(StandardCharsets.US_ASCII),
+                    String.valueOf(jwt.getClaimAsString(IdTokenClaimNames.NONCE)).getBytes(StandardCharsets.US_ASCII)) ) {
+                log.warn("OIDC ID token nonce mismatch");
+                return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "OIDC ID token is invalid.");
+            }
 
-            // 获取issuedAt和expiredAt（单位：秒）
-            Instant issuedAt = claimsSet.getIssueTime().toInstant();
-            Instant expiredAt = claimsSet.getExpirationTime().toInstant();
-
-            // 创建OidcIdToken实例
-            OidcIdToken oidcIdToken = new OidcIdToken(
-                    idTokenString, // ID Token原始字符串
-                    issuedAt,      // issuedAt时间
-                    expiredAt,     // expiredAt时间
-                    claimsSet.getClaims() // ID Token的声明参数（claims）
-            );
+            OidcIdToken oidcIdToken = new OidcIdToken(idTokenString, jwt.getIssuedAt(), jwt.getExpiresAt(), jwt.getClaims());
             Set<GrantedAuthority> authorities = new HashSet<>();
             authorities.add(new OAuth2UserAuthority(tokenResponse.getAdditionalParameters()));
 
