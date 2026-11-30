@@ -59,7 +59,7 @@
 | `spring.security.oauth2.client.provider.{oidc-id}.authorization-uri`                | URI | 条件 | `https://127.0.0.1:8443/...`                            | 无             | 授权端点       |
 | `spring.security.oauth2.client.provider.{oidc-id}.user-info-uri`                    | URI | 条件 | `https://127.0.0.1:8443/...`                            | 无             | 用户信息端点     |
 | `spring.security.oauth2.client.provider.{oidc-id}.jwk-set-uri`                      | URI | 条件 | `https://127.0.0.1:8443/...`                            | 无             | JWK集端点     |
-| `spring.security.oauth2.client.provider.{oidc-id}.user-name-attribute`              | 字符串 | 否  | `preferred_username`                                    | 无             | 用户名属性      |
+| `spring.security.oauth2.client.provider.{oidc-id}.user-name-attribute`              | 字符串 | 否  | `preferred_username`                                    | 无             | 用户名属性（未配置时 OIDC 默认 `sub`，OAuth2 默认 `id`） |
 | `oidc.enabled`                                                                      | 布尔值 | 否  | `true`                                                  | `ENABLE_OIDC` | 是否启用OIDC认证 |
 | `oidc.providers.{oidc-id}.name`                                                     | 字符串 | 否  | `OpenID Connect`                                        | `无            | 认证提供商名称    |
 | `oidc.providers.{oidc-id}.logo`                                                     | URI | 否  | `https://cdn.jsdelivr.net/...`                          | 无             | 提供商Logo地址  |
