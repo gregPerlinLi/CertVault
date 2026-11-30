@@ -282,7 +282,8 @@ docker-build-and-push:
           ${HARBORHOST}/certvault/certvault:${tag}
       done
     - echo "============================ EXPORT IMAGE TAGS ============================="
-    - echo "VERSION=$VERSION" >> build.env
+    # The script has cd'ed into server/; artifacts are resolved from the project root.
+    - echo "VERSION=$VERSION" >> "${CI_PROJECT_DIR}/build.env"
     # Digest of the annotated index; image-sign signs exactly this artifact.
     # This buildx ignores --format, so parse the index digest from the plain output.
     - |
@@ -291,8 +292,8 @@ docker-build-and-push:
         echo "Failed to resolve image digest, got: '${IMAGE_DIGEST}'" >&2
         exit 1
       fi
-      echo "IMAGE_DIGEST=${IMAGE_DIGEST}" >> build.env
-    - cat build.env
+      echo "IMAGE_DIGEST=${IMAGE_DIGEST}" >> "${CI_PROJECT_DIR}/build.env"
+    - cat "${CI_PROJECT_DIR}/build.env"
   after_script:
     - echo "============================ CLEAN BUILD CACHE ============================="
     - docker buildx prune -a -f
@@ -330,8 +331,15 @@ helm-build:
     - helm package cert-vault --version ${VERSION}
     - echo "=============================== PUSH CHARTS ================================"
     - helm push certvault-helm-* oci://${HARBORHOST}/certvault 2>&1 | tee push.log
-    - echo "CHART_DIGEST=$(awk '/^Digest:/ {print $2}' push.log)" >> build.env
-    - cat build.env
+    # The script has cd'ed into server/helm/charts; artifacts are resolved from the project root.
+    - |
+      CHART_DIGEST=$(awk '/^Digest:/ {print $2; exit}' push.log)
+      if ! echo "${CHART_DIGEST}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Failed to resolve chart digest, got: '${CHART_DIGEST}'" >&2
+        exit 1
+      fi
+      echo "CHART_DIGEST=${CHART_DIGEST}" >> "${CI_PROJECT_DIR}/build.env"
+    - cat "${CI_PROJECT_DIR}/build.env"
   artifacts:
     reports:
       dotenv: build.env
