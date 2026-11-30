@@ -1,7 +1,7 @@
 package com.gregperlinli.certvault.service.interfaces;
 
 import com.gregperlinli.certvault.domain.entities.RoleBinding;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 /**
  * <p>

@@ -1,4 +1,4 @@
-FROM eclipse-temurin:17-jre
+FROM eclipse-temurin:25-jre
 
 ARG JAR_FILE=target/*.jar
 ARG IMAGE_CREATED=1970-01-01T00:00:00Z

@@ -81,7 +81,7 @@ This platform is ideal for organizations needing centralized certificate managem
 - **TypeScript** typed development
 
 ### 🖥️ Backend
-- **Java 17** + **Spring Boot 3**
+- **Java 25** + **Spring Boot 4**
 - **MyBatis-Plus** ORM framework
 - **Druid** database connection pool
 - **Redis** caching service

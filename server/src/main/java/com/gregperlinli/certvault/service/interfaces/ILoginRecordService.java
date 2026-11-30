@@ -3,7 +3,7 @@ package com.gregperlinli.certvault.service.interfaces;
 import com.gregperlinli.certvault.domain.dto.LoginRecordDTO;
 import com.gregperlinli.certvault.domain.dto.PageDTO;
 import com.gregperlinli.certvault.domain.entities.LoginRecord;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 /**
  * User Login Record Service

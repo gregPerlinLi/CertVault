@@ -8,7 +8,7 @@
 
 ### 前提条件
 
-- Java 17 JDK
+- Java 25 JDK
 - MySQL/PostgreSQL 数据库
 - Redis 服务器
 - GeoLite2-City.mmdb（MaxMind IP 地理定位数据库）
@@ -166,7 +166,7 @@ curl -I http://svc-ip:1888/api/v1/
 
 ### 前提条件
 
-- JDK 17
+- JDK 25
 - Node.js 18+
 - Maven 3.8+
 - NPM & PNPM 包管理器

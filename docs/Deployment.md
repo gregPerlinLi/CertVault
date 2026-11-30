@@ -8,7 +8,7 @@
 
 ### Prerequisites
 
-- Java 17 JDK
+- Java 25 JDK
 - MySQL/PostgreSQL database
 - Redis server
 - GeoLite2-City.mmdb (MaxMind database for IP geolocation)
@@ -165,7 +165,7 @@ See [CertVault Helm Chart | certvault-charts](https://gregperlinli.github.io/cer
 
 ### Prerequisites
 
-- JDK 17
+- JDK 25
 - Node.js 18+
 - Maven 3.8+
 - NPM & PNPM package manager

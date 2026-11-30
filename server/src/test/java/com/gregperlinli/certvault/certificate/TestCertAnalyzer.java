@@ -1,6 +1,6 @@
 package com.gregperlinli.certvault.certificate;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.gregperlinli.certvault.domain.entities.CertificateDetails;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;

@@ -1,6 +1,6 @@
 package com.gregperlinli.certvault.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.gregperlinli.certvault.annotation.*;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
@@ -284,7 +284,7 @@ public class AdminController {
                                              @RequestBody JsonNode confirmPassword,
                                          HttpServletRequest request) throws Exception {
         String result = caService.getCaPrivKey(uuid,
-                confirmPassword.path("password").asText(),
+                confirmPassword.path("password").asString(),
                 ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
@@ -326,7 +326,7 @@ public class AdminController {
                                           HttpServletRequest request) {
         Boolean result = caService.updateCaComment(uuid,
                 ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
-                updateComment.path("comment").asText());
+                updateComment.path("comment").asString());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }

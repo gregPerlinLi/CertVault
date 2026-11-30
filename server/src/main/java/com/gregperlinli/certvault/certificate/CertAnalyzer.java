@@ -259,7 +259,7 @@ public class CertAnalyzer {
                 return "BasicConstraints: " + caStatus + pathLenStr + " (HEX: " + hexValue + ")";
             } else if (oid.equals(Extension.authorityKeyIdentifier.getId())) {
                 AuthorityKeyIdentifier aki = AuthorityKeyIdentifier.getInstance(ASN1Primitive.fromByteArray(extValueBytes));
-                byte[] keyId = aki.getKeyIdentifier();
+                byte[] keyId = aki.getKeyIdentifierOctets();
                 if (keyId != null) {
                     return "AuthorityKeyIdentifier: " + bytesToHexString(keyId);
                 } else {

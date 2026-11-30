@@ -1,16 +1,13 @@
 package com.gregperlinli.certvault.config;
 
-import com.fasterxml.jackson.annotation.JsonAutoDetect;
-import com.fasterxml.jackson.annotation.JsonTypeInfo;
-import com.fasterxml.jackson.annotation.PropertyAccessor;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.jsontype.impl.LaissezFaireSubTypeValidator;
+import com.gregperlinli.certvault.domain.dto.UserProfileDTO;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.connection.RedisConnectionFactory;
 import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.serializer.Jackson2JsonRedisSerializer;
+import org.springframework.data.redis.serializer.JacksonJsonRedisSerializer;
 import org.springframework.data.redis.serializer.StringRedisSerializer;
+import tools.jackson.databind.json.JsonMapper;
 
 /**
  * Redis Configuration
@@ -24,34 +21,22 @@ import org.springframework.data.redis.serializer.StringRedisSerializer;
 public class RedisConfig {
 
     @Bean
-    public RedisTemplate<String, Object> redisTemplate(RedisConnectionFactory redisConnectionFactory) {
-        RedisTemplate<String, Object> template = new RedisTemplate<>();
+    public RedisTemplate<String, UserProfileDTO> redisTemplate(RedisConnectionFactory redisConnectionFactory) {
+        RedisTemplate<String, UserProfileDTO> template = new RedisTemplate<>();
         template.setConnectionFactory(redisConnectionFactory);
 
-        // 配置 JSON 序列化器
-        ObjectMapper objectMapper = new ObjectMapper()
-                .setVisibility(PropertyAccessor.ALL, JsonAutoDetect.Visibility.ANY);
-        // 替换 enableDefaultTyping 为 activateDefaultTyping
-        objectMapper.activateDefaultTyping(
-                LaissezFaireSubTypeValidator.instance,
-                ObjectMapper.DefaultTyping.NON_FINAL,
-                JsonTypeInfo.As.PROPERTY
-        );
-
-        // 直接通过构造函数绑定 ObjectMapper（无需 setObjectMapper）
-        Jackson2JsonRedisSerializer<Object> jacksonSerializer
-                = new Jackson2JsonRedisSerializer<>(objectMapper, Object.class);
-
-        // 配置 String 序列化器
+        JsonMapper mapper = JsonMapper.builder()
+                .addModule(JacksonConfig.certVaultModule())
+                .build();
+        JacksonJsonRedisSerializer<UserProfileDTO> valueSerializer =
+                new JacksonJsonRedisSerializer<>(mapper, UserProfileDTO.class);
         StringRedisSerializer stringSerializer = new StringRedisSerializer();
 
-        // 设置序列化策略
         template.setKeySerializer(stringSerializer);
         template.setHashKeySerializer(stringSerializer);
-        template.setValueSerializer(jacksonSerializer);
-        template.setHashValueSerializer(jacksonSerializer);
+        template.setValueSerializer(valueSerializer);
+        template.setHashValueSerializer(valueSerializer);
         template.afterPropertiesSet();
-
         return template;
     }
 

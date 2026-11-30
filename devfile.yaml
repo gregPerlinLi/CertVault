@@ -43,7 +43,7 @@ components:
   # Backend Development Tools
   - name: backend-tools
     container:
-      image: docker.io/library/maven:3.9-eclipse-temurin-17
+      image: docker.io/library/maven:3.9-eclipse-temurin-25
       memoryLimit: 2Gi
       memoryRequest: 1Gi
       cpuLimit: 2000m
