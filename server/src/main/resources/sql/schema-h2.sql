@@ -82,7 +82,6 @@ create table if not exists "login_record"
     id          int auto_increment primary key,
     uuid        varchar(100)                               not null,
     uid         int                                        not null,
-    session_id  varchar(100)                               null,
     ip          varchar(100)    default '0.0.0.0'          null,
     region      varchar(50)     default 'Unknown',
     province    varchar(50)     default 'Unknown',
@@ -93,4 +92,44 @@ create table if not exists "login_record"
     login_time  timestamp        default '1970-01-01 00:00:00' not null,
     online      boolean          default true                null,
     constraint login_record_pk unique (uuid)
+);
+
+create table if not exists "refresh_token"
+(
+    id          int auto_increment primary key,
+    token_hash  varchar(100)                               not null,
+    family      varchar(100)                               not null,
+    uid         int                                        not null,
+    expires_at  timestamp                                  not null,
+    created_at  timestamp   default '1970-01-01 00:00:00'  not null,
+    used_at     timestamp                                  null,
+    revoked     boolean     default false                  not null,
+    constraint refresh_token_hash_uk unique (token_hash)
+);
+
+create table if not exists "api_token"
+(
+    id           int auto_increment primary key,
+    uuid         varchar(100)                              not null,
+    uid          int                                       not null,
+    name         varchar(100)                              not null,
+    token_prefix varchar(20)                               not null,
+    token_hash   varchar(100)                              not null,
+    scopes       varchar(100)                              not null,
+    expires_at   timestamp                                 null,
+    last_used_at timestamp                                 null,
+    created_at   timestamp   default '1970-01-01 00:00:00' not null,
+    revoked      boolean     default false                 not null,
+    constraint api_token_uuid_uk unique (uuid),
+    constraint api_token_hash_uk unique (token_hash)
+);
+
+create table if not exists "user_identity"
+(
+    id          int auto_increment primary key,
+    uid         int                                        not null,
+    provider    varchar(50)                                not null,
+    subject     varchar(255)                               not null,
+    created_at  timestamp   default '1970-01-01 00:00:00'  not null,
+    constraint user_identity_uk unique (provider, subject)
 );

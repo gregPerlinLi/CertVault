@@ -73,6 +73,30 @@ This document provides comprehensive documentation of CertVault system configura
 | `rsa.key.private-key` | PEM Format | Yes      | `MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP...` | `RSA_PRIVATE_KEY`    | RSA private key |
 | `rsa.key.public-key`  | PEM Format | Yes      | `MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCnj...`            | `RSA_PUBLIC_KEY`     | RSA public key  |
 
+### 4.3 Authentication
+
+The web UI signs in with a short-lived JWT access token (sent as `Authorization: Bearer`) and a rotating refresh token stored in an HttpOnly cookie. The CLI and automation use personal API tokens (`cvt_...`) created under *Account → Security*.
+
+| Parameter                              | Type     | Required | Default      | Environment Variable             | Description                                                                                   |
+|----------------------------------------|----------|----------|--------------|----------------------------------|-----------------------------------------------------------------------------------------------|
+| `auth.jwt.private-key`                 | PEM      | Yes (prod) | None       | `AUTH_JWT_PRIVATE_KEY`           | RSA private key that signs access tokens (PEM, Base64 PEM or Base64 DER)                      |
+| `auth.jwt.public-key`                  | PEM      | Yes (prod) | None       | `AUTH_JWT_PUBLIC_KEY`            | Matching RSA public key                                                                       |
+| `auth.jwt.issuer`                      | String   | No       | `certvault`  | `AUTH_JWT_ISSUER`                | Access token issuer                                                                           |
+| `auth.jwt.access-token-ttl`            | Duration | No       | `15m`        | `AUTH_ACCESS_TOKEN_TTL`          | Access token lifetime                                                                         |
+| `auth.refresh-token.ttl`               | Duration | No       | `7d`         | `AUTH_REFRESH_TOKEN_TTL`         | Refresh token lifetime (how long a login session lasts without activity)                     |
+| `auth.refresh-token.cookie-name`       | String   | No       | `CV_REFRESH` | `AUTH_REFRESH_COOKIE_NAME`       | Refresh token cookie name                                                                     |
+| `auth.refresh-token.cookie-secure`     | Boolean  | No       | `true`       | `AUTH_REFRESH_COOKIE_SECURE`     | Only send the cookie over HTTPS. Set to `false` when serving over plain HTTP                  |
+| `auth.refresh-token.cookie-same-site`  | String   | No       | `Strict`     | `AUTH_REFRESH_COOKIE_SAME_SITE`  | SameSite attribute of the cookie                                                              |
+| `auth.oauth-success-redirect`          | URI      | No       | `/`          | `AUTH_OAUTH_SUCCESS_REDIRECT`    | Where the browser is sent after an OIDC login                                                 |
+| `auth.cors.allowed-origins`            | List     | No       | Empty        | `AUTH_CORS_ALLOWED_ORIGINS`      | Comma separated origins allowed to call the API cross-origin. Empty disables CORS             |
+
+> **Note:** when no JWT key pair is configured, a temporary key is generated at startup. Everyone is signed out on every restart, and multiple replicas cannot verify each other's tokens. Generate a dedicated key pair (do not reuse the `rsa.key` pair):
+>
+> ```bash
+> openssl genpkey -algorithm RSA -out jwt.key -pkeyopt rsa_keygen_bits:2048
+> openssl rsa -in jwt.key -pubout -out jwt.pub
+> ```
+
 ## 5. Additional Configuration
 
 ### 5.1 GeoIP Configuration

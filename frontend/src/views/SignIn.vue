@@ -15,6 +15,16 @@ const user = useUserStore();
 /* Reactive */
 const busy = ref(false);
 
+/* Hooks */
+onMounted(() => {
+  // Result of an OIDC login redirect
+  const query = router.currentRoute.value.query;
+  if (query.oauth === "error") {
+    error(String(query.message ?? "Unknown error"), "Fail to Sign in");
+    router.replace("/");
+  }
+});
+
 /* Actions */
 const trySignIn = async (ev: Event) => {
   // Validate form

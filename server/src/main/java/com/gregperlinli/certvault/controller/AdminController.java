@@ -5,6 +5,7 @@ import com.gregperlinli.certvault.annotation.*;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
+import com.gregperlinli.certvault.security.SecurityUtils;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
 import com.gregperlinli.certvault.service.interfaces.ICertificateService;
@@ -36,7 +37,6 @@ import java.util.List;
 @NoValidSessionApiResponse
 @PreAuthorize("hasAnyRole('ADMIN', 'SUPERADMIN')")
 @RequestMapping("/api/v1/admin")
-@CrossOrigin
 @RestController
 public class AdminController {
 
@@ -115,7 +115,7 @@ public class AdminController {
                                                    @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                HttpServletRequest request) {
         PageDTO<CaInfoDTO> result = caService.getCas(keyword,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), page, limit, isAsc, orderBy);
+                SecurityUtils.currentUsername(), page, limit, isAsc, orderBy);
         if ( result != null && result.getList() != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -156,7 +156,7 @@ public class AdminController {
                                                             HttpServletRequest request) {
         PageDTO<UserProfileDTO> result = caService.getBoundUsers(keyword,
                 uuid,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
+                SecurityUtils.currentUsername(),
                 page,
                 limit,
                 isAsc,
@@ -201,7 +201,7 @@ public class AdminController {
                                                                 HttpServletRequest request) {
         PageDTO<UserProfileDTO> result = caService.getNotBoundUsers(keyword,
                 uuid,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
+                SecurityUtils.currentUsername(),
                 page,
                 limit,
                 isAsc,
@@ -239,10 +239,10 @@ public class AdminController {
         String result = null;
         if ( isChain ) {
             result = caService.getCaCertChain(uuid,
-                    ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), needRootCa);
+                    SecurityUtils.currentUsername(), needRootCa);
         } else {
             result = caService.getCaCert(uuid,
-                    ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                    SecurityUtils.currentUsername());
         }
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
@@ -285,7 +285,7 @@ public class AdminController {
                                          HttpServletRequest request) throws Exception {
         String result = caService.getCaPrivKey(uuid,
                 confirmPassword.path("password").asString(),
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -325,7 +325,7 @@ public class AdminController {
                                               @RequestBody JsonNode updateComment,
                                           HttpServletRequest request) {
         Boolean result = caService.updateCaComment(uuid,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
+                SecurityUtils.currentUsername(),
                 updateComment.path("comment").asString());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
@@ -352,7 +352,7 @@ public class AdminController {
                                                    @PathVariable("uuid") String uuid,
                                                HttpServletRequest request) {
         Boolean result = caService.modifyCaAvailability(uuid,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Enabled", true);
         }
@@ -441,7 +441,7 @@ public class AdminController {
                                                 @RequestBody ImportCertDTO importCertDTO,
                                             HttpServletRequest request) throws Exception {
         ResponseCaDTO result = caService.importCa(importCertDTO,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -506,7 +506,7 @@ public class AdminController {
                                                  @RequestBody RequestCertDTO requestCertDTO,
                                              HttpServletRequest request) throws Exception {
         ResponseCaDTO result = caService.requestCa(requestCertDTO,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -577,7 +577,7 @@ public class AdminController {
                                                @RequestBody JsonNode expiry,
                                            HttpServletRequest request) throws Exception {
         ResponseCaDTO result = caService.renewCa(uuid, expiry.get("expiry").asInt(),
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -604,7 +604,7 @@ public class AdminController {
                                        @PathVariable("uuid") String uuid,
                                    HttpServletRequest request) {
         Boolean result = caService.deleteCa(uuid,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -726,15 +726,15 @@ public class AdminController {
         if ( "available".equals(condition) ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                     "Success",
-                    caService.countCa(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), 1));
+                    caService.countCa(SecurityUtils.currentUsername(), 1));
         } else if ( "unavailable".equals(condition) ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                     "Success",
-                    caService.countCa(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), 0));
+                    caService.countCa(SecurityUtils.currentUsername(), 0));
         } else {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                     "Success",
-                    caService.countCa(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), -1));
+                    caService.countCa(SecurityUtils.currentUsername(), -1));
         }
     }
 
@@ -759,7 +759,7 @@ public class AdminController {
                                         HttpServletRequest request) {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "Success",
-                certificateService.countCaSigned(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), uuid, caOrSsl));
+                certificateService.countCaSigned(SecurityUtils.currentUsername(), uuid, caOrSsl));
     }
 
     /**

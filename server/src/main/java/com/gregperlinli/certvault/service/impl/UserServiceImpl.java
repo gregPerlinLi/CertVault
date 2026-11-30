@@ -4,23 +4,24 @@ import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.gregperlinli.certvault.constant.AccountTypeConstant;
-import com.gregperlinli.certvault.constant.RedisKeyConstant;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.entities.User;
+import com.gregperlinli.certvault.domain.entities.UserIdentity;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
+import com.gregperlinli.certvault.mapper.UserIdentityMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
+import com.gregperlinli.certvault.security.AuthSessionService;
+import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import com.gregperlinli.certvault.utils.*;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.data.redis.core.RedisTemplate;
-import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
 import java.util.stream.Collectors;
@@ -40,10 +41,27 @@ import java.util.stream.Collectors;
 public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IUserService {
 
     @Resource
-    StringRedisTemplate stringRedisTemplate;
+    UserIdentityMapper userIdentityMapper;
 
     @Resource
-    RedisTemplate<String, UserProfileDTO> redisTemplate;
+    @Lazy
+    AuthSessionService authSessionService;
+
+    @Resource
+    @Lazy
+    IApiTokenService apiTokenService;
+
+    /**
+     * End the sessions of users whose role or status changed, so the change takes effect immediately
+     */
+    private void endSessionsOf(List<User> users, boolean revokeApiTokens) {
+        for ( User u : users ) {
+            authSessionService.revokeUserSessions(u.getId());
+            if ( revokeApiTokens ) {
+                apiTokenService.revokeUserTokens(u.getId());
+            }
+        }
+    }
 
     private static final int BATCH_SIZE = 500;
 
@@ -52,43 +70,20 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     //////////////////////////////////////////////////
 
     @Override
-    public UserProfileDTO login(String account, String password, String sessionId) {
+    public User authenticate(String account, String password) {
         if ( !GenericUtils.allOfNullable(account, password) ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The parameter cannot be null.");
         }
-        QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         // Username Search
-        userQueryWrapper.eq("username", account)
-                        .eq("deleted", false);
-        User user = this.getOne(userQueryWrapper);
+        User user = this.getOne(new QueryWrapper<User>().eq("username", account).eq("deleted", false));
         if ( user == null ) {
             // Email Search
-            userQueryWrapper.clear();
-            userQueryWrapper.eq("email", account)
-                    .eq("deleted", false);
-            user = this.getOne(userQueryWrapper);
+            user = this.getOne(new QueryWrapper<User>().eq("email", account).eq("deleted", false), false);
         }
         if ( user != null && AuthUtils.matchesPassword(password, user.getPassword()) ) {
-            redisTemplate.opsForValue().set(RedisKeyConstant.USER.joinLoginPrefix(sessionId), new UserProfileDTO(user), Duration.ofMinutes(60));
-            return new UserProfileDTO(user);
+            return user;
         }
         return null;
-    }
-
-    @Override
-    public UserProfileDTO loginVerify(String sessionId) {
-        if ( !GenericUtils.ofNullable(sessionId) ) {
-            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The parameter cannot be empty.");
-        }
-        return (UserProfileDTO) redisTemplate.opsForValue().get(RedisKeyConstant.USER.joinLoginPrefix(sessionId));
-    }
-
-    @Override
-    public void logout(String sessionId) {
-        if ( !GenericUtils.ofNullable(sessionId) ) {
-            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The parameter cannot be empty.");
-        }
-        redisTemplate.delete(RedisKeyConstant.USER.joinLoginPrefix(sessionId));
     }
 
     @Override
@@ -97,7 +92,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The parameter cannot be empty.");
         }
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("username", username);
+        queryWrapper.eq("username", username)
+                .eq("deleted", false);
         User user = this.getOne(queryWrapper);
         if ( user != null ) {
             return new UserProfileDTO(user);
@@ -105,62 +101,73 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user does not exist.");
     }
 
+    @Transactional(rollbackFor = Exception.class)
     @Override
-    public UserProfileDTO integrateOidcUser(String email, Map<String, Object> attributes) {
-        User user = this.getOne(new QueryWrapper<User>().eq("email", email));
-        if ( user == null ) {
-            LocalDateTime now = LocalDateTime.now();
-            user = new User();
-            user.setUsername((String) attributes.get("preferred_username"));
-            user.setEmail(email);
-            user.setDisplayName((String) attributes.get("name"));
-            user.setRole(AccountTypeConstant.USER.getAccountType()); // 默认角色
-            user.setCreatedAt(now);
-            user.setModifiedAt(now);
-            if ( !this.save(user) ) {
-                QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
-                userQueryWrapper.eq("email", user.getEmail())
-                        .eq("deleted", true);
-                User exist = this.getOne(userQueryWrapper);
-                if ( exist != null ) {
-                    user.setId(exist.getId());
-                    user.setDeleted(false);
-                    if ( this.updateById(user) ) {
-                        return new UserProfileDTO(user);
-                    }
-                }
-            }
+    public User resolveExternalUser(String provider, String subject, String email, boolean emailVerified,
+                                    String preferredUsername, String displayName) {
+        if ( !GenericUtils.allOfNullable(provider, subject) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The external identity is incomplete.");
         }
-        return new UserProfileDTO(user);
-    }
-
-    @Override
-    public UserProfileDTO integrateGitHubUser(Map<String, Object> userInfo) {
-        User user = this.getOne(new QueryWrapper<User>().eq("email", userInfo.get("email")));
+        // 1. Already linked identity
+        UserIdentity identity = userIdentityMapper.selectOne(
+                new QueryWrapper<UserIdentity>().eq("provider", provider).eq("subject", subject)
+        );
+        if ( identity != null ) {
+            User user = this.getById(identity.getUid());
+            if ( user != null && !Boolean.TRUE.equals(user.getDeleted()) ) {
+                return user;
+            }
+            // The linked account has been deleted, drop the stale link
+            userIdentityMapper.deleteById(identity.getId());
+        }
+        // 2. Link to an existing account by verified email
+        User user = null;
+        if ( email != null && !email.isBlank() ) {
+            if ( !emailVerified ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The email address of the external account is not verified.");
+            }
+            user = this.getOne(new QueryWrapper<User>().eq("email", email).eq("deleted", false), false);
+        }
+        // 3. Create a new account
         if ( user == null ) {
+            if ( email == null || email.isBlank() ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The external account does not provide an email address.");
+            }
             LocalDateTime now = LocalDateTime.now();
             user = new User();
-            user.setUsername((String) userInfo.get("login"));
-            user.setEmail((String) userInfo.get("email"));
-            user.setDisplayName((String) userInfo.get("name"));
+            user.setUsername(uniqueUsername(preferredUsername, email));
+            user.setEmail(email);
+            user.setDisplayName(displayName == null || displayName.isBlank() ? user.getUsername() : displayName);
             user.setRole(AccountTypeConstant.USER.getAccountType());
             user.setCreatedAt(now);
             user.setModifiedAt(now);
-            if ( !this.save(user) ) {
-                QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
-                userQueryWrapper.eq("email", user.getEmail())
-                        .eq("deleted", true);
-                User exist = this.getOne(userQueryWrapper);
-                if ( exist != null ) {
-                    user.setId(exist.getId());
-                    user.setDeleted(false);
-                    if ( this.updateById(user) ) {
-                        return new UserProfileDTO(user);
-                    }
-                }
-            }
+            user.setDeleted(false);
+            this.save(user);
+            log.info("Created user [{}] from external identity {}:{}", user.getUsername(), provider, subject);
         }
-        return new UserProfileDTO(user);
+        UserIdentity link = new UserIdentity();
+        link.setUid(user.getId());
+        link.setProvider(provider);
+        link.setSubject(subject);
+        link.setCreatedAt(LocalDateTime.now());
+        userIdentityMapper.insert(link);
+        return user;
+    }
+
+    private String uniqueUsername(String preferred, String email) {
+        String base = preferred;
+        if ( base == null || base.isBlank() ) {
+            base = email.substring(0, email.indexOf('@') > 0 ? email.indexOf('@') : email.length());
+        }
+        base = base.replaceAll("[^A-Za-z0-9_.-]", "_");
+        if ( base.length() > 40 ) {
+            base = base.substring(0, 40);
+        }
+        String candidate = base;
+        for ( int i = 1; this.count(new QueryWrapper<User>().eq("username", candidate)) > 0; i++ ) {
+            candidate = base + "_" + i;
+        }
+        return candidate;
     }
 
     @Override
@@ -181,7 +188,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     @Override
     public Boolean updateUserProfile(String username, UpdateUserProfileDTO updateUserProfileDTO, boolean isSuperadmin) {
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
-        queryWrapper.eq("username", username);
+        queryWrapper.eq("username", username)
+                .eq("deleted", false);
         User user = this.getOne(queryWrapper);
         if ( user == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user does not exist.");
@@ -344,7 +352,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         }
         user.setRole(updateRoleDTO.getRole());
         user.setModifiedAt(LocalDateTime.now());
-        return this.updateById(user);
+        boolean ok = this.updateById(user);
+        if ( ok ) {
+            endSessionsOf(List.of(user), false);
+        }
+        return ok;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -410,6 +422,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 return update(uw);
             });
         }
+        endSessionsOf(this.list(new QueryWrapper<User>().in("username",
+                updateRoleDTOs.stream().map(UpdateRoleDTO::getUsername).toList())), false);
         return true;
     }
 
@@ -430,7 +444,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         }
         user.setDeleted(true);
         user.setModifiedAt(LocalDateTime.now());
-        return this.updateById(user);
+        boolean ok = this.updateById(user);
+        if ( ok ) {
+            endSessionsOf(List.of(user), true);
+        }
+        return ok;
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -488,6 +506,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             return update(uw);
         });
 
+        endSessionsOf(this.list(new QueryWrapper<User>().in("username", usernames)), true);
         return true;
     }
 

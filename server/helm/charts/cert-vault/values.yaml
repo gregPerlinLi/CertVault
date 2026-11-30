@@ -148,6 +148,29 @@ encrypt:
       publicKey: "changeme"
       privateKey: "changeme"
 
+## Authentication configuration
+## @param auth.jwt.publicKey The BASE64 encoded pem format public key used to verify access tokens
+## @param auth.jwt.privateKey The BASE64 encoded pem format private key used to sign access tokens
+## @param auth.jwt.accessTokenTtl Access token lifetime
+## @param auth.refreshToken.ttl Refresh token (login session) lifetime
+## @param auth.refreshToken.cookieSecure Only send the refresh token cookie over HTTPS
+## @param auth.cors.allowedOrigins Comma separated allowed CORS origins (empty to disable CORS)
+##
+## Set a JWT key pair in production, otherwise a temporary key is generated on start:
+## all users are signed out on restart and replicas cannot verify each other's tokens.
+## Generate it the same way as the encryption key pair above (use a different key).
+##
+auth:
+  jwt:
+    publicKey: ""
+    privateKey: ""
+    accessTokenTtl: "15m"
+  refreshToken:
+    ttl: "7d"
+    cookieSecure: true
+  cors:
+    allowedOrigins: ""
+
 ## API documentation configuration
 ## @param apiDocs.enabled Whether the API documentation is enabled
 ##

@@ -199,7 +199,7 @@ watch(visible, (newValue) => {
                 <AccordionContent>
                   <pre>
 X: {{ details.publicKey.q.x }}
-Y: {{ details.publicKey.q.x }}
+Y: {{ details.publicKey.q.y }}
 Coordinate System: {{ details.publicKey.q.coordinateSystem }}</pre
                   >
                 </AccordionContent>
@@ -209,7 +209,7 @@ Coordinate System: {{ details.publicKey.q.coordinateSystem }}</pre
                 <AccordionContent>
                   <pre>
 Affine X: {{ details.publicKey.w.affineX }}
-Affine Y: {{ details.publicKey.w.affineX }}</pre
+Affine Y: {{ details.publicKey.w.affineY }}</pre
                   >
                 </AccordionContent>
               </AccordionPanel>

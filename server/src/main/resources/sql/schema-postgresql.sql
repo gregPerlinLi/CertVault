@@ -130,7 +130,6 @@ CREATE TABLE IF NOT EXISTS login_record (
     id SERIAL PRIMARY KEY,
     uuid VARCHAR(100) NOT NULL,
     uid INT NOT NULL,
-    session_id VARCHAR(100),
     ip VARCHAR(100) DEFAULT '0.0.0.0',
     region VARCHAR(50) DEFAULT 'Unknown',
     province VARCHAR(50) DEFAULT 'Unknown',
@@ -147,7 +146,6 @@ COMMENT ON TABLE login_record IS '登录记录';
 COMMENT ON COLUMN login_record.id IS '记录ID';
 COMMENT ON COLUMN login_record.uuid IS '记录UUID';
 COMMENT ON COLUMN login_record.uid IS '用户ID';
-COMMENT ON COLUMN login_record.session_id IS '会话ID';
 COMMENT ON COLUMN login_record.ip IS 'IP地址';
 COMMENT ON COLUMN login_record.region IS '国家/地区';
 COMMENT ON COLUMN login_record.province IS '省份/州';
@@ -157,3 +155,47 @@ COMMENT ON COLUMN login_record.os IS '操作系统';
 COMMENT ON COLUMN login_record.platform IS '平台';
 COMMENT ON COLUMN login_record.login_time IS '登录时间';
 COMMENT ON COLUMN login_record.online IS '是否在线';
+
+CREATE TABLE IF NOT EXISTS refresh_token (
+    id SERIAL PRIMARY KEY,
+    token_hash VARCHAR(100) NOT NULL,
+    family VARCHAR(100) NOT NULL,
+    uid INT NOT NULL,
+    expires_at TIMESTAMP NOT NULL,
+    created_at TIMESTAMP DEFAULT '1970-01-01 00:00:00.000000' NOT NULL,
+    used_at TIMESTAMP,
+    revoked BOOLEAN DEFAULT FALSE NOT NULL,
+    CONSTRAINT refresh_token_hash_uk UNIQUE (token_hash)
+    );
+
+COMMENT ON TABLE refresh_token IS '刷新令牌';
+COMMENT ON COLUMN refresh_token.family IS '令牌族(登录记录UUID)';
+
+CREATE TABLE IF NOT EXISTS api_token (
+    id SERIAL PRIMARY KEY,
+    uuid VARCHAR(100) NOT NULL,
+    uid INT NOT NULL,
+    name VARCHAR(100) NOT NULL,
+    token_prefix VARCHAR(20) NOT NULL,
+    token_hash VARCHAR(100) NOT NULL,
+    scopes VARCHAR(100) NOT NULL,
+    expires_at TIMESTAMP,
+    last_used_at TIMESTAMP,
+    created_at TIMESTAMP DEFAULT '1970-01-01 00:00:00.000000' NOT NULL,
+    revoked BOOLEAN DEFAULT FALSE NOT NULL,
+    CONSTRAINT api_token_uuid_uk UNIQUE (uuid),
+    CONSTRAINT api_token_hash_uk UNIQUE (token_hash)
+    );
+
+COMMENT ON TABLE api_token IS 'API 令牌';
+
+CREATE TABLE IF NOT EXISTS user_identity (
+    id SERIAL PRIMARY KEY,
+    uid INT NOT NULL,
+    provider VARCHAR(50) NOT NULL,
+    subject VARCHAR(255) NOT NULL,
+    created_at TIMESTAMP DEFAULT '1970-01-01 00:00:00.000000' NOT NULL,
+    CONSTRAINT user_identity_uk UNIQUE (provider, subject)
+    );
+
+COMMENT ON TABLE user_identity IS '外部身份绑定';

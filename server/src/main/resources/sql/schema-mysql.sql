@@ -108,7 +108,6 @@ create table if not exists login_record
         primary key,
     uuid        varchar(100)                                    not null comment '会话 UUID',
     uid         int                                             not null comment '用户ID',
-    session_id  varchar(100)                                    null comment '会话ID',
     ip          varchar(100)    default '0.0.0.0'               null comment 'IP地址',
     region      varchar(50)     default 'Unknown'               comment '国家/地区',
     province    varchar(50)     default 'Unknown'               comment '省份/州',
@@ -122,3 +121,56 @@ create table if not exists login_record
         unique (uuid)
 )
     comment '用户登录记录';
+
+-- Refresh Token Table
+create table if not exists refresh_token
+(
+    id          int auto_increment comment '记录ID'
+        primary key,
+    token_hash  varchar(100)                                    not null comment '刷新令牌哈希',
+    family      varchar(100)                                    not null comment '令牌族(登录记录UUID)',
+    uid         int                                             not null comment '用户ID',
+    expires_at  datetime                                        not null comment '过期时间',
+    created_at  datetime        default '1970-01-01 00:00:00'   not null comment '创建时间',
+    used_at     datetime                                        null comment '轮换时间',
+    revoked     tinyint(1)      default 0                       not null comment '是否已撤销',
+    constraint refresh_token_hash_uk
+        unique (token_hash)
+)
+    comment '刷新令牌';
+
+-- API Token Table
+create table if not exists api_token
+(
+    id           int auto_increment comment '记录ID'
+        primary key,
+    uuid         varchar(100)                                   not null comment '令牌UUID',
+    uid          int                                            not null comment '用户ID',
+    name         varchar(100)                                   not null comment '令牌名称',
+    token_prefix varchar(20)                                    not null comment '令牌前缀',
+    token_hash   varchar(100)                                   not null comment '令牌哈希',
+    scopes       varchar(100)                                   not null comment '权限范围',
+    expires_at   datetime                                       null comment '过期时间',
+    last_used_at datetime                                       null comment '最后使用时间',
+    created_at   datetime       default '1970-01-01 00:00:00'   not null comment '创建时间',
+    revoked      tinyint(1)     default 0                       not null comment '是否已撤销',
+    constraint api_token_uuid_uk
+        unique (uuid),
+    constraint api_token_hash_uk
+        unique (token_hash)
+)
+    comment 'API 令牌';
+
+-- User Identity Table
+create table if not exists user_identity
+(
+    id          int auto_increment comment '记录ID'
+        primary key,
+    uid         int                                             not null comment '用户ID',
+    provider    varchar(50)                                     not null comment '身份提供方',
+    subject     varchar(255)                                    not null comment '身份提供方用户标识',
+    created_at  datetime        default '1970-01-01 00:00:00'   not null comment '绑定时间',
+    constraint user_identity_uk
+        unique (provider, subject)
+)
+    comment '外部身份绑定';

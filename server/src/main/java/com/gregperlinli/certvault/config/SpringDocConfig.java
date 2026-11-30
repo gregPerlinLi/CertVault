@@ -5,6 +5,7 @@ import io.swagger.v3.oas.models.OpenAPI;
 import io.swagger.v3.oas.models.info.Contact;
 import io.swagger.v3.oas.models.info.Info;
 import io.swagger.v3.oas.models.info.License;
+import io.swagger.v3.oas.models.security.SecurityRequirement;
 import io.swagger.v3.oas.models.security.SecurityScheme;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.context.annotation.Bean;
@@ -31,10 +32,12 @@ public class SpringDocConfig {
         return new OpenAPI()
                 .info(this.getApiInfo())
                 .components(new Components()
-                        .addSecuritySchemes("Session Auth", new SecurityScheme()
-                                .name("Session Auth")
+                        .addSecuritySchemes("Bearer Auth", new SecurityScheme()
+                                .name("Bearer Auth")
+                                .description("JWT access token from /api/v1/auth/login, or an API token (cvt_...)")
                                 .type(SecurityScheme.Type.HTTP)
-                                .scheme("basic")));
+                                .scheme("bearer")))
+                .addSecurityItem(new SecurityRequirement().addList("Bearer Auth"));
     }
 
     private Info getApiInfo() {

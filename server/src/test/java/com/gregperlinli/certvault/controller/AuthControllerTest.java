@@ -1,136 +1,216 @@
 package com.gregperlinli.certvault.controller;
 
-import cn.hutool.http.useragent.UserAgent;
-import cn.hutool.http.useragent.UserAgentUtil;
-import com.gregperlinli.certvault.domain.dto.LoginDTO;
-import com.gregperlinli.certvault.domain.dto.LoginRecordDTO;
-import com.gregperlinli.certvault.domain.dto.UserProfileDTO;
-import com.gregperlinli.certvault.service.interfaces.ILoginRecordService;
+import com.gregperlinli.certvault.constant.AccountTypeConstant;
+import com.gregperlinli.certvault.domain.dto.CreateUserDTO;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
-import jakarta.servlet.http.HttpServletRequest;
-import jakarta.servlet.http.HttpSession;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.Cookie;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.mockito.ArgumentCaptor;
-import org.mockito.InjectMocks;
-import org.mockito.Mock;
-import org.mockito.MockitoAnnotations;
 import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.mock.web.MockHttpServletRequest;
-import org.springframework.mock.web.MockHttpSession;
-import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 
-import java.time.LocalDateTime;
+import java.util.List;
 import java.util.UUID;
 
-import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
-import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
-import static org.mockito.Mockito.*;
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 
 /**
- * AuthController 测试类
+ * Authentication integration tests: login, refresh token rotation, logout and API tokens
  *
  * @author gregPerlinLi
  */
 @SpringBootTest
+@ActiveProfiles("ci")
 class AuthControllerTest {
 
-    @InjectMocks
-    private AuthController authController;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
-    @Mock
-    private IUserService userService;
+    private static final String PASSWORD = "Passw0rd!";
 
-    @Mock
-    private ILoginRecordService loginRecordService;
+    @Resource
+    WebApplicationContext context;
+
+    @Resource
+    IUserService userService;
+
+    @Resource
+    com.gregperlinli.certvault.config.properties.AuthProperties authProperties;
+
+    private MockMvc mvc;
+
+    private String username;
 
     @BeforeEach
-    void setUp() {
-        MockitoAnnotations.openMocks(this);
-        // 清除安全上下文
-        SecurityContextHolder.clearContext();
+    void setUp() throws Exception {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        username = "u" + UUID.randomUUID().toString().substring(0, 8);
+        userService.createUsers(List.of(new CreateUserDTO(username, "Test User", username + "@test.example",
+                PASSWORD, AccountTypeConstant.USER.getAccountType())));
+    }
+
+    private MockHttpServletResponse login(String account, String password) throws Exception {
+        return mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) CertVaultCLI/3.0.0")
+                        .content(MAPPER.writeValueAsString(java.util.Map.of("username", account, "password", password))))
+                .andReturn().getResponse();
+    }
+
+    private static JsonNode json(MockHttpServletResponse response) throws Exception {
+        return MAPPER.readTree(response.getContentAsString());
+    }
+
+    private Cookie refreshCookie(MockHttpServletResponse response) {
+        Cookie cookie = response.getCookie(authProperties.getRefreshToken().getCookieName());
+        assertNotNull(cookie, "refresh token cookie");
+        assertTrue(cookie.isHttpOnly());
+        return cookie;
+    }
+
+    private MockHttpServletResponse get(String uri, String token) throws Exception {
+        var req = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri);
+        if ( token != null ) {
+            req.header("Authorization", "Bearer " + token);
+        }
+        return mvc.perform(req).andReturn().getResponse();
     }
 
     @Test
-    void testLoginWithCertVaultCLIClient() {
-        // 准备测试数据
-        LoginDTO loginDTO = new LoginDTO();
-        loginDTO.setUsername("testuser");
-        loginDTO.setPassword("testpass");
-
-        UserProfileDTO userProfile = new UserProfileDTO();
-        userProfile.setUsername("testuser");
-        userProfile.setRole(1); // 假设是普通用户角色
-
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpSession session = new MockHttpSession();
-        request.setSession(session);
-        
-        // 设置 CertVaultCLI 的 User-Agent
-        String certVaultCliUserAgent = "Mozilla/5.0 (X11; Linux x86_64) CertVaultCLI/2.0.0";
-        request.addHeader("User-Agent", certVaultCliUserAgent);
-
-        // Mock 服务方法
-        when(userService.login(anyString(), anyString(), anyString())).thenReturn(userProfile);
-        doNothing().when(loginRecordService).addLoginRecord(any(LoginRecordDTO.class), anyString());
-
-        // 执行登录
-        authController.login(loginDTO, request);
-
-        // 验证 LoginRecordDTO 中的浏览器信息
-        ArgumentCaptor<LoginRecordDTO> loginRecordCaptor = ArgumentCaptor.forClass(LoginRecordDTO.class);
-        verify(loginRecordService).addLoginRecord(loginRecordCaptor.capture(), anyString());
-        
-        LoginRecordDTO capturedLoginRecord = loginRecordCaptor.getValue();
-        assertEquals("CertVaultCLI", capturedLoginRecord.getBrowser(), 
-            "浏览器应该被识别为 CertVaultCLI");
+    void loginFailsWithWrongPassword() throws Exception {
+        JsonNode body = json(login(username, "wrong"));
+        assertEquals(444, body.get("code").asInt());
     }
 
     @Test
-    void testLoginWithRegularBrowser() {
-        // 准备测试数据
-        LoginDTO loginDTO = new LoginDTO();
-        loginDTO.setUsername("testuser");
-        loginDTO.setPassword("testpass");
+    void protectedEndpointRequiresToken() throws Exception {
+        MockHttpServletResponse resp = get("/api/v1/user/profile", null);
+        assertEquals(401, resp.getStatus());
+        assertEquals(401, json(resp).get("code").asInt());
 
-        UserProfileDTO userProfile = new UserProfileDTO();
-        userProfile.setUsername("testuser");
-        userProfile.setRole(1);
-
-        MockHttpServletRequest request = new MockHttpServletRequest();
-        MockHttpSession session = new MockHttpSession();
-        request.setSession(session);
-        
-        // 设置普通浏览器的 User-Agent
-        String chromeUserAgent = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36";
-        request.addHeader("User-Agent", chromeUserAgent);
-
-        // Mock 服务方法
-        when(userService.login(anyString(), anyString(), anyString())).thenReturn(userProfile);
-        doNothing().when(loginRecordService).addLoginRecord(any(LoginRecordDTO.class), anyString());
-
-        // 执行登录
-        authController.login(loginDTO, request);
-
-        // 验证 LoginRecordDTO 中的浏览器信息
-        ArgumentCaptor<LoginRecordDTO> loginRecordCaptor = ArgumentCaptor.forClass(LoginRecordDTO.class);
-        verify(loginRecordService).addLoginRecord(loginRecordCaptor.capture(), anyString());
-        
-        LoginRecordDTO capturedLoginRecord = loginRecordCaptor.getValue();
-        assertEquals("Chrome", capturedLoginRecord.getBrowser(), 
-            "浏览器应该被识别为 Chrome");
+        resp = get("/api/v1/user/profile", "not-a-jwt");
+        assertEquals(401, resp.getStatus());
     }
 
     @Test
-    void testUserAgentParsing() {
-        // 测试 User-Agent 解析逻辑
-        String certVaultCliUserAgent = "Mozilla/5.0 (X11; Linux x86_64) CertVaultCLI/2.0.0";
-        UserAgent ua = UserAgentUtil.parse(certVaultCliUserAgent);
-        
-        // 对于未知的浏览器，Hutool 会返回 "Unknown"
-        assertEquals("Unknown", ua.getBrowser().getName());
-        assertTrue(certVaultCliUserAgent.contains("CertVaultCLI/"));
+    void loginRefreshLogout() throws Exception {
+        MockHttpServletResponse loginResp = login(username, PASSWORD);
+        JsonNode body = json(loginResp);
+        assertEquals(200, body.get("code").asInt());
+        String accessToken = body.at("/data/accessToken").asString();
+        assertEquals(username, body.at("/data/profile/username").asString());
+        Cookie refresh = refreshCookie(loginResp);
+
+        // Access token works
+        JsonNode profile = json(get("/api/v1/user/profile", accessToken));
+        assertEquals(username, profile.at("/data/username").asString());
+
+        // Role guard
+        assertEquals(403, get("/api/v1/admin/users", accessToken).getStatus());
+
+        // Current session is flagged
+        JsonNode sessions = json(get("/api/v1/user/session", accessToken));
+        assertTrue(sessions.at("/data/list/0/isCurrentSession").asBoolean());
+        assertEquals("CertVaultCLI", sessions.at("/data/list/0/browser").asString());
+
+        // Refresh rotates the token
+        MockHttpServletResponse refreshResp = mvc.perform(post("/api/v1/auth/refresh").cookie(refresh))
+                .andReturn().getResponse();
+        assertEquals(200, json(refreshResp).get("code").asInt());
+        Cookie rotated = refreshCookie(refreshResp);
+        assertNotEquals(refresh.getValue(), rotated.getValue());
+        String newAccessToken = json(refreshResp).at("/data/accessToken").asString();
+
+        // Logout ends the session: both access token and refresh token are rejected
+        MockHttpServletResponse logoutResp = mvc.perform(delete("/api/v1/auth/logout")
+                        .header("Authorization", "Bearer " + newAccessToken))
+                .andReturn().getResponse();
+        assertEquals(200, json(logoutResp).get("code").asInt());
+        assertEquals(401, get("/api/v1/user/profile", newAccessToken).getStatus());
+        assertEquals(401, get("/api/v1/user/profile", accessToken).getStatus());
+        MockHttpServletResponse afterLogout = mvc.perform(post("/api/v1/auth/refresh").cookie(rotated))
+                .andReturn().getResponse();
+        assertEquals(401, afterLogout.getStatus());
+    }
+
+    @Test
+    void refreshTokenReuseRevokesSession() throws Exception {
+        var grace = authProperties.getRefreshToken();
+        MockHttpServletResponse loginResp = login(username, PASSWORD);
+        Cookie original = refreshCookie(loginResp);
+        String accessToken = json(loginResp).at("/data/accessToken").asString();
+
+        Cookie rotated = refreshCookie(mvc.perform(post("/api/v1/auth/refresh").cookie(original))
+                .andReturn().getResponse());
+
+        // Replaying the rotated-out token after the grace period revokes the whole session
+        var saved = grace.getReuseGrace();
+        grace.setReuseGrace(java.time.Duration.ZERO);
+        try {
+            Thread.sleep(20);
+            assertEquals(401, mvc.perform(post("/api/v1/auth/refresh").cookie(original))
+                    .andReturn().getResponse().getStatus());
+        } finally {
+            grace.setReuseGrace(saved);
+        }
+        assertEquals(401, mvc.perform(post("/api/v1/auth/refresh").cookie(rotated))
+                .andReturn().getResponse().getStatus());
+        assertEquals(401, get("/api/v1/user/profile", accessToken).getStatus());
+    }
+
+    @Test
+    void apiTokenLifecycle() throws Exception {
+        String accessToken = json(login(username, PASSWORD)).at("/data/accessToken").asString();
+
+        // A plain user cannot request the admin scope
+        JsonNode denied = json(mvc.perform(post("/api/v1/user/token")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"ci\",\"scopes\":[\"read\",\"admin\"]}"))
+                .andReturn().getResponse());
+        assertEquals(403, denied.get("code").asInt());
+
+        JsonNode created = json(mvc.perform(post("/api/v1/user/token")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"ci\",\"scopes\":[\"read\"],\"expiresInDays\":30}"))
+                .andReturn().getResponse());
+        assertEquals(200, created.get("code").asInt());
+        String apiToken = created.at("/data/token").asString();
+        String uuid = created.at("/data/info/uuid").asString();
+        assertTrue(apiToken.startsWith("cvt_"));
+
+        // Read access works
+        assertEquals(username, json(get("/api/v1/user/profile", apiToken)).at("/data/username").asString());
+        // Write access is denied for a read-only token
+        MockHttpServletResponse write = mvc.perform(patch("/api/v1/user/profile")
+                        .header("Authorization", "Bearer " + apiToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"displayName\":\"x\"}"))
+                .andReturn().getResponse();
+        assertEquals(403, write.getStatus());
+        // API tokens cannot manage API tokens
+        assertEquals(403, get("/api/v1/user/token", apiToken).getStatus());
+
+        // List shows last used time but never the token
+        JsonNode list = json(get("/api/v1/user/token", accessToken));
+        assertEquals(uuid, list.at("/data/list/0/uuid").asString());
+        assertFalse(list.at("/data/list/0/lastUsedAt").isNull());
+        assertFalse(list.toString().contains(apiToken));
+
+        // Revoke
+        assertEquals(200, json(mvc.perform(delete("/api/v1/user/token/" + uuid)
+                        .header("Authorization", "Bearer " + accessToken))
+                .andReturn().getResponse()).get("code").asInt());
+        assertEquals(401, get("/api/v1/user/profile", apiToken).getStatus());
     }
 }

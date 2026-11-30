@@ -189,6 +189,30 @@ spec:
             - name: SPRING_RSA_PRIVATE_KEY
               value: "{{ .Values.encrypt.rsa.key.privateKey }}"
             {{- end}}
+            {{- with .Values.auth }}
+            {{- if .jwt.publicKey }}
+            - name: AUTH_JWT_PUBLIC_KEY
+              value: "{{ .jwt.publicKey }}"
+            {{- end }}
+            {{- if .jwt.privateKey }}
+            - name: AUTH_JWT_PRIVATE_KEY
+              value: "{{ .jwt.privateKey }}"
+            {{- end }}
+            {{- if .jwt.accessTokenTtl }}
+            - name: AUTH_ACCESS_TOKEN_TTL
+              value: "{{ .jwt.accessTokenTtl }}"
+            {{- end }}
+            {{- if .refreshToken.ttl }}
+            - name: AUTH_REFRESH_TOKEN_TTL
+              value: "{{ .refreshToken.ttl }}"
+            {{- end }}
+            - name: AUTH_REFRESH_COOKIE_SECURE
+              value: "{{ .refreshToken.cookieSecure }}"
+            {{- if .cors.allowedOrigins }}
+            - name: AUTH_CORS_ALLOWED_ORIGINS
+              value: "{{ .cors.allowedOrigins }}"
+            {{- end }}
+            {{- end }}
             {{- if .Values.apiDocs.enabled }}
             - name: SPRING_API_DOCS_ENABLED
               value: "{{ .Values.apiDocs.enabled }}"
