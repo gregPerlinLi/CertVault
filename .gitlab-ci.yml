@@ -110,12 +110,12 @@ package-build:dev:
       </mirrors>
       </settings>' > $HOME/.m2/settings.xml || true
     - echo "=========================== INSTALL NODE.JS ================================"
-    - curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+    - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
     - apt-get install -y nodejs
     - echo "========================= CONFIGURE NPM REGISTRY ==========================="
     - npm config set registry https://repo.gdut.edu.cn/repository/npm
     - echo "============================== INSTALL PNPM ================================"
-    - npm install -g pnpm
+    - npm install -g pnpm@10.34.9
     - echo "========================= CONFIGURE PNPM REGISTRY =========================="
     - pnpm config set registry https://repo.gdut.edu.cn/repository/npm
   script:
@@ -179,12 +179,12 @@ package-build:main:
       </mirrors>
       </settings>' > $HOME/.m2/settings.xml || true
     - echo "=========================== INSTALL NODE.JS ================================"
-    - curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+    - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
     - apt-get install -y nodejs
     - echo "========================= CONFIGURE NPM REGISTRY ==========================="
     - npm config set registry https://repo.gdut.edu.cn/repository/npm
     - echo "============================== INSTALL PNPM ================================"
-    - npm install -g pnpm
+    - npm install -g pnpm@10.34.9
     - echo "========================= CONFIGURE PNPM REGISTRY =========================="
     - pnpm config set registry https://repo.gdut.edu.cn/repository/npm
   script:

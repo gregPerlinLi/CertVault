@@ -7,12 +7,12 @@
   // 配置要使用的功能
   "features": {
     "ghcr.io/devcontainers/features/java:1": {
-      "version": "17",
+      "version": "25",
       "installMaven": "true",
       "mavenVersion": "3.9"
     },
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22",
+      "version": "26",
       "nodeGypDependencies": true
     },
     "ghcr.io/devcontainers/features/git:1": {

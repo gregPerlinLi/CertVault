@@ -24,7 +24,7 @@ jobs:
       - name: Setup Node
         uses: actions/setup-node@v6
         with:
-          node-version: lts/Jod
+          node-version: lts/Lithium
           cache: pnpm
           cache-dependency-path: pnpm-lock.yaml
       - name: Install dependencies

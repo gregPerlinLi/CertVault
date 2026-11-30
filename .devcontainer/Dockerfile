@@ -36,8 +36,8 @@ RUN wget https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries
 ENV MAVEN_HOME=/usr/local/maven
 ENV PATH=$MAVEN_HOME/bin:$PATH
 
-# 安装 Node.js 22
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+# 安装 Node.js 26
+RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 

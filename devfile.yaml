@@ -70,7 +70,7 @@ components:
   # Frontend Development Tools
   - name: frontend-tools
     container:
-      image: docker.io/library/node:22-alpine
+      image: docker.io/library/node:26-alpine
       memoryLimit: 1Gi
       memoryRequest: 512Mi
       cpuLimit: 1000m
