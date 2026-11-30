@@ -47,12 +47,6 @@ public class LoginRecord implements Serializable {
     private Integer uid;
 
     /**
-     * 登录会话ID
-     */
-    @TableField("session_id")
-    private String sessionId;
-
-    /**
      * 登录IP
      */
     @TableField("ip")

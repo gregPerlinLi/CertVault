@@ -3,6 +3,7 @@ import { createRouter, createWebHistory } from "vue-router";
 
 // Sync views
 import NotFound from "@views/NotFound.vue";
+import { UserRole } from "@/stores/user";
 
 // Create router
 const router = createRouter({
@@ -35,7 +36,7 @@ const router = createRouter({
         {
           path: "users",
           component: () => import("@views/dashboard/Users.vue"),
-          meta: { title: "Users - CertVault" }
+          meta: { title: "Users - CertVault", minRole: UserRole.Admin }
         },
         {
           path: "certificates/ca",
@@ -50,7 +51,7 @@ const router = createRouter({
         {
           path: "binding",
           component: () => import("@views/dashboard/Binding.vue"),
-          meta: { title: "CA Binding - CertVault" }
+          meta: { title: "CA Binding - CertVault", minRole: UserRole.Admin }
         }
       ]
     },
@@ -89,6 +90,10 @@ router.beforeEach(async (to) => {
   }
   if (to.path !== "/" && !user.isSignedIn.value) {
     return "/";
+  }
+  const minRole = to.meta.minRole as UserRole | undefined;
+  if (minRole !== undefined && (user.role.value ?? 0) < minRole) {
+    return "/dashboard";
   }
 });
 

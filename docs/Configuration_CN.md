@@ -71,6 +71,30 @@
 | `rsa.key.private-key` | PEM格式 | 是  | `MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP...` | `RSA_PRIVATE_KEY` | RSA私钥 |
 | `rsa.key.public-key`  | PEM格式 | 是  | `MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCnj...`            | `RSA_PUBLIC_KEY`  | RSA公钥 |
 
+### 3. 认证配置
+
+Web 端使用短期 JWT 访问令牌（通过 `Authorization: Bearer` 发送）和保存在 HttpOnly Cookie 中、每次使用都会轮换的刷新令牌。CLI 及自动化脚本使用个人 API Token（`cvt_...`），在“账户 → 安全”页面创建。
+
+| 配置项                                   | 类型   | 必填       | 默认值          | 环境变量                            | 说明                                                   |
+|---------------------------------------|------|----------|--------------|---------------------------------|------------------------------------------------------|
+| `auth.jwt.private-key`                | PEM  | 是（生产环境）  | 无            | `AUTH_JWT_PRIVATE_KEY`          | 签发访问令牌的 RSA 私钥（PEM、Base64 编码的 PEM 或 Base64 DER）     |
+| `auth.jwt.public-key`                 | PEM  | 是（生产环境）  | 无            | `AUTH_JWT_PUBLIC_KEY`           | 对应的 RSA 公钥                                           |
+| `auth.jwt.issuer`                     | 字符串  | 否        | `certvault`  | `AUTH_JWT_ISSUER`               | 访问令牌签发者                                              |
+| `auth.jwt.access-token-ttl`           | 时长   | 否        | `15m`        | `AUTH_ACCESS_TOKEN_TTL`         | 访问令牌有效期                                              |
+| `auth.refresh-token.ttl`              | 时长   | 否        | `7d`         | `AUTH_REFRESH_TOKEN_TTL`        | 刷新令牌有效期（无操作时登录会话的保持时间）                               |
+| `auth.refresh-token.cookie-name`      | 字符串  | 否        | `CV_REFRESH` | `AUTH_REFRESH_COOKIE_NAME`      | 刷新令牌 Cookie 名称                                       |
+| `auth.refresh-token.cookie-secure`    | 布尔   | 否        | `true`       | `AUTH_REFRESH_COOKIE_SECURE`    | 仅通过 HTTPS 发送 Cookie，使用纯 HTTP 访问时需设为 `false`            |
+| `auth.refresh-token.cookie-same-site` | 字符串  | 否        | `Strict`     | `AUTH_REFRESH_COOKIE_SAME_SITE` | Cookie 的 SameSite 属性                                  |
+| `auth.oauth-success-redirect`         | URI  | 否        | `/`          | `AUTH_OAUTH_SUCCESS_REDIRECT`   | OIDC 登录完成后跳转的地址                                      |
+| `auth.cors.allowed-origins`           | 列表   | 否        | 空            | `AUTH_CORS_ALLOWED_ORIGINS`     | 允许跨域调用 API 的来源，逗号分隔；为空则不启用 CORS                       |
+
+> **注意：** 未配置 JWT 密钥对时，启动时会生成临时密钥：每次重启所有用户都会被登出，多副本部署时副本之间也无法互相校验令牌。请单独生成一对密钥（不要复用 `rsa.key`）：
+>
+> ```bash
+> openssl genpkey -algorithm RSA -out jwt.key -pkeyopt rsa_keygen_bits:2048
+> openssl rsa -in jwt.key -pubout -out jwt.pub
+> ```
+
 ## 五、其他配置
 
 ### 1. GeoIP配置

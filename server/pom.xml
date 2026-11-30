@@ -25,7 +25,7 @@
     </description>
     <groupId>com.gregperlinli</groupId>
     <artifactId>certvault-server</artifactId>
-    <version>2.12.6</version>
+    <version>3.0.0</version>
 
     <properties>
         <java.version>25</java.version>
@@ -53,6 +53,10 @@
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-security-oauth2-client</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security-oauth2-resource-server</artifactId>
         </dependency>
         <dependency>
             <groupId>org.springframework.boot</groupId>

@@ -149,3 +149,22 @@ export interface ResponseCertDTO {
   notAfter: string;
   comment: string;
 }
+
+export type ApiTokenScope = "read" | "write" | "admin";
+
+export interface ApiTokenDTO {
+  uuid: string;
+  owner: string;
+  name: string;
+  tokenPrefix: string;
+  scopes: ApiTokenScope[];
+  expiresAt: string | null;
+  lastUsedAt: string | null;
+  createdAt: string;
+  revoked: boolean;
+}
+
+export interface CreatedApiTokenDTO {
+  token: string;
+  info: ApiTokenDTO;
+}
