@@ -2,7 +2,7 @@ package com.gregperlinli.certvault.service.interfaces;
 
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.entities.User;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 import java.util.List;
 import java.util.Map;

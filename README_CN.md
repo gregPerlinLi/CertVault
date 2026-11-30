@@ -85,7 +85,7 @@ CertVault 的设计目标是：
 
 ### 🖥️ 后端
 
-- **Java 17** + **Spring Boot 3**
+- **Java 25** + **Spring Boot 4**
 - **MyBatis-Plus** ORM 框架
 - **Druid** 数据库连接池
 - **Redis** 缓存服务

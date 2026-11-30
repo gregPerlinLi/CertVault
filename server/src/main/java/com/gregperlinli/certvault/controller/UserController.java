@@ -1,6 +1,6 @@
 package com.gregperlinli.certvault.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.gregperlinli.certvault.annotation.*;
 import com.gregperlinli.certvault.certificate.CertAnalyzer;
 import com.gregperlinli.certvault.certificate.CertConverter;
@@ -422,7 +422,7 @@ public class UserController {
                                                       @RequestBody JsonNode confirmPassword,
                                                   HttpServletRequest request) throws Exception {
         String result = certificateService.getCertificatePrivkey(uuid,
-                confirmPassword.path("password").asText(),
+                confirmPassword.path("password").asString(),
                 ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
@@ -464,7 +464,7 @@ public class UserController {
                                                 @RequestBody JsonNode updateComment,
                                             HttpServletRequest request) {
         Boolean result = certificateService.updateCertComment(uuid,
-                updateComment.get("comment").asText(), ((UserProfileDTO)
+                updateComment.get("comment").asString(), ((UserProfileDTO)
                         request.getSession().getAttribute("account")).getUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
@@ -652,7 +652,7 @@ public class UserController {
                                                                      @RequestBody JsonNode certBase64) throws Exception {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                new CertificateDetailsDTO(CertAnalyzer.analyzeCertificate(certBase64.get("cert").asText())));
+                new CertificateDetailsDTO(CertAnalyzer.analyzeCertificate(certBase64.get("cert").asString())));
     }
 
     @Operation(
@@ -676,7 +676,7 @@ public class UserController {
                                                              @RequestBody JsonNode privkeyBase64) throws Exception {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                new PrivkeyDetailsDTO(CertAnalyzer.analyzePrivkey(privkeyBase64.get("privkey").asText())));
+                new PrivkeyDetailsDTO(CertAnalyzer.analyzePrivkey(privkeyBase64.get("privkey").asString())));
     }
 
     /**
@@ -711,9 +711,9 @@ public class UserController {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "Success",
                 CertConverter.convertFromPemToPfx(
-                        pemCertPrivkeyPassword.get("cert").asText(),
-                        ( pemCertPrivkeyPassword.get("privkey") != null ) ? pemCertPrivkeyPassword.get("privkey").asText() : null,
-                        ( pemCertPrivkeyPassword.get("password") != null) ? pemCertPrivkeyPassword.get("password").asText() : null
+                        pemCertPrivkeyPassword.get("cert").asString(),
+                        ( pemCertPrivkeyPassword.get("privkey") != null ) ? pemCertPrivkeyPassword.get("privkey").asString() : null,
+                        ( pemCertPrivkeyPassword.get("password") != null) ? pemCertPrivkeyPassword.get("password").asString() : null
                 )
         );
     }

@@ -1,19 +1,15 @@
 package com.gregperlinli.certvault.utils;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.maxmind.geoip2.DatabaseReader;
 import com.maxmind.geoip2.model.CityResponse;
 import jakarta.annotation.PostConstruct;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
-import org.springframework.http.HttpEntity;
-import org.springframework.http.HttpHeaders;
-import org.springframework.http.HttpMethod;
-import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Component;
-import org.springframework.web.client.RestTemplate;
+import org.springframework.web.client.RestClient;
 import org.springframework.web.context.request.RequestContextHolder;
 import org.springframework.web.context.request.ServletRequestAttributes;
 
@@ -34,6 +30,8 @@ import java.util.Objects;
 @Component
 @Slf4j
 public class IpUtils {
+
+    private static final JsonMapper JSON_MAPPER = JsonMapper.shared();
 
     @Value("${geoip.type}")
     private String injectGeoIpType;
@@ -108,24 +106,19 @@ public class IpUtils {
             }
         } else {
             try {
-                RestTemplate restTemplate = new RestTemplate();
-                HttpHeaders headers = new HttpHeaders();
-                HttpEntity<String> request = new HttpEntity<>(headers);
-                ResponseEntity<String> response = restTemplate.exchange(
-                        "http://ip-api.com/json/" + ip,
-                        HttpMethod.GET,
-                        request,
-                        String.class
-                );
-                String jsonString = response.getBody();
-                JsonNode json = new ObjectMapper().readTree(jsonString);
+                String jsonString = RestClient.create()
+                        .get()
+                        .uri("http://ip-api.com/json/{ip}", ip)
+                        .retrieve()
+                        .body(String.class);
+                JsonNode json = JSON_MAPPER.readTree(jsonString);
 
-                if ( "success".equals( json.get("status").asText() ) ) {
+                if ( "success".equals( json.get("status").asString() ) ) {
                     log.debug("Get location information from ip-api.com: {}", jsonString);
                     return Map.of(
-                            "region", json.get("country").asText(),
-                            "province", json.get("regionName").asText(),
-                            "city", json.get("city").asText()
+                            "region", json.get("country").asString(),
+                            "province", json.get("regionName").asString(),
+                            "city", json.get("city").asString()
                     );
                 } else {
                     throw new RuntimeException("Failed to get location information from ip-api.com");

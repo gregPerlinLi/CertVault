@@ -1,12 +1,11 @@
 package com.gregperlinli.certvault.serializer;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.SerializationContext;
 import org.bouncycastle.math.ec.ECFieldElement;
 import org.bouncycastle.math.ec.ECPoint;
 
-import java.io.IOException;
 import java.lang.reflect.Method;
 import java.math.BigInteger;
 
@@ -18,15 +17,15 @@ import java.math.BigInteger;
  * @className {@code ECPointSerializer}
  * @date 2025/4/20 18:50
  */
-public class ECPointSerializer extends JsonSerializer<ECPoint> {
+public class ECPointSerializer extends ValueSerializer<ECPoint> {
 
     @Override
-    public void serialize(ECPoint ecPoint, JsonGenerator gen, SerializerProvider provider) throws IOException {
+    public void serialize(ECPoint ecPoint, JsonGenerator gen, SerializationContext provider) {
         gen.writeStartObject();
 
         if (ecPoint.isInfinity()) {
             // 处理无穷远点
-            gen.writeStringField("type", "infinity");
+            gen.writeStringProperty("type", "infinity");
         } else {
             // 标准化坐标到仿射形式
             ECPoint normalizedPoint = ecPoint.normalize();
@@ -37,15 +36,15 @@ public class ECPointSerializer extends JsonSerializer<ECPoint> {
             String xValue = x.toBigInteger().toString(); // 需确认 ECFieldElement 是否有此方法
             String yValue = y.toBigInteger().toString();
 
-            gen.writeStringField("x", xValue);
-            gen.writeStringField("y", yValue);
+            gen.writeStringProperty("x", xValue);
+            gen.writeStringProperty("y", yValue);
 
             // 使用反射调用 protected 方法
             try {
                 int coordinateSystem = (int) getCurveCoordinateSystemMethod.invoke(normalizedPoint);
-                gen.writeNumberField("coordinateSystem", coordinateSystem);
+                gen.writeNumberProperty("coordinateSystem", coordinateSystem);
             } catch (Exception e) {
-                gen.writeNullField("coordinateSystem");
+                gen.writeNullProperty("coordinateSystem");
             }
 
         }

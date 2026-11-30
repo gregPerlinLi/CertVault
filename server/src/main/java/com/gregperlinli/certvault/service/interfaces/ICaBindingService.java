@@ -4,7 +4,7 @@ import com.gregperlinli.certvault.domain.dto.CaBindingDTO;
 import com.gregperlinli.certvault.domain.dto.CaInfoDTO;
 import com.gregperlinli.certvault.domain.dto.PageDTO;
 import com.gregperlinli.certvault.domain.entities.CaBinding;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 import java.util.List;
 

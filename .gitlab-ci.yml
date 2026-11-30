@@ -43,7 +43,7 @@ sonarqube-check-frontend:
 
 sonarqube-check-backend:
   stage: check
-  image: docker.sparkcr.cn/library/maven:3-eclipse-temurin-17
+  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
   tags:
     - maven
   before_script:
@@ -77,7 +77,7 @@ sonarqube-check-backend:
   <<: *src-changes
 
 package-build:dev:
-  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-17
+  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
   stage: package-build
   tags:
     - dev
@@ -110,12 +110,12 @@ package-build:dev:
       </mirrors>
       </settings>' > $HOME/.m2/settings.xml || true
     - echo "=========================== INSTALL NODE.JS ================================"
-    - curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+    - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
     - apt-get install -y nodejs
     - echo "========================= CONFIGURE NPM REGISTRY ==========================="
     - npm config set registry https://repo.gdut.edu.cn/repository/npm
     - echo "============================== INSTALL PNPM ================================"
-    - npm install -g pnpm
+    - npm install -g pnpm@10.34.9
     - echo "========================= CONFIGURE PNPM REGISTRY =========================="
     - pnpm config set registry https://repo.gdut.edu.cn/repository/npm
   script:
@@ -146,7 +146,7 @@ package-build:dev:
   <<: *src-changes
 
 package-build:main:
-  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-17
+  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
   stage: package-build
   tags:
     - dev
@@ -179,12 +179,12 @@ package-build:main:
       </mirrors>
       </settings>' > $HOME/.m2/settings.xml || true
     - echo "=========================== INSTALL NODE.JS ================================"
-    - curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+    - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
     - apt-get install -y nodejs
     - echo "========================= CONFIGURE NPM REGISTRY ==========================="
     - npm config set registry https://repo.gdut.edu.cn/repository/npm
     - echo "============================== INSTALL PNPM ================================"
-    - npm install -g pnpm
+    - npm install -g pnpm@10.34.9
     - echo "========================= CONFIGURE PNPM REGISTRY =========================="
     - pnpm config set registry https://repo.gdut.edu.cn/repository/npm
   script:
@@ -250,7 +250,7 @@ docker-build-and-push:
     - docker login -u ${USERNAME} -p ${PASSWORD} ${HARBORHOST}
     - echo "======================= BUILD AND PUSH DOCKER IMAGES ======================="
     - cd server
-    # - sed -i "s/FROM eclipse-temurin:17-jre/FROM registry.gdut.edu.cn\/docker\/library\/eclipse-temurin:17-jre/g" Dockerfile
+    # - sed -i "s/FROM eclipse-temurin:25-jre/FROM registry.gdut.edu.cn\/docker\/library\/eclipse-temurin:25-jre/g" Dockerfile
     - |
       docker buildx build \
       --platform linux/amd64,linux/arm64,linux/ppc64le,linux/s390x \

@@ -2,7 +2,7 @@ package com.gregperlinli.certvault.controller;
 
 import cn.hutool.http.useragent.UserAgent;
 import cn.hutool.http.useragent.UserAgentUtil;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.gregperlinli.certvault.annotation.OidcDisabledApiResponse;
 import com.gregperlinli.certvault.config.properties.OidcProperties;
 import com.gregperlinli.certvault.constant.RedisKeyConstant;
@@ -46,9 +46,9 @@ import org.springframework.security.oauth2.core.user.OAuth2UserAuthority;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.Instant;
+import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.*;
-import java.util.concurrent.TimeUnit;
 
 /**
  * OpenID Connect AuthController
@@ -321,7 +321,7 @@ public class OidcAuthController {
         }
 
         request.getSession().setAttribute("account", userProfileDTO);
-        redisTemplate.opsForValue().set(RedisKeyConstant.USER.joinLoginPrefix(request.getSession().getId()), userProfileDTO, 60, TimeUnit.MINUTES);
+        redisTemplate.opsForValue().set(RedisKeyConstant.USER.joinLoginPrefix(request.getSession().getId()), userProfileDTO, Duration.ofMinutes(60));
 
         String userAgent = request.getHeader("User-Agent");
         UserAgent ua = UserAgentUtil.parse(userAgent);

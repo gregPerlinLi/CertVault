@@ -8,7 +8,7 @@ import com.gregperlinli.certvault.domain.entities.User;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.CaBindingMapper;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import com.gregperlinli.certvault.utils.BatchProcessingUtils;
 import com.gregperlinli.certvault.utils.GenericUtils;

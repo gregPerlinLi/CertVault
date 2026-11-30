@@ -4,7 +4,7 @@ This directory contains the DevContainer configuration for CertVault development
 
 ## What's Included
 
-- **Java 17** with Maven 3.9
+- **Java 25** with Maven 3.9
 - **Node.js 22** with PNPM 10.10
 - **PostgreSQL 14** database
 - **Redis 7** cache server

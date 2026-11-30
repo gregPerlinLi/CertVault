@@ -1,6 +1,6 @@
 package com.gregperlinli.certvault.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.gregperlinli.certvault.constant.AccountTypeConstant;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.CreateUserDTO;
@@ -9,7 +9,7 @@ import com.gregperlinli.certvault.domain.vo.ResultVO;
 import com.gregperlinli.certvault.security.SessionAuthFilter;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import com.gregperlinli.certvault.utils.AuthUtils;
-import io.jsonwebtoken.io.IOException;
+import java.io.IOException;
 import jakarta.annotation.Resource;
 import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
