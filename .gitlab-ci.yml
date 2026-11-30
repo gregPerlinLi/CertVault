@@ -284,7 +284,14 @@ docker-build-and-push:
     - echo "============================ EXPORT IMAGE TAGS ============================="
     - echo "VERSION=$VERSION" >> build.env
     # Digest of the annotated index; image-sign signs exactly this artifact.
-    - echo "IMAGE_DIGEST=$(docker buildx imagetools inspect ${HARBORHOST}/certvault/certvault:${VERSION} --format '{{.Manifest.Digest}}')" >> build.env
+    # This buildx ignores --format, so parse the index digest from the plain output.
+    - |
+      IMAGE_DIGEST=$(docker buildx imagetools inspect "${HARBORHOST}/certvault/certvault:${VERSION}" | awk '/^Digest:/ {print $2; exit}')
+      if ! echo "${IMAGE_DIGEST}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Failed to resolve image digest, got: '${IMAGE_DIGEST}'" >&2
+        exit 1
+      fi
+      echo "IMAGE_DIGEST=${IMAGE_DIGEST}" >> build.env
     - cat build.env
   after_script:
     - echo "============================ CLEAN BUILD CACHE ============================="
