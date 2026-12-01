@@ -12,7 +12,7 @@ const route = useRoute();
 const router = useRouter();
 const confirm = useConfirm();
 const { t, locale } = useI18n();
-const { preference } = useTheme();
+const { preference, setPreference } = useTheme();
 const { success, info, error, remove } = useNotify();
 
 /* Stores */
@@ -71,9 +71,9 @@ const menuItems = computed(() => [
 ]);
 
 /* Actions */
-const cycleTheme = () => {
+const cycleTheme = (ev: MouseEvent) => {
   const idx = themeOrder.indexOf(preference.value);
-  preference.value = themeOrder[(idx + 1) % themeOrder.length];
+  setPreference(themeOrder[(idx + 1) % themeOrder.length], ev.currentTarget);
 };
 const toggleLocale = () => {
   locale.value = locale.value === "zh-CN" ? "en" : "zh-CN";

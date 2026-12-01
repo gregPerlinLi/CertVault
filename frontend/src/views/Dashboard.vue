@@ -52,7 +52,10 @@ watch(
       <main class="min-w-0">
         <RouterView v-slot="{ Component, route: r }">
           <Transition name="page" mode="out-in">
-            <component :is="Component" :key="r.path" />
+            <!-- Single element root: <Transition> can't animate multi-root pages and leaves the outlet blank -->
+            <div :key="r.path">
+              <component :is="Component" />
+            </div>
           </Transition>
         </RouterView>
       </main>

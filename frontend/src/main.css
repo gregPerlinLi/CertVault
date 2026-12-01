@@ -340,8 +340,20 @@
   }
 }
 
+/* Theme switch: the new theme is revealed by a clip-path circle (see composables/theme.ts) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
 /* ───────────── PrimeVue overrides ───────────── */
 @layer primevue-overrides {
+  /* Let the number input shrink to its wrapper instead of its default 20-char width */
+  .p-inputnumber .p-inputnumber-input {
+    min-width: 0;
+  }
+
   /* Dialog: liquid glass sheet with a spring entrance */
   .p-dialog.glass-dialog {
     -webkit-backdrop-filter: blur(28px) saturate(180%);
