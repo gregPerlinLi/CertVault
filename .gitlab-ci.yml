@@ -286,8 +286,9 @@ docker-build-and-push:
     - echo "VERSION=$VERSION" >> "${CI_PROJECT_DIR}/build.env"
     # Digest of the annotated index; image-sign signs exactly this artifact.
     # This buildx ignores --format, so parse the index digest from the plain output.
+    # Read the whole output: exiting awk early makes inspect die of SIGPIPE, which fails the job under pipefail.
     - |
-      IMAGE_DIGEST=$(docker buildx imagetools inspect "${HARBORHOST}/certvault/certvault:${VERSION}" | awk '/^Digest:/ {print $2; exit}')
+      IMAGE_DIGEST=$(docker buildx imagetools inspect "${HARBORHOST}/certvault/certvault:${VERSION}" | awk '/^Digest:/ && !d {d=$2} END {print d}')
       if ! echo "${IMAGE_DIGEST}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
         echo "Failed to resolve image digest, got: '${IMAGE_DIGEST}'" >&2
         exit 1
