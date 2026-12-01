@@ -7,6 +7,7 @@ import {
 } from "@api/admin/cert/ca";
 import { getAllBindedCaInfo } from "@api/user/cert/ca";
 import { deleteSslCert, getAllSslCertInfo } from "@api/user/cert/ssl";
+import { certPhase, daysLeft } from "@utils/cert";
 import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
@@ -17,6 +18,7 @@ const { variant } = defineProps<{ variant: "ca" | "ssl" }>();
 
 /* Services */
 const confirm = useConfirm();
+const { t, fmtDate, fmtNumber } = useI18n();
 const { success, info, error, remove } = useNotify();
 const { isActive, getSignal } = useAsyncGuard();
 
@@ -44,6 +46,9 @@ const dialog = reactive({
 });
 
 /* Computed */
+const canManage = computed(
+  () => variant === "ssl" || isAdmin.value || isSuperadmin.value
+);
 const getCertInfo = computed(() => {
   if (variant === "ca") {
     if (isUser.value) {
@@ -58,6 +63,24 @@ const getCertInfo = computed(() => {
 const delCertFn = computed(() =>
   variant === "ca" ? deleteCaCert : deleteSslCert
 );
+
+/* Helpers */
+const phaseOf = (data: CaInfoDTO | CertInfoDTO) => certPhase(data);
+const daysClass = (data: CaInfoDTO | CertInfoDTO) => {
+  const p = phaseOf(data);
+  return p === "expired"
+    ? "text-danger"
+    : p === "expiring"
+      ? "text-warn font-semibold"
+      : "text-ink-muted";
+};
+const open = (
+  key: "showInfo" | "exportCert" | "renewCert" | "editComment",
+  data: CaInfoDTO | CertInfoDTO
+) => {
+  targetCertData.value = data;
+  dialog[key] = true;
+};
 
 /* Actions */
 const refresh = async () => {
@@ -80,12 +103,7 @@ const refresh = async () => {
     }
   } catch (err: unknown) {
     if (isActive.value) {
-      error(
-        (err as Error).message,
-        variant === "ca"
-          ? "Fail to Fetch CA Certificates List"
-          : "Fail to Fetch SSL Certificates List"
-      );
+      error((err as Error).message, t("cert.fetchFailed"));
     }
   }
 
@@ -102,22 +120,27 @@ watchDebounced(searchKeyword, () => refresh(), { debounce: 500 });
 /* Actions */
 const tryToggleCertAvailable = (data: CaInfoDTO) =>
   confirm.require({
-    header: "Toggle Certificate Availability",
-    message: "Are you sure to toggle the availability?",
-    icon: "pi pi-exclamation-triangle",
+    header: t("cert.toggle.header"),
+    message: data.available
+      ? t("cert.toggle.disableMessage")
+      : t("cert.toggle.enableMessage"),
+    icon: data.available ? "pi pi-ban" : "pi pi-check-circle",
     modal: true,
     blockScroll: true,
-    acceptProps: { severity: "danger" },
+    acceptProps: {
+      severity: data.available ? "danger" : "primary",
+      label: data.available ? t("cert.op.disable") : t("cert.op.enable")
+    },
     rejectProps: { severity: "secondary" },
     accept: async () => {
-      const msg = info("Toggling");
+      const msg = info(t("cert.toggle.progress"));
 
       try {
         await toggleCaAvailability({ uuid: data.uuid });
-        success("Successfully toggled");
+        success(t("cert.toggle.done"));
         refresh();
       } catch (err: unknown) {
-        error((err as Error).message, "Fail to Delete");
+        error((err as Error).message, t("cert.toggle.failed"));
       }
 
       remove(msg);
@@ -126,22 +149,22 @@ const tryToggleCertAvailable = (data: CaInfoDTO) =>
 
 const tryDelCert = (data: CertInfoDTO) =>
   confirm.require({
-    header: "Delete Certificate",
-    message: "Are you sure to delete the certificate?",
-    icon: "pi pi-exclamation-triangle",
+    header: t("cert.del.header"),
+    message: t("cert.del.message", { name: data.comment }),
+    icon: "pi pi-trash",
     modal: true,
     blockScroll: true,
-    acceptProps: { severity: "danger" },
+    acceptProps: { severity: "danger", label: t("common.delete") },
     rejectProps: { severity: "secondary" },
     accept: async () => {
-      const msg = info("Deleting");
+      const msg = info(t("cert.del.progress"));
 
       try {
         await delCertFn.value({ uuid: data.uuid });
-        success("Successfully deleted");
+        success(t("cert.del.done"));
         refresh();
       } catch (err: unknown) {
-        error((err as Error).message, "Fail to Delete");
+        error((err as Error).message, t("cert.del.failed"));
       }
 
       remove(msg);
@@ -153,206 +176,245 @@ onBeforeMount(() => refresh());
 </script>
 
 <template>
-  <Toolbar class="border-none">
-    <template #start>
-      <div class="flex gap-4">
-        <Button
-          v-if="variant === 'ssl' || isAdmin || isSuperadmin"
-          icon="pi pi-plus"
-          label="Request New"
-          size="small"
-          @click="dialog.reqNewCert = true"></Button>
-        <Button
-          v-if="variant === 'ca' && (isAdmin || isSuperadmin)"
-          icon="pi pi-upload"
-          label="Upload New"
-          size="small"
-          @click="dialog.uplNewCert = true"></Button>
-        <Button
-          icon="pi pi-refresh"
-          label="Refresh"
-          severity="info"
-          size="small"
-          :loading="loading"
-          @click="refresh"></Button>
-      </div>
+  <Island :padded="false" class="rise">
+    <template #title>
+      <p class="text-ink-muted text-sm">
+        {{ t("cert.total", { n: fmtNumber(pagination.total) }) }}
+      </p>
     </template>
-    <template #end>
-      <IconField>
+    <template #actions>
+      <IconField class="w-full sm:w-64">
         <InputIcon class="pi pi-search" />
         <InputText
           v-model.trim="searchKeyword"
+          class="w-full"
           name="search-keyword"
-          placeholder="Search"
-          size="small" />
+          size="small"
+          :aria-label="t('common.search')"
+          :placeholder="t('cert.searchPlaceholder')" />
       </IconField>
+      <Button
+        v-tooltip.bottom="t('common.refresh')"
+        icon="pi pi-refresh"
+        severity="secondary"
+        size="small"
+        variant="text"
+        rounded
+        :aria-label="t('common.refresh')"
+        :loading="loading"
+        @click="refresh"></Button>
+      <Button
+        v-if="variant === 'ca' && (isAdmin || isSuperadmin)"
+        icon="pi pi-upload"
+        severity="secondary"
+        size="small"
+        variant="outlined"
+        :label="t('cert.uploadNew')"
+        @click="dialog.uplNewCert = true"></Button>
+      <Button
+        v-if="canManage"
+        icon="pi pi-plus"
+        size="small"
+        :label="t('cert.requestNew')"
+        @click="dialog.reqNewCert = true"></Button>
     </template>
-  </Toolbar>
 
-  <AsyncDataTable
-    v-model:first="pagination.first"
-    v-model:rows="pagination.limit"
-    data-key="uuid"
-    size="small"
-    :loading="loading"
-    :pt="{ pcPaginator: { root: { class: 'rounded-none' } } }"
-    :row-class="() => 'group'"
-    :row-hover="pagination.data.length > 0"
-    :rows-per-page-options="[10, 20, 50]"
-    :total-records="pagination.total"
-    :value="pagination.data"
-    lazy
-    paginator>
-    <template #header>
-      <p class="text-sm">
-        Found {{ pagination.total }} {{ variant.toUpperCase() }} certificate(s)
-        in total
-      </p>
-    </template>
-
-    <!-- Comment column -->
-    <Column header="Comment" class="w-0">
-      <template #body="{ data }">
-        <div class="flex gap-2 min-w-md">
-          <p
-            v-tooltip.bottom="{
-              value: data.comment,
-              pt: { text: 'text-sm w-fit whitespace-nowrap' }
-            }"
-            class="overflow-x-hidden text-ellipsis whitespace-nowrap"
-            :class="
-              variant === 'ssl' || isAdmin || isSuperadmin
-                ? 'max-w-[calc(var(--container-md)-32px)]'
-                : 'max-w-md'
-            ">
-            {{ data.comment }}
-          </p>
-          <Button
-            v-if="variant === 'ssl' || isAdmin || isSuperadmin"
-            v-tooltip.top="{ value: 'Edit', class: 'text-sm' }"
-            aria-label="Edit certificate information"
-            class="h-6 opacity-0 w-6 group-hover:opacity-100"
-            icon="pi pi-pen-to-square"
-            severity="help"
-            size="small"
-            variant="text"
-            rounded
-            @click="
-              () => {
-                targetCertData = data;
-                dialog.editComment = true;
-              }
-            "></Button>
-        </div>
-      </template>
-    </Column>
-
-    <!-- Owner column -->
-    <Column
-      v-if="variant === 'ca' || isAdmin || isSuperadmin"
-      header="Owner"
-      class="w-50">
-      <template #body="{ data }">
-        <p
-          v-tooltip.bottom="{
-            value: data.owner,
-            pt: { text: 'text-sm w-fit whitespace-nowrap' }
-          }"
-          class="max-w-50 overflow-x-hidden text-ellipsis whitespace-nowrap w-fit">
-          {{ data.owner }}
+    <AsyncDataTable
+      v-model:first="pagination.first"
+      v-model:rows="pagination.limit"
+      class="glass-table"
+      data-key="uuid"
+      :loading="loading"
+      :row-class="
+        (data: CaInfoDTO) =>
+          variant === 'ca' && !data.available ? 'row-muted group' : 'group'
+      "
+      :row-hover="pagination.data.length > 0"
+      :rows-per-page-options="[10, 20, 50]"
+      :total-records="pagination.total"
+      :value="pagination.data"
+      lazy
+      paginator
+      scrollable>
+      <template #empty>
+        <p class="py-10 text-center text-ink-muted text-sm">
+          {{ t("cert.empty") }}
         </p>
       </template>
-    </Column>
 
-    <!-- Status column -->
-    <Column header="Status">
-      <template #body="{ data }">
-        <div class="flex gap-2">
-          <Badge
-            v-if="variant === 'ca' && !data.available"
-            severity="danger"
-            size="small"
-            value="Disabled" />
-          <Badge
-            v-if="variant === 'ca' && data.parentCa === null"
-            severity="info"
-            size="small"
-            value="Root" />
-          <Badge
-            v-if="variant === 'ca' && !data.allowSubCa"
-            severity="warn"
-            size="small"
-            value="Leaf" />
-          <Badge
-            v-if="new Date(data.notBefore).getTime() > Date.now()"
-            severity="warn"
-            size="small"
-            value="Not In Effect"></Badge>
-          <Badge
-            v-else-if="new Date(data.notAfter).getTime() < Date.now()"
-            severity="warn"
-            size="small"
-            value="Expired"></Badge>
-          <Badge
-            v-else
-            severity="success"
-            size="small"
-            value="In Effect"></Badge>
-        </div>
-      </template>
-    </Column>
+      <!-- Comment column -->
+      <Column :header="t('cert.col.comment')">
+        <template #body="{ data }">
+          <div class="flex gap-1 items-center md:min-w-56">
+            <button
+              class="hover:text-accent max-w-48 md:max-w-md sm:max-w-xs text-ink text-left font-medium truncate"
+              type="button"
+              :title="data.comment"
+              @click="open('showInfo', data)">
+              {{ data.comment }}
+            </button>
+            <Button
+              v-if="canManage"
+              v-tooltip.top="t('cert.op.editComment')"
+              class="h-7 opacity-0 shrink-0 w-7 focus-visible:opacity-100 group-hover:opacity-100"
+              icon="pi pi-pen-to-square"
+              severity="secondary"
+              size="small"
+              variant="text"
+              rounded
+              :aria-label="t('cert.op.editComment')"
+              @click="open('editComment', data)"></Button>
+          </div>
+          <p class="font-code text-ink-faint text-[0.6875rem]">
+            {{ data.algorithm }} {{ data.keySize }} ·
+            {{ data.uuid.slice(0, 8) }}
+          </p>
+          <p class="md:hidden mt-1 num text-xs" :class="daysClass(data)">
+            <template v-if="variant === 'ca' && !data.available">
+              {{ t("cert.status.disabled") }} ·
+            </template>
+            <template v-if="phaseOf(data) === 'expired'">
+              {{ t("dashboard.runway.expiredAgo", { n: -daysLeft(data) }) }}
+            </template>
+            <template v-else-if="phaseOf(data) === 'pending'">
+              {{ t("cert.status.notYet") }}
+            </template>
+            <template v-else>
+              {{ fmtDate(data.notAfter) }} ·
+              {{ t("dashboard.runway.daysLeft", { n: daysLeft(data) }) }}
+            </template>
+          </p>
+        </template>
+      </Column>
 
-    <!-- Operations column -->
-    <Column>
-      <template #body="{ data }">
-        <div class="gap-2 hidden justify-end group-hover:flex">
-          <OperationButton
-            icon="pi-info-circle"
-            label="Show Details"
-            severity="info"
-            @click="
-              () => {
-                targetCertData = data;
-                dialog.showInfo = true;
-              }
-            " />
-          <OperationButton
-            icon="pi-file-export"
-            label="Export"
-            severity="success"
-            @click="
-              () => {
-                targetCertData = data;
-                dialog.exportCert = true;
-              }
-            " />
-          <OperationButton
-            v-if="variant === 'ssl' || isAdmin || isSuperadmin"
-            icon="pi-sync"
-            label="Renew"
-            severity="help"
-            @click="
-              () => {
-                targetCertData = data;
-                dialog.renewCert = true;
-              }
-            " />
-          <OperationButton
-            v-if="variant === 'ca' && (isAdmin || isSuperadmin)"
-            :icon="data.available ? 'pi-ban' : 'pi-check-circle'"
-            :label="data.available ? 'Disable' : 'Enable'"
-            :severity="data.available ? 'danger' : 'success'"
-            @click="tryToggleCertAvailable(data)" />
-          <OperationButton
-            v-if="variant === 'ssl' || isAdmin || isSuperadmin"
-            icon="pi-trash"
-            label="Delete"
-            severity="danger"
-            @click="tryDelCert(data)" />
-        </div>
-      </template>
-    </Column>
-  </AsyncDataTable>
+      <!-- Owner column -->
+      <Column
+        v-if="variant === 'ca' || isAdmin || isSuperadmin"
+        :header="t('cert.col.owner')"
+        :pt="{
+          headerCell: { class: 'hidden md:table-cell' },
+          bodyCell: { class: 'hidden md:table-cell' }
+        }">
+        <template #body="{ data }">
+          <p
+            class="max-w-48 text-ink-muted text-sm truncate"
+            :title="data.owner">
+            {{ data.owner }}
+          </p>
+        </template>
+      </Column>
+
+      <!-- Status column -->
+      <Column
+        :header="t('cert.col.status')"
+        :pt="{
+          headerCell: { class: 'hidden md:table-cell' },
+          bodyCell: { class: 'hidden md:table-cell' }
+        }">
+        <template #body="{ data }">
+          <div class="flex flex-wrap gap-1.5">
+            <StatusPill
+              v-if="variant === 'ca' && !data.available"
+              tone="danger"
+              :label="t('cert.status.disabled')" />
+            <StatusPill
+              v-if="variant === 'ca' && data.parentCa === null"
+              tone="accent"
+              :label="t('cert.status.root')" />
+            <StatusPill
+              v-if="variant === 'ca' && !data.allowSubCa"
+              tone="muted"
+              :label="t('cert.status.leaf')" />
+            <StatusPill
+              v-if="phaseOf(data) === 'pending'"
+              tone="muted"
+              dot
+              :label="t('cert.status.notYet')" />
+            <StatusPill
+              v-else-if="phaseOf(data) === 'expired'"
+              tone="danger"
+              dot
+              :label="t('cert.status.expired')" />
+            <StatusPill
+              v-else-if="phaseOf(data) === 'expiring'"
+              tone="warn"
+              dot
+              :label="t('cert.status.expiring')" />
+            <StatusPill
+              v-else
+              tone="success"
+              dot
+              :label="t('cert.status.active')" />
+          </div>
+        </template>
+      </Column>
+
+      <!-- Expiry column -->
+      <Column
+        :header="t('cert.col.expires')"
+        :pt="{
+          headerCell: { class: 'hidden md:table-cell' },
+          bodyCell: { class: 'hidden md:table-cell' }
+        }">
+        <template #body="{ data }">
+          <p class="num text-ink text-sm whitespace-nowrap">
+            {{ fmtDate(data.notAfter) }}
+          </p>
+          <p class="num text-xs whitespace-nowrap" :class="daysClass(data)">
+            <template v-if="phaseOf(data) === 'expired'">
+              {{ t("dashboard.runway.expiredAgo", { n: -daysLeft(data) }) }}
+            </template>
+            <template v-else-if="phaseOf(data) !== 'pending'">
+              {{ t("dashboard.runway.daysLeft", { n: daysLeft(data) }) }}
+            </template>
+          </p>
+        </template>
+      </Column>
+
+      <!-- Operations column -->
+      <Column
+        :header="t('cert.col.actions')"
+        header-class="sr-only-header"
+        :pt="{ bodyCell: { class: 'w-0' } }">
+        <template #body="{ data }">
+          <div
+            class="flex flex-col items-center ops sm:flex-row sm:justify-end">
+            <OperationButton
+              class="hidden sm:inline-flex"
+              icon="pi-info-circle"
+              :label="t('cert.op.details')"
+              @click="open('showInfo', data)" />
+            <OperationButton
+              icon="pi-download"
+              :label="t('cert.op.export')"
+              @click="open('exportCert', data)" />
+            <OperationButton
+              v-if="canManage"
+              icon="pi-sync"
+              :label="t('cert.op.renew')"
+              @click="open('renewCert', data)" />
+            <OperationButton
+              v-if="variant === 'ca' && (isAdmin || isSuperadmin)"
+              :icon="data.available ? 'pi-ban' : 'pi-check-circle'"
+              :label="
+                data.available ? t('cert.op.disable') : t('cert.op.enable')
+              "
+              @click="tryToggleCertAvailable(data)" />
+            <template v-if="canManage">
+              <span
+                class="bg-hairline h-5 hidden mx-1.5 sm:block w-px"
+                aria-hidden="true"></span>
+              <OperationButton
+                icon="pi-trash"
+                severity="danger"
+                :label="t('cert.op.delete')"
+                @click="tryDelCert(data)" />
+            </template>
+          </div>
+        </template>
+      </Column>
+    </AsyncDataTable>
+  </Island>
 
   <!-- Dialogs -->
   <ReqNewCertDlg
@@ -379,3 +441,19 @@ onBeforeMount(() => refresh());
     :variant="variant"
     @success="refresh" />
 </template>
+
+<style scoped>
+:deep(.row-muted) td {
+  opacity: 0.6;
+}
+@media (hover: hover) {
+  .ops {
+    opacity: 0.55;
+    transition: opacity var(--dur-fast) ease;
+  }
+  :deep(tr:hover) .ops,
+  .ops:focus-within {
+    opacity: 1;
+  }
+}
+</style>

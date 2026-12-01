@@ -12,23 +12,28 @@ const props = defineProps<{ users: UserProfileDTO[] }>();
 const emits = defineEmits<{ success: [] }>();
 
 /* Services */
+const { t } = useI18n();
 const { success, info, error, warn, remove } = useNotify();
 
 /* Reactive */
 const busy = ref(false);
 const role = ref<1 | 2>(1);
 
+/* Computed */
+const options = computed(() => [
+  { role: 1 as const, name: t("role.user"), icon: "pi-user" },
+  { role: 2 as const, name: t("role.admin"), icon: "pi-briefcase" }
+]);
+
 /* Actions */
 const submit = async () => {
-  // Check superadmin
   if (props.users.filter(({ role }) => role === 3).length > 0) {
-    warn("Not allow to change superadmins' roles");
+    warn(t("roles.noSuperadmin"));
     return;
   }
 
-  // Try to update
   busy.value = true;
-  const msg = info("Updating");
+  const msg = info(t("roles.progress"));
 
   try {
     await updateMultiUsrRoles({
@@ -37,9 +42,9 @@ const submit = async () => {
     });
     emits("success");
     visible.value = false;
-    success("Successfully updated");
+    success(t("roles.done"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Update");
+    error((err as Error).message, t("roles.failed"));
   }
 
   remove(msg);
@@ -56,35 +61,68 @@ watch(visible, () => {
 </script>
 
 <template>
-  <Dialog
+  <GlassDialog
     v-model:visible="visible"
-    :closable="false"
-    :header="`Update Roles for ${users.length} User(s)`"
-    modal>
-    <form @submit.prevent="submit">
-      <Select
-        v-model="role"
-        class="mb-4 w-full"
-        option-label="name"
-        option-value="role"
-        :options="[
-          { name: 'User', role: 1 },
-          { name: 'Admin', role: 2 }
-        ]"></Select>
-      <div class="flex justify-end gap-2">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
+    icon="pi-id-card"
+    width="28rem"
+    :closable="!busy"
+    :subtitle="t('roles.subtitle', { n: users.length })"
+    :title="t('roles.title')">
+    <fieldset class="form-section">
+      <legend>{{ t("roles.label") }}</legend>
+      <div class="gap-2 grid grid-cols-2" role="radiogroup">
+        <button
+          v-for="o in options"
+          :key="o.role"
+          class="role-opt"
+          role="radio"
           type="button"
-          :disabled="busy"
-          @click="visible = false"></Button>
-        <Button
-          label="Confirm"
-          size="small"
-          type="submit"
-          :loading="busy"></Button>
+          :aria-checked="role === o.role"
+          @click="role = o.role">
+          <i class="pi" :class="o.icon"></i>
+          <span>{{ o.name }}</span>
+        </button>
       </div>
-    </form>
-  </Dialog>
+    </fieldset>
+    <template #footer>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busy"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        :label="t('common.update')"
+        :loading="busy"
+        @click="submit"></Button>
+    </template>
+  </GlassDialog>
 </template>
+
+<style scoped>
+.role-opt {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.75rem 1rem;
+  border-radius: 16px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  background: var(--well);
+  border: 1px solid var(--hairline);
+  color: var(--ink-muted);
+  transition:
+    background-color var(--dur-fast) ease,
+    border-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+.role-opt:hover {
+  background: var(--accent-soft);
+}
+.role-opt[aria-checked="true"] {
+  color: var(--accent);
+  background: var(--accent-soft);
+  border-color: color-mix(in srgb, var(--accent), transparent 50%);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent), transparent 60%);
+}
+</style>

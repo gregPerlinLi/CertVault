@@ -5,6 +5,8 @@ import { signInSchema } from "@utils/schema";
 
 /* Services */
 const router = useRouter();
+const { t, locale } = useI18n();
+const { preference, isDark } = useTheme();
 const { success, info, warn, error, remove } = useNotify();
 const { isInvalid, clearInvalid, validate } = useFormValidator(signInSchema);
 
@@ -20,7 +22,10 @@ onMounted(() => {
   // Result of an OIDC login redirect
   const query = router.currentRoute.value.query;
   if (query.oauth === "error") {
-    error(String(query.message ?? "Unknown error"), "Fail to Sign in");
+    error(
+      String(query.message ?? t("auth.unknownError")),
+      t("auth.signInFailed")
+    );
     router.replace("/");
   }
 });
@@ -30,13 +35,13 @@ const trySignIn = async (ev: Event) => {
   // Validate form
   const result = validate(ev.target as HTMLFormElement);
   if (!result.success) {
-    warn(result.issues![0].message);
+    warn(result.issues![0].message, t("common.validationError"));
     return;
   }
 
   // Try to sign in
   busy.value = true;
-  const msg = info("Signing in");
+  const msg = info(t("auth.signingIn"));
 
   try {
     const profile = await login({
@@ -47,9 +52,9 @@ const trySignIn = async (ev: Event) => {
 
     user.update(profile);
     router.push("/dashboard");
-    success("Successfully signed in");
+    success(t("auth.signedIn"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Sign in");
+    error((err as Error).message, t("auth.signInFailed"));
   }
 
   remove(msg);
@@ -58,54 +63,89 @@ const trySignIn = async (ev: Event) => {
 </script>
 
 <template>
-  <div class="fixed flex flex-col inset-0 items-center justify-center">
-    <img class="h-12 mb-4 w-12" draggable="false" src="/favicon.svg" />
-    <h1 class="mb-6 text-center text-xl">Sign in to CertVault</h1>
-    <Card
-      class="bg-neutral-50 border border-neutral-200 dark:bg-neutral-800 dark:border-neutral-500">
-      <template #content>
-        <form class="flex flex-col gap-4" @submit.prevent="trySignIn">
-          <!-- Form elements -->
+  <main class="flex flex-col items-center justify-center min-h-dvh p-4">
+    <!-- Corner controls -->
+    <div class="fixed flex gap-1 right-4 top-4">
+      <Button
+        severity="secondary"
+        variant="text"
+        rounded
+        :aria-label="isDark ? t('header.themeLight') : t('header.themeDark')"
+        :icon="isDark ? 'pi pi-sun' : 'pi pi-moon'"
+        @click="preference = isDark ? 'light' : 'dark'"></Button>
+      <Button
+        class="font-semibold text-sm w-10"
+        severity="secondary"
+        variant="text"
+        rounded
+        :aria-label="t('header.switchLang')"
+        :label="t('header.langShort')"
+        @click="locale = locale === 'zh-CN' ? 'en' : 'zh-CN'"></Button>
+    </div>
+
+    <div class="glass flex flex-col gap-6 max-w-sm p-7 rise w-full sm:p-8">
+      <div class="flex flex-col gap-3 items-start">
+        <img class="h-11 w-11" alt="" draggable="false" src="/favicon.svg" />
+        <div>
+          <h1 class="font-semibold text-2xl text-ink tracking-tight">
+            {{ t("auth.title") }}
+          </h1>
+          <p class="text-ink-muted text-sm">{{ t("auth.subtitle") }}</p>
+        </div>
+      </div>
+
+      <form class="flex flex-col gap-4" @submit.prevent="trySignIn">
+        <Field :label="t('auth.username')" for="username">
           <InputText
+            id="username"
+            autocomplete="username"
             name="username"
-            placeholder="Username / Email"
             :disabled="busy"
             :invalid="isInvalid('username')"
             @focus="clearInvalid('username')" />
+        </Field>
+        <Field :label="t('auth.password')" for="password">
           <Password
+            input-id="password"
             input-class="w-full"
             name="password"
-            placeholder="Password"
             :disabled="busy"
             :feedback="false"
+            :input-props="{ autocomplete: 'current-password' }"
             :invalid="isInvalid('password')"
             @focus="clearInvalid('password')"
             toggle-mask />
-          <Button label="Sign in" type="submit" :loading="busy"></Button>
+        </Field>
+        <Button
+          class="mt-1"
+          type="submit"
+          :label="t('auth.signIn')"
+          :loading="busy"></Button>
+      </form>
 
-          <!-- OIDC list -->
-          <template v-if="oidcProviders !== null">
-            <div class="flex items-center justify-center my-4">
-              <div
-                class="border-neutral-300 border-t w-full dark:border-neutral-500"></div>
-              <div
-                class="absolute bg-neutral-50 px-2 text-neutral-300 dark:bg-neutral-800 dark:text-neutral-500">
-                or
-              </div>
-            </div>
-            <div class="flex flex-col gap-2">
-              <Button
-                v-for="item in oidcProviders"
-                class="flex items-center"
-                :disabled="busy"
-                @click="oidcLogin(item.provider)">
-                <img class="h-5" :src="item.logo" />
-                <span>Continue with {{ item.displayName }}</span>
-              </Button>
-            </div>
-          </template>
-        </form>
+      <!-- OIDC list -->
+      <template v-if="(oidcProviders?.length ?? 0) > 0">
+        <div class="flex gap-3 items-center text-ink-faint text-xs">
+          <span class="bg-hairline grow h-px"></span>
+          {{ t("auth.or") }}
+          <span class="bg-hairline grow h-px"></span>
+        </div>
+        <div class="flex flex-col gap-2">
+          <Button
+            v-for="item in oidcProviders"
+            :key="item.provider"
+            class="gap-2.5"
+            severity="secondary"
+            variant="outlined"
+            :disabled="busy"
+            @click="oidcLogin(item.provider)">
+            <img class="h-5" alt="" :src="item.logo" />
+            <span>{{
+              t("auth.continueWith", { name: item.displayName })
+            }}</span>
+          </Button>
+        </div>
       </template>
-    </Card>
-  </div>
+    </div>
+  </main>
 </template>

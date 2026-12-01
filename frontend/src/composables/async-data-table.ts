@@ -3,6 +3,7 @@ import LoadingPlaceholder from "@comps/placeholder/LoadingPlaceholder.vue";
 
 export const useAsyncDataTable = () => {
   const { error } = useNotify();
+  const { t } = useI18n();
 
   return defineAsyncComponent({
     suspensible: false,
@@ -13,7 +14,7 @@ export const useAsyncDataTable = () => {
       if (attampts < 5) {
         retry();
       } else {
-        error("Fail to Load Data Table Component", err.message);
+        error(err.message, t("common.loadComponentFailed"));
         fail();
       }
     }

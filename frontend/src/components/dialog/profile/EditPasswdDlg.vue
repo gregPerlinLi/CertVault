@@ -6,6 +6,7 @@ const visible = defineModel<boolean>("visible");
 const newPassword = defineModel<string>("new-password");
 
 /* Services */
+const { t } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
 
 /* Stores */
@@ -19,19 +20,16 @@ const oldPassword = ref("");
 
 /* Actions */
 const submit = async () => {
-  // Clear error flag
   invalid.value = false;
 
-  // Validate
   if (isPasswdInit.value && oldPassword.value.length === 0) {
     invalid.value = true;
-    warn("Old password is required");
+    warn(t("profile.oldRequired"));
     return;
   }
 
-  // Try update
   busy.value = true;
-  const msg = info("Updating");
+  const msg = info(t("profile.progress"));
 
   try {
     await updateProfile({
@@ -39,9 +37,9 @@ const submit = async () => {
       newPassword: newPassword.value
     });
     visible.value = false;
-    success("Successfully updated profile");
+    success(t("profile.done"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Update Profile");
+    error((err as Error).message, t("profile.failed"));
   }
 
   remove(msg);
@@ -60,34 +58,44 @@ watch(visible, (newValue) => {
 </script>
 
 <template>
-  <Dialog
+  <GlassDialog
     v-model:visible="visible"
-    :closable="false"
-    :header="isPasswdInit ? 'Confirm Old Password' : 'Confirm Change'"
-    modal>
-    <form @submit.prevent="submit">
-      <InputText
+    icon="pi-lock"
+    width="28rem"
+    :closable="!busy"
+    :title="isPasswdInit ? t('profile.confirmOld') : t('profile.confirmInit')">
+    <form id="confirm-passwd-form" @submit.prevent="submit">
+      <Field
         v-if="isPasswdInit"
-        v-model="oldPassword"
-        class="mb-4 w-full"
-        type="password"
-        :disabled="busy"
-        :invalid="invalid" />
-      <p v-else class="mb-4">Are you sure to initialize your password?</p>
-      <div class="flex justify-end gap-2">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          type="button"
+        for="old-passwd"
+        required
+        :label="t('profile.oldPassword')">
+        <Password
+          v-model="oldPassword"
+          input-class="w-full"
+          input-id="old-passwd"
           :disabled="busy"
-          @click="visible = false"></Button>
-        <Button
-          label="Confirm"
-          size="small"
-          type="submit"
-          :loading="busy"></Button>
-      </div>
+          :feedback="false"
+          :input-props="{ autocomplete: 'current-password' }"
+          :invalid="invalid"
+          toggle-mask />
+      </Field>
+      <p v-else class="text-ink-muted text-sm leading-relaxed">
+        {{ t("profile.initMessage") }}
+      </p>
     </form>
-  </Dialog>
+    <template #footer>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busy"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        form="confirm-passwd-form"
+        type="submit"
+        :label="t('common.confirm')"
+        :loading="busy"></Button>
+    </template>
+  </GlassDialog>
 </template>

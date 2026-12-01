@@ -12,6 +12,7 @@ const props = defineProps<{ ca: CaInfoDTO | null }>();
 const emits = defineEmits<{ success: [] }>();
 
 /* Services */
+const { t } = useI18n();
 const { success, info, error, remove } = useNotify();
 
 const refUsrTable = useTemplateRef("usr-table");
@@ -27,7 +28,7 @@ const usrTable = reactive({
 /* Actions */
 const tryBind = async () => {
   busyBind.value = true;
-  const msg = info("Binding");
+  const msg = info(t("binding.bindProgress"));
 
   try {
     await bindCaToUsrs({
@@ -37,9 +38,9 @@ const tryBind = async () => {
 
     emits("success");
     visible.value = false;
-    success("Successfully binded");
+    success(t("binding.bindDone"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Bind");
+    error((err as Error).message, t("binding.bindFailed"));
   }
 
   remove(msg);
@@ -61,8 +62,13 @@ watch(visible, async (newValue) => {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" header="Bind Users" :closable="false" modal>
-    <!-- User table -->
+  <GlassDialog
+    v-model:visible="visible"
+    icon="pi-link"
+    width="56rem"
+    :closable="!busyBind"
+    :subtitle="t('binding.dlgSubtitle', { ca: ca?.comment ?? '' })"
+    :title="t('binding.dlgTitle')">
     <UsrTbl
       v-model:selection="usrTable.selection"
       v-model:loading="usrTable.loading"
@@ -81,29 +87,28 @@ watch(visible, async (newValue) => {
       "
       selectable />
 
-    <!-- Buttons -->
-    <div class="flex justify-between mt-4">
+    <template #footer>
       <Button
-        label="Refresh"
-        severity="info"
-        size="small"
+        class="mr-auto"
+        icon="pi pi-refresh"
+        severity="secondary"
+        variant="text"
         :disabled="busyBind"
+        :label="t('common.refresh')"
         :loading="usrTable.loading"
         @click="refUsrTable?.refresh()"></Button>
-      <div class="flex gap-2">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          :disabled="busyBind"
-          @click="visible = false"></Button>
-        <Button
-          label="Bind"
-          size="small"
-          :disabled="usrTable.selection.length === 0"
-          :loading="busyBind"
-          @click="tryBind"></Button>
-      </div>
-    </div>
-  </Dialog>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busyBind"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        icon="pi pi-link"
+        :disabled="usrTable.selection.length === 0"
+        :label="t('binding.submit', { n: usrTable.selection.length })"
+        :loading="busyBind"
+        @click="tryBind"></Button>
+    </template>
+  </GlassDialog>
 </template>

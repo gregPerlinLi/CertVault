@@ -1,39 +1,101 @@
 <script setup lang="ts">
+import type { MessageKey } from "@/composables/i18n";
+import type { ThemeMode } from "@/composables/theme";
 import { logout } from "@api/authentication";
 import { useConfirm } from "primevue/useconfirm";
 
+// Emits
+defineEmits<{ openMenu: [] }>();
+
 /* Services */
+const route = useRoute();
 const router = useRouter();
 const confirm = useConfirm();
+const { t, locale } = useI18n();
+const { preference } = useTheme();
 const { success, info, error, remove } = useNotify();
 
 /* Stores */
 const user = useUserStore();
+const { displayName, username, displayRole, getRoleClass } = user;
 
 /* Reactives */
 const busy = ref(false);
+const userMenu = useTemplateRef("user-menu");
+
+/* Computed */
+const title = computed(() =>
+  t((route.meta.title as MessageKey | undefined) ?? "nav.dashboard")
+);
+const initials = computed(() =>
+  (displayName.value ?? username.value ?? "?").trim().slice(0, 1).toUpperCase()
+);
+const themeOrder: ThemeMode[] = ["auto", "light", "dark"];
+const themeIcon = computed(
+  () =>
+    ({
+      auto: "pi-desktop",
+      light: "pi-sun",
+      dark: "pi-moon"
+    })[preference.value]
+);
+const themeLabel = computed(() =>
+  t(
+    (
+      {
+        auto: "header.themeAuto",
+        light: "header.themeLight",
+        dark: "header.themeDark"
+      } as const
+    )[preference.value]
+  )
+);
+const menuItems = computed(() => [
+  {
+    label: t("nav.profile"),
+    icon: "pi pi-user",
+    command: () => router.push("/dashboard/account/profile")
+  },
+  {
+    label: t("nav.security"),
+    icon: "pi pi-shield",
+    command: () => router.push("/dashboard/account/security")
+  },
+  { separator: true },
+  {
+    label: t("auth.signOut"),
+    icon: "pi pi-sign-out",
+    class: "menu-danger",
+    command: () => trySignOut()
+  }
+]);
 
 /* Actions */
+const cycleTheme = () => {
+  const idx = themeOrder.indexOf(preference.value);
+  preference.value = themeOrder[(idx + 1) % themeOrder.length];
+};
+const toggleLocale = () => {
+  locale.value = locale.value === "zh-CN" ? "en" : "zh-CN";
+};
 const trySignOut = () =>
   confirm.require({
-    header: "Sign out",
-    message: "Are you sure to sign out?",
-    icon: "pi pi-exclamation-triangle",
-    modal: true,
-    acceptProps: { severity: "danger" },
-    rejectProps: { severity: "secondary", variant: "outlined" },
+    header: t("auth.signOutHeader"),
+    message: t("auth.signOutMessage"),
+    icon: "pi pi-sign-out",
+    acceptProps: { severity: "danger", label: t("auth.signOut") },
     accept: async () => {
       busy.value = true;
-      const msg = info("Signing out");
+      const msg = info(t("auth.signingOut"));
 
       try {
         await logout({ abort: { timeout: -1 } });
 
         user.clear();
         router.push("/");
-        success("Successfully signed out");
+        success(t("auth.signedOut"));
       } catch (err: unknown) {
-        error((err as Error).message, "Fail to Sign out");
+        error((err as Error).message, t("auth.signOutFailed"));
       }
 
       remove(msg);
@@ -43,23 +105,101 @@ const trySignOut = () =>
 </script>
 
 <template>
-  <header
-    class="bg-white border-b border-neutral-200 flex items-center justify-between px-8 py-4 sticky top-0 z-50 dark:bg-neutral-800 dark:border-neutral-500">
-    <RouterLink class="flex gap-2 items-center" to="/dashboard">
-      <img class="h-10" draggable="false" src="@/assets/logo.svg" />
-    </RouterLink>
-    <div class="flex gap-4 items-baseline">
-      <p class="italic text-neutral-500 text-sm">
-        Welcome, {{ user.displayName }}
-      </p>
+  <header class="flex gap-3 items-center px-3 py-2.5 sm:px-4">
+    <Button
+      class="lg:hidden"
+      icon="pi pi-bars"
+      severity="secondary"
+      variant="text"
+      rounded
+      :aria-label="t('nav.openMenu')"
+      @click="$emit('openMenu')"></Button>
+
+    <Transition name="fade" mode="out-in">
+      <h1
+        :key="title"
+        class="font-semibold min-w-0 text-ink text-lg tracking-tight truncate sm:text-xl">
+        {{ title }}
+      </h1>
+    </Transition>
+
+    <div class="flex gap-1 items-center ml-auto">
       <Button
-        v-tooltip.bottom="{ value: 'Sign Out', class: 'text-xs' }"
-        aria-label="Sign out"
-        icon="pi pi-sign-out"
-        severity="danger"
-        size="small"
-        :loading="busy"
-        @click="trySignOut"></Button>
+        v-tooltip.bottom="themeLabel"
+        severity="secondary"
+        variant="text"
+        rounded
+        :aria-label="themeLabel"
+        :icon="`pi ${themeIcon}`"
+        @click="cycleTheme"></Button>
+      <Button
+        v-tooltip.bottom="t('header.switchLang')"
+        class="font-semibold text-sm w-10"
+        severity="secondary"
+        variant="text"
+        rounded
+        :aria-label="t('header.switchLang')"
+        :label="t('header.langShort')"
+        @click="toggleLocale"></Button>
+
+      <button
+        class="user-chip"
+        type="button"
+        aria-haspopup="menu"
+        :aria-label="t('header.userMenu')"
+        :disabled="busy"
+        @click="userMenu?.toggle($event)">
+        <span class="avatar" aria-hidden="true">{{ initials }}</span>
+        <span class="hidden flex-col items-start leading-tight min-w-0 sm:flex">
+          <span
+            class="font-semibold max-w-40 text-sm truncate"
+            :class="getRoleClass() ?? 'text-ink'">
+            {{ displayName }}
+          </span>
+          <span class="text-ink-faint text-xs">{{ displayRole }}</span>
+        </span>
+        <i
+          class="hidden pi pi-chevron-down text-[0.65rem] text-ink-faint sm:block"></i>
+      </button>
+      <Menu ref="user-menu" :model="menuItems" popup />
     </div>
   </header>
 </template>
+
+<style scoped>
+.user-chip {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  margin-left: 0.25rem;
+  padding: 0.25rem 0.75rem 0.25rem 0.25rem;
+  border-radius: 999px;
+  background: var(--well);
+  border: 1px solid var(--hairline);
+  transition:
+    background-color var(--dur-fast) ease,
+    transform var(--dur-fast) var(--ease-out);
+}
+.user-chip:hover {
+  background: var(--accent-soft);
+}
+.user-chip:active {
+  transform: scale(0.97);
+}
+.avatar {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(160deg, #6b9ff7, #1a62d1);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+:global(.menu-danger .p-menu-item-label),
+:global(.menu-danger .p-menu-item-icon) {
+  color: var(--danger) !important;
+}
+</style>

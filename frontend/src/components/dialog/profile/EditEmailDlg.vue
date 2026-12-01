@@ -8,6 +8,7 @@ const visible = defineModel<boolean>("visible");
 const props = defineProps<{ value: string }>();
 
 /* Services */
+const { t } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
 
 /* Stores */
@@ -17,37 +18,34 @@ const user = useUserStore();
 const invalid = ref(false);
 const busy = ref(false);
 
-const newEmail = ref(props.value);
+const draft = ref(props.value);
 
 /* Actions */
 const submit = async () => {
-  // Clear error flag
   invalid.value = false;
 
-  // Validate
-  if (newEmail.value.length === 0) {
+  if (draft.value.length === 0) {
     invalid.value = true;
-    warn("New email is required");
+    warn(t("profile.emailRequired"));
     return;
   }
-  if (newEmail.value === props.value) {
+  if (draft.value === props.value) {
     invalid.value = true;
-    warn("No changes found");
+    warn(t("common.noChanges"));
     return;
   }
 
-  // Try to update
   busy.value = true;
-  const msg = info("Updating");
+  const msg = info(t("profile.progress"));
 
   try {
-    await updateProfile({ email: newEmail.value });
+    await updateProfile({ email: draft.value });
     const profile = await getProfile({ abort: { timeout: -1 } });
     user.update(profile);
     visible.value = false;
-    success("Successfully updated profile");
+    success(t("profile.done"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Update Profile");
+    error((err as Error).message, t("profile.failed"));
   }
 
   remove(msg);
@@ -57,7 +55,7 @@ const submit = async () => {
 /* Watches */
 watch(visible, (newValue) => {
   if (newValue) {
-    newEmail.value = props.value;
+    draft.value = props.value;
   } else {
     invalid.value = false;
     busy.value = false;
@@ -66,28 +64,37 @@ watch(visible, (newValue) => {
 </script>
 
 <template>
-  <Dialog v-model:visible="visible" header="Edit Email" :closable="false" modal>
-    <form @submit.prevent="submit">
-      <InputText
-        v-model.trim="newEmail"
-        class="mb-4 w-full"
-        type="email"
-        :disabled="busy"
-        :invalid="invalid" />
-      <div class="flex justify-end gap-2">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          type="button"
+  <GlassDialog
+    v-model:visible="visible"
+    icon="pi-envelope"
+    width="28rem"
+    :closable="!busy"
+    :title="t('profile.editEmail')">
+    <form id="email-form" @submit.prevent="submit">
+      <Field for="email-input" required :label="t('profile.email')">
+        <InputText
+          id="email-input"
+          v-model.trim="draft"
+          autocomplete="email"
+          type="email"
           :disabled="busy"
-          @click="visible = false"></Button>
-        <Button
-          label="Save"
-          size="small"
-          type="submit"
-          :loading="busy"></Button>
-      </div>
+          :invalid="invalid"
+          autofocus
+          @input="invalid = false" />
+      </Field>
     </form>
-  </Dialog>
+    <template #footer>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busy"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        form="email-form"
+        type="submit"
+        :label="t('common.save')"
+        :loading="busy"></Button>
+    </template>
+  </GlassDialog>
 </template>

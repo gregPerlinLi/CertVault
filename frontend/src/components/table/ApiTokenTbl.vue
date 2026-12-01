@@ -1,10 +1,6 @@
 <script setup lang="ts">
 import type { ApiTokenDTO, ApiTokenScope } from "@/api/types";
-import {
-  createApiToken,
-  getApiTokens,
-  revokeApiToken
-} from "@/api/user/token";
+import { createApiToken, getApiTokens, revokeApiToken } from "@/api/user/token";
 import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
@@ -12,6 +8,7 @@ const AsyncDataTable = useAsyncDataTable();
 
 /* Services */
 const confirm = useConfirm();
+const { t, fmtDateTime } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
 const { isActive, getSignal } = useAsyncGuard();
 
@@ -24,6 +21,7 @@ const loading = ref(false);
 const createVisible = ref(false);
 const creating = ref(false);
 const createdToken = ref<string | null>(null);
+const nameInvalid = ref(false);
 const form = reactive({
   name: "",
   scopes: ["read"] as ApiTokenScope[],
@@ -31,53 +29,44 @@ const form = reactive({
 });
 
 /* Constants */
-const expiryOptions = [
-  { label: "7 days", value: 7 },
-  { label: "30 days", value: 30 },
-  { label: "90 days", value: 90 },
-  { label: "1 year", value: 365 },
-  { label: "No expiration", value: 0 }
-];
+const expiryOptions = computed(() => [
+  { label: t("tokens.exp7"), value: 7 },
+  { label: t("tokens.exp30"), value: 30 },
+  { label: t("tokens.exp90"), value: 90 },
+  { label: t("tokens.exp365"), value: 365 },
+  { label: t("tokens.exp0"), value: 0 }
+]);
 const scopeOptions = computed(() =>
   [
     {
       value: "read" as ApiTokenScope,
-      label: "read",
-      description: "Read-only access (GET requests)"
+      description: t("tokens.scopeRead")
     },
     {
       value: "write" as ApiTokenScope,
-      label: "write",
-      description: "Create, modify and delete resources"
+      description: t("tokens.scopeWrite")
     },
     {
       value: "admin" as ApiTokenScope,
-      label: "admin",
-      description: "Use your admin privileges"
+      description: t("tokens.scopeAdmin")
     }
   ].filter((s) => s.value !== "admin" || isAdmin.value || isSuperadmin.value)
 );
 
-/* Actions */
-const fmtTime = (t: string | null, fallback = "Never") =>
-  t === null
-    ? fallback
-    : new Date(t).toLocaleString(undefined, {
-        year: "numeric",
-        month: "2-digit",
-        day: "2-digit",
-        hour: "2-digit",
-        minute: "2-digit"
-      });
-const status = (t: ApiTokenDTO) => {
-  if (t.revoked) {
-    return { label: "Revoked", severity: "secondary" };
+/* Helpers */
+const scopeTone = (s: ApiTokenScope) =>
+  s === "admin" ? "danger" : s === "write" ? "warn" : "accent";
+const status = (tk: ApiTokenDTO) => {
+  if (tk.revoked) {
+    return { label: t("tokens.revoked"), tone: "muted" as const };
   }
-  if (t.expiresAt !== null && new Date(t.expiresAt) < new Date()) {
-    return { label: "Expired", severity: "warn" };
+  if (tk.expiresAt !== null && new Date(tk.expiresAt) < new Date()) {
+    return { label: t("tokens.expired"), tone: "warn" as const };
   }
-  return { label: "Active", severity: "success" };
+  return { label: t("tokens.active"), tone: "success" as const };
 };
+
+/* Actions */
 const refresh = async () => {
   loading.value = true;
   data.value = [];
@@ -92,7 +81,7 @@ const refresh = async () => {
     }
   } catch (err: unknown) {
     if (isActive.value) {
-      error((err as Error).message, "Fail to Fetch API Tokens");
+      error((err as Error).message, t("tokens.fetchFailed"));
     }
   }
   loading.value = false;
@@ -101,16 +90,18 @@ const openCreate = () => {
   form.name = "";
   form.scopes = ["read"];
   form.expiresInDays = 90;
+  nameInvalid.value = false;
   createdToken.value = null;
   createVisible.value = true;
 };
 const submitCreate = async () => {
   if (form.name.length === 0) {
-    warn("Token name is required");
+    nameInvalid.value = true;
+    warn(t("tokens.nameRequired"));
     return;
   }
   if (form.scopes.length === 0) {
-    warn("Select at least one scope");
+    warn(t("tokens.scopeRequired"));
     return;
   }
   creating.value = true;
@@ -124,7 +115,7 @@ const submitCreate = async () => {
     createdToken.value = created.token;
     refresh();
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Create API Token");
+    error((err as Error).message, t("tokens.createFailed"));
   }
   creating.value = false;
 };
@@ -134,26 +125,26 @@ const copyToken = async () => {
   }
   try {
     await navigator.clipboard.writeText(createdToken.value);
-    success("Copied to clipboard");
+    success(t("common.copied"));
   } catch {
-    warn("Copy failed, please copy the token manually");
+    warn(t("common.copyFailed"));
   }
 };
-const tryRevoke = (t: ApiTokenDTO) =>
+const tryRevoke = (tk: ApiTokenDTO) =>
   confirm.require({
-    header: "Revoke API Token",
-    message: `Are you sure to revoke "${t.name}"? Anything using it will stop working.`,
-    icon: "pi pi-exclamation-triangle",
+    header: t("tokens.revokeHeader"),
+    message: t("tokens.revokeMessage", { name: tk.name }),
+    icon: "pi pi-key",
     modal: true,
-    acceptProps: { severity: "danger" },
-    rejectProps: { severity: "secondary", variant: "outlined" },
+    acceptProps: { severity: "danger", label: t("tokens.revoke") },
+    rejectProps: { severity: "secondary" },
     accept: async () => {
-      const msg = info("Revoking");
+      const msg = info(t("tokens.revokeProgress"));
       try {
-        await revokeApiToken({ uuid: t.uuid });
-        success("Successfully revoked");
+        await revokeApiToken({ uuid: tk.uuid });
+        success(t("tokens.revokeDone"));
       } catch (err: unknown) {
-        error((err as Error).message, "Fail to Revoke API Token");
+        error((err as Error).message, t("tokens.revokeFailed"));
       }
       remove(msg);
       refresh();
@@ -167,150 +158,271 @@ defineExpose({ refresh });
 <template>
   <AsyncDataTable
     data-key="uuid"
-    size="small"
     :loading="loading"
-    :pt="{ header: { class: 'flex gap-4' } }"
+    :row-class="(d: ApiTokenDTO) => (d.revoked ? 'row-muted' : '')"
     :row-hover="data.length > 0"
     :value="data"
     scrollable>
     <template #header>
-      <Button
-        icon="pi pi-refresh"
-        label="Refresh"
-        severity="info"
-        size="small"
-        @click="refresh"></Button>
-      <Button
-        icon="pi pi-plus"
-        label="New Token"
-        size="small"
-        @click="openCreate"></Button>
+      <div class="flex gap-2 items-center justify-between">
+        <Button
+          v-tooltip.bottom="t('common.refresh')"
+          icon="pi pi-refresh"
+          severity="secondary"
+          size="small"
+          variant="text"
+          rounded
+          :aria-label="t('common.refresh')"
+          :loading="loading"
+          @click="refresh"></Button>
+        <Button
+          icon="pi pi-plus"
+          size="small"
+          :label="t('tokens.newToken')"
+          @click="openCreate"></Button>
+      </div>
     </template>
     <template #empty>
-      <span class="text-neutral-500">
-        No API tokens. Create one to use the CertVault CLI or automation.
-      </span>
+      <p class="py-8 text-center text-ink-muted text-sm">
+        {{ t("tokens.empty") }}
+      </p>
     </template>
-    <Column class="whitespace-nowrap" field="name" header="Name" />
-    <Column header="Token">
+    <Column :header="t('tokens.name')">
       <template #body="{ data }">
-        <code class="whitespace-nowrap">{{ data.tokenPrefix }}…</code>
-      </template>
-    </Column>
-    <Column header="Scopes">
-      <template #body="{ data }">
-        <div class="flex gap-1">
-          <Badge
+        <p class="font-medium max-w-56 text-ink truncate" :title="data.name">
+          {{ data.name }}
+        </p>
+        <code class="font-code text-ink-faint text-xs whitespace-nowrap">
+          {{ data.tokenPrefix }}…
+        </code>
+        <div class="flex flex-wrap gap-1 md:hidden mt-1.5">
+          <StatusPill
+            dot
+            :label="status(data).label"
+            :tone="status(data).tone" />
+          <StatusPill
             v-for="s in data.scopes"
             :key="s"
-            :severity="s === 'admin' ? 'danger' : s === 'write' ? 'warn' : 'info'"
-            :value="s" />
+            :label="s"
+            :tone="scopeTone(s)" />
+        </div>
+        <p class="md:hidden mt-1 num text-ink-faint text-xs">
+          {{ t("tokens.expires") }}:
+          {{
+            data.expiresAt === null
+              ? t("common.never")
+              : fmtDateTime(data.expiresAt)
+          }}
+        </p>
+      </template>
+    </Column>
+    <Column
+      :header="t('tokens.scopes')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
+      <template #body="{ data }">
+        <div class="flex gap-1">
+          <StatusPill
+            v-for="s in data.scopes"
+            :key="s"
+            :label="s"
+            :tone="scopeTone(s)" />
         </div>
       </template>
     </Column>
-    <Column header="Status">
+    <Column
+      :header="t('tokens.status')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
       <template #body="{ data }">
-        <Badge
-          :severity="status(data).severity"
-          :value="status(data).label" />
+        <StatusPill dot :label="status(data).label" :tone="status(data).tone" />
       </template>
     </Column>
-    <Column class="whitespace-nowrap" header="Created">
-      <template #body="{ data }">{{ fmtTime(data.createdAt) }}</template>
-    </Column>
-    <Column class="whitespace-nowrap" header="Expires">
-      <template #body="{ data }">{{ fmtTime(data.expiresAt) }}</template>
-    </Column>
-    <Column class="whitespace-nowrap" header="Last Used">
-      <template #body="{ data }">{{ fmtTime(data.lastUsedAt) }}</template>
-    </Column>
-    <Column class="w-0">
+    <Column
+      :header="t('tokens.created')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
       <template #body="{ data }">
-        <Button
-          v-if="!data.revoked"
-          icon="pi pi-trash"
-          severity="danger"
-          size="small"
-          variant="text"
-          v-tooltip.left="'Revoke'"
-          @click="tryRevoke(data)"></Button>
+        <span class="num text-ink-muted text-sm whitespace-nowrap">
+          {{ fmtDateTime(data.createdAt) }}
+        </span>
+      </template>
+    </Column>
+    <Column
+      :header="t('tokens.expires')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
+      <template #body="{ data }">
+        <span class="num text-ink-muted text-sm whitespace-nowrap">
+          {{
+            data.expiresAt === null
+              ? t("common.never")
+              : fmtDateTime(data.expiresAt)
+          }}
+        </span>
+      </template>
+    </Column>
+    <Column
+      :header="t('tokens.lastUsed')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
+      <template #body="{ data }">
+        <span class="num text-ink-muted text-sm whitespace-nowrap">
+          {{
+            data.lastUsedAt === null
+              ? t("common.never")
+              : fmtDateTime(data.lastUsedAt)
+          }}
+        </span>
+      </template>
+    </Column>
+    <Column :pt="{ bodyCell: { class: 'w-0' } }">
+      <template #body="{ data }">
+        <div class="flex justify-end">
+          <OperationButton
+            v-if="!data.revoked"
+            icon="pi-trash"
+            severity="danger"
+            :label="t('tokens.revoke')"
+            @click="tryRevoke(data)" />
+        </div>
       </template>
     </Column>
   </AsyncDataTable>
 
-  <Dialog
+  <GlassDialog
     v-model:visible="createVisible"
-    class="w-[32rem]"
-    header="New API Token"
-    :closable="createdToken !== null"
-    modal>
+    width="32rem"
+    :closable="!creating"
+    :icon="createdToken !== null ? 'pi-check-circle' : 'pi-key'"
+    :subtitle="createdToken !== null ? undefined : t('tokens.dlgSubtitle')"
+    :title="
+      createdToken !== null ? t('tokens.createdTitle') : t('tokens.dlgTitle')
+    ">
     <!-- Created: show the token once -->
-    <div v-if="createdToken !== null" class="flex flex-col gap-4">
-      <p class="text-sm">
-        Copy the token now. It will not be shown again.
+    <div v-if="createdToken !== null" class="flex flex-col gap-3">
+      <div class="flex gap-2 items-stretch p-1.5 well">
+        <code
+          class="break-all flex-1 font-code px-2 py-1.5 select-all text-ink text-sm">
+          {{ createdToken }}
+        </code>
+        <Button
+          class="shrink-0"
+          icon="pi pi-copy"
+          :aria-label="t('common.copy')"
+          :label="t('common.copy')"
+          @click="copyToken"></Button>
+      </div>
+      <p class="flex gap-2 items-center text-warn text-xs">
+        <i class="pi pi-exclamation-triangle"></i>
+        {{ t("tokens.createdNotice") }}
       </p>
-      <div class="flex gap-2">
-        <InputText class="font-mono w-full" readonly :value="createdToken" />
-        <Button icon="pi pi-copy" severity="secondary" @click="copyToken" />
-      </div>
-      <div class="flex justify-end">
-        <Button label="Done" size="small" @click="createVisible = false" />
-      </div>
     </div>
 
     <!-- Create form -->
-    <form v-else class="flex flex-col gap-4" @submit.prevent="submitCreate">
-      <div class="flex flex-col gap-2">
-        <label class="text-sm" for="api-token-name">Name</label>
+    <form
+      v-else
+      id="api-token-form"
+      class="flex flex-col gap-5"
+      @submit.prevent="submitCreate">
+      <Field for="api-token-name" required :label="t('tokens.name')">
         <InputText
           id="api-token-name"
           v-model.trim="form.name"
           maxlength="100"
-          placeholder="e.g. CI pipeline"
-          :disabled="creating" />
-      </div>
-      <div class="flex flex-col gap-2">
-        <span class="text-sm">Scopes</span>
-        <div
-          v-for="opt in scopeOptions"
-          :key="opt.value"
-          class="flex gap-2 items-center">
-          <Checkbox
-            v-model="form.scopes"
-            :input-id="`api-token-scope-${opt.value}`"
-            :value="opt.value"
-            :disabled="creating" />
-          <label :for="`api-token-scope-${opt.value}`">
-            <code>{{ opt.label }}</code>
-            <span class="ml-2 text-neutral-500 text-sm">{{
-              opt.description
-            }}</span>
+          :disabled="creating"
+          :invalid="nameInvalid"
+          :placeholder="t('tokens.namePlaceholder')"
+          autofocus
+          @input="nameInvalid = false" />
+      </Field>
+      <fieldset class="form-section">
+        <legend>{{ t("tokens.scopes") }}</legend>
+        <div class="flex flex-col gap-2">
+          <label
+            v-for="opt in scopeOptions"
+            :key="opt.value"
+            class="scope-card"
+            :class="{ on: form.scopes.includes(opt.value) }"
+            :for="`api-token-scope-${opt.value}`">
+            <Checkbox
+              v-model="form.scopes"
+              :disabled="creating"
+              :input-id="`api-token-scope-${opt.value}`"
+              :value="opt.value" />
+            <span class="flex flex-col min-w-0">
+              <code class="font-code font-semibold text-ink text-sm">{{
+                opt.value
+              }}</code>
+              <span class="text-ink-muted text-xs">{{ opt.description }}</span>
+            </span>
           </label>
         </div>
-      </div>
-      <div class="flex flex-col gap-2">
-        <span class="text-sm">Expiration</span>
+      </fieldset>
+      <Field for="api-token-expiry" :label="t('tokens.expiration')">
         <Select
           v-model="form.expiresInDays"
+          label-id="api-token-expiry"
           option-label="label"
           option-value="value"
           :disabled="creating"
           :options="expiryOptions" />
-      </div>
-      <div class="flex justify-end gap-2">
+      </Field>
+    </form>
+
+    <template #footer>
+      <template v-if="createdToken !== null">
         <Button
-          label="Cancel"
+          :label="t('common.done')"
+          @click="createVisible = false"></Button>
+      </template>
+      <template v-else>
+        <Button
           severity="secondary"
-          size="small"
-          type="button"
+          variant="text"
           :disabled="creating"
+          :label="t('common.cancel')"
           @click="createVisible = false"></Button>
         <Button
-          label="Create"
-          size="small"
+          form="api-token-form"
+          icon="pi pi-key"
           type="submit"
+          :label="t('tokens.create')"
           :loading="creating"></Button>
-      </div>
-    </form>
-  </Dialog>
+      </template>
+    </template>
+  </GlassDialog>
 </template>
+
+<style scoped>
+:deep(.row-muted) td {
+  opacity: 0.55;
+}
+.scope-card {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.625rem 0.875rem;
+  border-radius: 14px;
+  border: 1px solid var(--hairline);
+  background: var(--well);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+.scope-card.on {
+  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
+  background: var(--accent-soft);
+}
+</style>

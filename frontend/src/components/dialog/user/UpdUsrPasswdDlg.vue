@@ -9,6 +9,7 @@ const visible = defineModel<boolean>("visible");
 const props = defineProps<{ user: UserProfileDTO | null }>();
 
 /* Services */
+const { t } = useI18n();
 const { success, info, error, remove } = useNotify();
 
 /* Reactive */
@@ -18,17 +19,13 @@ const newPassword = ref("");
 
 /* Actions */
 const submit = async () => {
-  // Check properties
   if (props.user === null) {
     return;
   }
 
-  // Clear error flag
   invalid.value = false;
-
-  // Try to update
   busy.value = true;
-  const msg = info("Updating");
+  const msg = info(t("resetPasswd.progress"));
 
   try {
     await updateUsrInfo({
@@ -36,9 +33,9 @@ const submit = async () => {
       newPassword: newPassword.value
     });
     visible.value = false;
-    success("Successfully updated");
+    success(t("resetPasswd.done"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Update");
+    error((err as Error).message, t("resetPasswd.failed"));
   }
 
   remove(msg);
@@ -56,35 +53,39 @@ watch(visible, () => {
 </script>
 
 <template>
-  <Dialog
+  <GlassDialog
     v-model:visible="visible"
-    :closable="false"
-    :header="`Update Password for ${user?.displayName}`"
-    modal>
-    <form @submit.prevent="submit">
-      <Password
-        v-model="newPassword"
-        class="mb-4 w-full"
-        input-class="w-full"
-        placeholder="New Password"
-        :disabled="busy"
-        :invalid="invalid"
-        required
-        toggle-mask />
-      <div class="flex justify-end gap-2">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          type="button"
+    icon="pi-key"
+    width="28rem"
+    :closable="!busy"
+    :subtitle="t('resetPasswd.subtitle', { name: user?.displayName ?? '' })"
+    :title="t('resetPasswd.title')">
+    <form id="reset-passwd-form" @submit.prevent="submit">
+      <Field for="reset-passwd" required :label="t('resetPasswd.label')">
+        <Password
+          v-model="newPassword"
+          input-class="w-full"
+          input-id="reset-passwd"
           :disabled="busy"
-          @click="visible = false"></Button>
-        <Button
-          label="Confirm"
-          size="small"
-          type="submit"
-          :loading="busy"></Button>
-      </div>
+          :input-props="{ autocomplete: 'new-password' }"
+          :invalid="invalid"
+          required
+          toggle-mask />
+      </Field>
     </form>
-  </Dialog>
+    <template #footer>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busy"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        form="reset-passwd-form"
+        type="submit"
+        :disabled="newPassword.length === 0"
+        :label="t('common.update')"
+        :loading="busy"></Button>
+    </template>
+  </GlassDialog>
 </template>

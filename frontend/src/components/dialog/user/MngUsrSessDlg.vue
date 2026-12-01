@@ -9,14 +9,12 @@ const visible = defineModel<boolean>("visible");
 defineProps<{ user: UserProfileDTO | null }>();
 
 /* Services */
+const { t } = useI18n();
 const { reset, cancel } = useAsyncGuard();
 
 /* Reactive */
 const refOnlineSessTbl = useTemplateRef("online-sess-tbl");
 const refOfflineSessTbl = useTemplateRef("offline-sess-tbl");
-
-const invalid = ref(false);
-const busy = ref(false);
 
 /* Watches */
 watch(visible, async (newValue) => {
@@ -32,8 +30,6 @@ watch(visible, async (newValue) => {
     refOnlineSessTbl.value?.cancel();
     refOfflineSessTbl.value?.cancel();
 
-    invalid.value = false;
-    busy.value = false;
     refOnlineSessTbl.value?.resetStates();
     refOfflineSessTbl.value?.resetStates();
   }
@@ -41,45 +37,56 @@ watch(visible, async (newValue) => {
 </script>
 
 <template>
-  <Dialog
+  <GlassDialog
     v-model:visible="visible"
-    :header="`Manage Sessions for ${user?.displayName}`"
-    modal>
-    <h2 class="font-bold my-4 text-lg">Online Sessions</h2>
-    <OnlineSessTbl
-      ref="online-sess-tbl"
-      :fetch-fn="
-        (abort) =>
-          getUsrAllLoginRecs({
-            page: 1,
-            limit: 5,
-            status: 1,
-            username: user!.username,
-            orderBy: 'loginTime',
-            isAsc: false,
-            abort
-          })
-      "
-      :sign-out-all-fn="
-        async (abort) => {
-          await forceLogoutUsr({ username: user!.username, abort });
-        }
-      " />
-
-    <h2 class="font-bold my-4 text-lg">Last 20 Offline Sessions</h2>
-    <OfflineSessTbl
-      ref="offline-sess-tbl"
-      :fetch-fn="
-        (abort) =>
-          getUsrAllLoginRecs({
-            page: 1,
-            limit: 20,
-            status: 0,
-            username: user!.username,
-            orderBy: 'loginTime',
-            isAsc: false,
-            abort
-          })
-      " />
-  </Dialog>
+    icon="pi-desktop"
+    width="60rem"
+    :subtitle="t('userSessions.subtitle', { name: user?.displayName ?? '' })"
+    :title="t('userSessions.title')">
+    <div class="flex flex-col gap-6">
+      <section class="flex flex-col gap-3">
+        <h3 class="font-semibold text-ink text-sm">
+          {{ t("userSessions.online") }}
+        </h3>
+        <OnlineSessTbl
+          ref="online-sess-tbl"
+          :fetch-fn="
+            (abort) =>
+              getUsrAllLoginRecs({
+                page: 1,
+                limit: 5,
+                status: 1,
+                username: user!.username,
+                orderBy: 'loginTime',
+                isAsc: false,
+                abort
+              })
+          "
+          :sign-out-all-fn="
+            async (abort) => {
+              await forceLogoutUsr({ username: user!.username, abort });
+            }
+          " />
+      </section>
+      <section class="flex flex-col gap-3">
+        <h3 class="font-semibold text-ink text-sm">
+          {{ t("userSessions.offline") }}
+        </h3>
+        <OfflineSessTbl
+          ref="offline-sess-tbl"
+          :fetch-fn="
+            (abort) =>
+              getUsrAllLoginRecs({
+                page: 1,
+                limit: 20,
+                status: 0,
+                username: user!.username,
+                orderBy: 'loginTime',
+                isAsc: false,
+                abort
+              })
+          " />
+      </section>
+    </div>
+  </GlassDialog>
 </template>
