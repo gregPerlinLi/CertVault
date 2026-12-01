@@ -1,7 +1,10 @@
+<script setup lang="ts">
+const { t } = useI18n();
+</script>
+
 <template>
-  <Card class="bg-red-500/20 flex h-48 items-center justify-center">
-    <template #content>
-      <i class="pi pi-times-circle text-6xl text-red-500 dark:text-red-200"></i>
-    </template>
-  </Card>
+  <div class="flex flex-col gap-2 h-48 items-center justify-center text-danger">
+    <i class="pi pi-times-circle text-3xl"></i>
+    <p class="text-sm">{{ t("common.loadComponentFailed") }}</p>
+  </div>
 </template>

@@ -19,6 +19,7 @@ const props = defineProps<{
 defineEmits<{ focus: [] }>();
 
 /* Services */
+const { t } = useI18n();
 const { error } = useNotify();
 const { isActive, getSignal, reset, cancel } = useAsyncGuard();
 
@@ -57,7 +58,7 @@ const refresh = async () => {
     }
   } catch (err: unknown) {
     if (isActive.value) {
-      error((err as Error).message, "Fail to Fetch CA List");
+      error((err as Error).message, t("selectCa.failed"));
     }
   }
   caList.loading = false;
@@ -98,8 +99,8 @@ onBeforeMount(() => refresh());
 <template>
   <Select
     v-model="selection"
-    placeholder="Select a CA"
-    size="small"
+    class="w-full"
+    :placeholder="t('selectCa.placeholder')"
     :invalid="invalid"
     :option-label="optionLabel"
     :options="caList.data"
@@ -110,7 +111,7 @@ onBeforeMount(() => refresh());
     }"
     :show-clear="showClear"
     :virtual-scroller-options="{
-      itemSize: 40,
+      itemSize: 52,
       lazy: true,
       loading: caList.loading,
       showLoader: true
@@ -124,20 +125,32 @@ onBeforeMount(() => refresh());
           <InputText
             v-model.trim="caList.search"
             class="w-full"
-            placeholder="Search"
-            size="small" />
+            size="small"
+            :placeholder="t('common.search')" />
         </IconField>
       </div>
     </template>
+    <template #value="{ value, placeholder }">
+      <span v-if="value" class="flex gap-2 items-baseline min-w-0">
+        <span class="text-ink truncate">{{ value.comment }}</span>
+        <span class="font-code shrink-0 text-ink-faint text-xs">
+          {{ value.algorithm }} · {{ value.uuid.slice(0, 8) }}
+        </span>
+      </span>
+      <span v-else>{{ placeholder }}</span>
+    </template>
     <template #option="{ option }">
-      <p
-        v-tooltip.left="{
-          value: option.comment,
-          class: 'text-sm -translate-x-8'
-        }"
-        class="overflow-hidden text-ellipsis w-full">
-        {{ option.comment }}
-      </p>
+      <span class="flex flex-col min-w-0 w-full">
+        <span class="flex gap-2 items-center min-w-0">
+          <span class="truncate">{{ option.comment }}</span>
+          <i
+            v-if="option.parentCa === null"
+            class="pi pi-star-fill shrink-0 text-[0.6rem] text-accent"></i>
+        </span>
+        <span class="font-code text-ink-faint text-[0.6875rem] truncate">
+          {{ option.algorithm }} {{ option.keySize }} · {{ option.uuid }}
+        </span>
+      </span>
     </template>
     <template #footer>
       <Paginator

@@ -13,6 +13,8 @@ export const useCommonStore = createGlobalState(() => {
 
   /* Actions */
   const initialize = async (toast?: ToastServiceMethods) => {
+    const { t } = useI18n();
+
     // Check flag
     if (initialized.value) {
       return;
@@ -21,13 +23,13 @@ export const useCommonStore = createGlobalState(() => {
     // Try to get OIDC providers
     try {
       const provider = await getOidcProviders({ abort: { timeout: -1 } });
-      if (provider !== null) {
+      if (Array.isArray(provider)) {
         oidcProviders.value = provider;
       }
     } catch (err: unknown) {
       toast?.add({
         severity: "error",
-        summary: "Failed to Get OIDC Provider",
+        summary: t("auth.oidcFailed"),
         detail: (err as Error).message,
         life: 5000
       });
@@ -40,7 +42,7 @@ export const useCommonStore = createGlobalState(() => {
     } catch (err: unknown) {
       toast?.add({
         severity: "error",
-        summary: "Authentication Failed",
+        summary: t("auth.authFailed"),
         detail: (err as Error).message,
         life: 5000
       });

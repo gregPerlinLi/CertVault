@@ -5,6 +5,7 @@ import { useConfirm } from "primevue/useconfirm";
 
 /* Services */
 const confirm = useConfirm();
+const { t } = useI18n();
 const { success, info, error, remove } = useNotify();
 
 /* Reactives */
@@ -25,15 +26,15 @@ const dialog = reactive({
 /* Actions */
 const tryUnbind = () =>
   confirm.require({
-    header: "Unbind Selected Users",
-    message: "Are you sure to unbind selected users from selected CA?",
-    icon: "pi pi-exclamation-triangle",
+    header: t("binding.unbindHeader"),
+    message: t("binding.unbindMessage", { n: usrTable.selection.length }),
+    icon: "pi pi-link",
     modal: true,
-    acceptProps: { severity: "danger" },
+    acceptProps: { severity: "danger", label: t("binding.unbind") },
     rejectProps: { severity: "secondary", variant: "outlined" },
     accept: async () => {
       busyUnbind.value = true;
-      const msg = info("Unbinding");
+      const msg = info(t("binding.unbindProgress"));
 
       try {
         await unbindCaFromUsrs({
@@ -43,9 +44,9 @@ const tryUnbind = () =>
 
         usrTable.selection = [];
         refUsrTable.value?.refresh();
-        success("Successfully unbinded");
+        success(t("binding.unbindDone"));
       } catch (err: unknown) {
-        error((err as Error).message, "Fail to Unbind");
+        error((err as Error).message, t("binding.unbindFailed"));
       }
 
       remove(msg);
@@ -62,94 +63,91 @@ watch(caSelection, async () => {
 </script>
 
 <template>
-  <!-- Headers -->
-  <Breadcrumb
-    class="mb-4"
-    :home="{ icon: 'pi pi-home' }"
-    :model="[
-      {
-        label: 'CA Binding',
-        icon: 'pi pi-link'
-      }
-    ]">
-    <template #item="{ item }">
-      <div class="flex gap-2 items-center">
-        <span :class="item.icon"></span>
-        <span>{{ item.label }}</span>
-      </div>
-    </template>
-  </Breadcrumb>
+  <div class="flex flex-col gap-4">
+    <!-- CA picker -->
+    <section
+      class="flex flex-col gap-4 glass p-5 rise lg:flex-row lg:items-end">
+      <Field
+        class="grow"
+        :hint="t('binding.pickHint')"
+        :label="t('binding.caLabel')">
+        <SelectCa
+          v-model:selection="caSelection"
+          option-label="comment"
+          variant="binding"
+          :visible="true" />
+      </Field>
+      <Button
+        class="self-start lg:mb-6 lg:self-end"
+        icon="pi pi-info-circle"
+        severity="secondary"
+        variant="outlined"
+        :disabled="caSelection === null"
+        :label="t('binding.caInfo')"
+        @click="dialog.info = true"></Button>
+    </section>
 
-  <!-- Tools -->
-  <Toolbar class="border-none mb-4">
-    <template #start>
-      <div class="flex gap-4">
-        <Button
-          icon="pi pi-link"
-          label="Bind"
-          size="small"
-          :disabled="caSelection === null || usrTable.loading"
-          @click="dialog.bind = true"></Button>
-        <Button
-          icon="pi pi-trash"
-          label="Unbind Selected"
-          severity="danger"
-          size="small"
-          :disabled="
-            caSelection === null ||
-            usrTable.loading ||
-            usrTable.selection.length === 0
+    <!-- Bound users -->
+    <Transition name="fade" mode="out-in">
+      <section
+        v-if="caSelection === null"
+        class="flex flex-col gap-3 glass items-center px-6 py-20 text-center">
+        <span
+          class="bg-accent-soft grid h-12 place-items-center rounded-2xl text-accent w-12">
+          <i class="pi pi-link text-lg"></i>
+        </span>
+        <p class="font-semibold text-ink">{{ t("binding.pick") }}</p>
+      </section>
+      <section v-else class="glass overflow-hidden">
+        <UsrTbl
+          v-model:search="usrTable.search"
+          v-model:selection="usrTable.selection"
+          v-model:loading="usrTable.loading"
+          ref="usr-table"
+          :refresh-fn="
+            (page, limit, keyword, abort) =>
+              getAllCaBindedUsrs({
+                uuid: caSelection!.uuid,
+                page,
+                limit,
+                keyword,
+                orderBy: 'role',
+                isAsc: false,
+                abort
+              })
           "
-          @click="tryUnbind"></Button>
-        <Button
-          icon="pi pi-refresh"
-          label="Refresh"
-          severity="info"
-          size="small"
-          :disabled="caSelection === null || usrTable.loading"
-          @click="refUsrTable?.refresh()"></Button>
-        <Button
-          icon="pi pi-info-circle"
-          label="CA Info"
-          severity="secondary"
-          size="small"
-          :disabled="caSelection === null"
-          @click="dialog.info = true"></Button>
-      </div>
-    </template>
-    <template #end>
-      <SelectCa
-        v-model:selection="caSelection"
-        class="w-120"
-        option-label="comment"
-        variant="binding"
-        :visible="true" />
-    </template>
-  </Toolbar>
-
-  <!-- User table -->
-  <div v-if="caSelection === null" class="font-bold py-24 text-2xl text-center">
-    Please Select a CA
+          selectable>
+          <template #actions>
+            <Button
+              v-tooltip.bottom="t('common.refresh')"
+              icon="pi pi-refresh"
+              severity="secondary"
+              size="small"
+              variant="text"
+              rounded
+              :aria-label="t('common.refresh')"
+              :loading="usrTable.loading"
+              @click="refUsrTable?.refresh()"></Button>
+            <Button
+              icon="pi pi-times"
+              severity="danger"
+              size="small"
+              variant="text"
+              :disabled="usrTable.loading || usrTable.selection.length === 0"
+              :label="t('binding.unbind')"
+              :loading="busyUnbind"
+              @click="tryUnbind"></Button>
+            <Button
+              icon="pi pi-link"
+              size="small"
+              :disabled="usrTable.loading"
+              :label="t('binding.bind')"
+              @click="dialog.bind = true"></Button>
+          </template>
+        </UsrTbl>
+      </section>
+    </Transition>
   </div>
-  <UsrTbl
-    v-else
-    v-model:search="usrTable.search"
-    v-model:selection="usrTable.selection"
-    v-model:loading="usrTable.loading"
-    ref="usr-table"
-    :refresh-fn="
-      (page, limit, keyword, abort) =>
-        getAllCaBindedUsrs({
-          uuid: caSelection!.uuid,
-          page,
-          limit,
-          keyword,
-          orderBy: 'role',
-          isAsc: false,
-          abort
-        })
-    "
-    selectable />
 
   <!-- Dialogs -->
   <BindUsrsDlg

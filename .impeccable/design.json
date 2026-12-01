@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T00:00:00Z",
+  "title": "Design System: CertVault",
+  "extensions": {
+    "colorMeta": {
+      "brand": {
+        "role": "primary",
+        "displayName": "Shield Blue (brand)",
+        "canonical": "#4285f4",
+        "tonalRamp": [
+          "#eef4fe",
+          "#d9e6fd",
+          "#b5cefb",
+          "#84aff8",
+          "#4285f4",
+          "#2879ea",
+          "#1a62d1",
+          "#164fa8",
+          "#153f84",
+          "#14356b",
+          "#0b2a5c"
+        ]
+      },
+      "accent": {
+        "role": "primary",
+        "displayName": "Action Blue",
+        "canonical": "#1a62d1",
+        "dark": "#6b9ff7"
+      },
+      "accent-soft": {
+        "role": "primary",
+        "displayName": "Action Blue Tint",
+        "canonical": "rgba(26, 98, 209, 0.1)",
+        "dark": "rgba(66, 133, 244, 0.16)"
+      },
+      "accent-ink": {
+        "role": "primary",
+        "displayName": "On-Accent Label",
+        "canonical": "#ffffff",
+        "dark": "#06122b"
+      },
+      "warn": {
+        "role": "secondary",
+        "displayName": "Expiry Orange",
+        "canonical": "#b5410b",
+        "dark": "#fb9a4f"
+      },
+      "warn-soft": {
+        "role": "secondary",
+        "displayName": "Expiry Orange Tint",
+        "canonical": "rgba(234, 88, 12, 0.12)",
+        "dark": "rgba(251, 146, 60, 0.15)"
+      },
+      "danger": {
+        "role": "tertiary",
+        "displayName": "Critical Red",
+        "canonical": "#c81e1e",
+        "dark": "#f87171"
+      },
+      "danger-soft": {
+        "role": "tertiary",
+        "displayName": "Critical Red Tint",
+        "canonical": "rgba(220, 38, 38, 0.1)",
+        "dark": "rgba(248, 113, 113, 0.14)"
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Healthy Green",
+        "canonical": "#15803d",
+        "dark": "#4ade80"
+      },
+      "success-soft": {
+        "role": "tertiary",
+        "displayName": "Healthy Green Tint",
+        "canonical": "rgba(22, 163, 74, 0.12)",
+        "dark": "rgba(74, 222, 128, 0.13)"
+      },
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "canonical": "#1b2338",
+        "dark": "#f2f5fc"
+      },
+      "ink-muted": {
+        "role": "neutral",
+        "displayName": "Ink Muted",
+        "canonical": "#46526f",
+        "dark": "#c3cce0"
+      },
+      "ink-faint": {
+        "role": "neutral",
+        "displayName": "Ink Faint",
+        "canonical": "#5a6787",
+        "dark": "#9aa6c2"
+      },
+      "sky-base": {
+        "role": "neutral",
+        "displayName": "Sky (dawn / night)",
+        "canonical": "#e8edf7",
+        "dark": "#060a17"
+      },
+      "glass-bg": {
+        "role": "neutral",
+        "displayName": "Glass",
+        "canonical": "rgba(255, 255, 255, 0.56)",
+        "dark": "rgba(20, 28, 50, 0.5)"
+      },
+      "glass-bg-strong": {
+        "role": "neutral",
+        "displayName": "Glass Strong (reduced transparency)",
+        "canonical": "rgba(250, 252, 255, 0.82)",
+        "dark": "rgba(16, 22, 40, 0.86)"
+      },
+      "hairline": {
+        "role": "neutral",
+        "displayName": "Hairline",
+        "canonical": "rgba(52, 66, 104, 0.12)",
+        "dark": "rgba(168, 179, 204, 0.12)"
+      },
+      "well": {
+        "role": "neutral",
+        "displayName": "Well",
+        "canonical": "rgba(33, 42, 64, 0.045)",
+        "dark": "rgba(0, 0, 0, 0.22)"
+      }
+    },
+    "typographyMeta": {
+      "page-title": {
+        "displayName": "Page Title",
+        "purpose": "Route title in the header island; dashboard greeting."
+      },
+      "island-title": {
+        "displayName": "Island Title",
+        "purpose": "Island and dialog headings (1rem / 600)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Primary cell values, dialog content (0.9375rem)."
+      },
+      "body-sm": {
+        "displayName": "Body Small",
+        "purpose": "Secondary cell values, descriptions, toolbar counts (0.875rem)."
+      },
+      "caption": {
+        "displayName": "Caption",
+        "purpose": ".form-section legends: 0.6875rem / 650, uppercase, 0.08em tracking."
+      },
+      "code": {
+        "displayName": "Code",
+        "purpose": "UUIDs, algorithms, IPs, tokens, usernames: --font-code, meta lines at 0.6875rem in --ink-faint."
+      }
+    },
+    "shadows": [
+      {
+        "name": "island",
+        "value": "inset 0 1px 0 var(--glass-highlight), 0 0 0 0.5px var(--glass-edge), soft drop shadow in var(--glass-shadow)",
+        "purpose": "Every .glass island: specular top edge, hairline outer edge, soft lift."
+      },
+      {
+        "name": "dialog",
+        "value": "inset 0 1px 0 var(--glass-highlight), 0 0 0 0.5px var(--glass-edge), 0 40px 80px -24px var(--glass-shadow)",
+        "purpose": "GlassDialog sheets (blur 28px, saturate 180%)."
+      },
+      {
+        "name": "blur-budget",
+        "value": "island 22px · dialog 28px · overlays 20px",
+        "purpose": "backdrop-filter only on islands, header/nav, dialogs and overlays; removed under prefers-reduced-transparency."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.22, 1, 0.36, 1)",
+        "purpose": "Default easing for rises, page transitions, fades."
+      },
+      {
+        "name": "ease-spring",
+        "value": "cubic-bezier(0.22, 1.08, 0.36, 1)",
+        "purpose": "Subtle overshoot for dialog entrance and the nav pill only."
+      },
+      {
+        "name": "dur-fast",
+        "value": "160ms",
+        "purpose": "Hover, opacity and color changes."
+      },
+      {
+        "name": "dur",
+        "value": "280ms",
+        "purpose": "Page transitions, nav pill slide."
+      },
+      {
+        "name": "dur-slow",
+        "value": "520ms",
+        "purpose": ".rise island entrance, staggered 55ms per --i."
+      },
+      {
+        "name": "dialog",
+        "value": "transform 340ms spring, opacity 220ms ease-out",
+        "purpose": "GlassDialog enter/leave; bottom sheet slide on phones."
+      },
+      {
+        "name": "search-debounce",
+        "value": "500ms",
+        "purpose": "Debounce before a table search refetches."
+      },
+      {
+        "name": "reduced-motion",
+        "value": "1ms",
+        "purpose": "All animation/transition durations under prefers-reduced-motion."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "640px",
+        "purpose": "Dialogs stop being full screen; toasts move to bottom-right."
+      },
+      {
+        "name": "md",
+        "value": "768px",
+        "purpose": "Tables switch from stacked cards to columns; toolbar becomes one row."
+      },
+      {
+        "name": "lg",
+        "value": "1024px",
+        "purpose": "Sidebar becomes a fixed 15rem PanelMenu; header shows the welcome line."
+      },
+      {
+        "name": "xl",
+        "value": "1280px",
+        "purpose": "All table columns shown."
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Glass Island",
+      "kind": "container",
+      "refersTo": "ui/Island.vue",
+      "description": "Frosted 24px-radius island with title, description and actions slot; padded=false for flush tables."
+    },
+    {
+      "name": "Glass Dialog",
+      "kind": "dialog",
+      "refersTo": "ui/GlassDialog.vue",
+      "description": "Liquid glass sheet with icon, title, subtitle, default slot and #footer; spring entrance; bottom sheet on phones. Footer submit uses form=\"id\"."
+    },
+    {
+      "name": "Field",
+      "kind": "input",
+      "refersTo": "ui/Field.vue",
+      "description": "Label (for), hint, required marker around any control."
+    },
+    {
+      "name": "Status Pill",
+      "kind": "badge",
+      "refersTo": "ui/StatusPill.vue",
+      "description": "Tonal pill (accent/success/warn/danger/muted) with optional dot; certificate phase via certPhase()."
+    },
+    {
+      "name": "Operation Button",
+      "kind": "button",
+      "refersTo": "button/OperationButton.vue",
+      "description": "Round icon row action with tooltip + aria-label; delete set apart by a divider and danger severity."
+    },
+    {
+      "name": "Liquid Nav Pill",
+      "kind": "navigation",
+      "refersTo": "AppSidebar.vue",
+      "description": "Grouped sidebar links with an accent-soft pill that slides to the active route."
+    },
+    {
+      "name": "Trust Constellation",
+      "kind": "data-viz",
+      "refersTo": "dashboard/TrustConstellation.vue",
+      "description": "SVG star map of CAs and certificates; live/expiring/dead star colors."
+    },
+    {
+      "name": "Expiry Runway",
+      "kind": "data-viz",
+      "refersTo": "dashboard/ExpiryRunway.vue",
+      "description": "Timeline of upcoming expiries with days-left labels."
+    }
+  ],
+  "narrative": {
+    "northStar": "Trust Constellation",
+    "overview": "CertVault shows a private trust network as a constellation: floating liquid-glass islands over a static dawn (light) or night (dark) sky. Roots are bright stars and expiring certificates turn orange. The sky never moves; motion is limited to content (island rise, nav pill, spring dialogs) and blur is budgeted to large surfaces. Built on PrimeVue 4 (Aura via CertVaultPreset) and Tailwind 4, fully bilingual (zh-CN / en), with system, light and dark themes.",
+    "keyCharacteristics": [
+      "Static sky background, stars only at night",
+      "Frosted islands with specular edge",
+      "Accent blue is the only action color",
+      "Orange means expiring; red means destructive or Superadmin",
+      "GlassDialog for every dialog, bottom sheet on phones",
+      "zh-CN / en i18n with typed keys"
+    ],
+    "rules": [
+      "Blur is budgeted: backdrop-filter only on islands, header/nav, dialogs, overlays; never per row",
+      "Static sky: never animate the background",
+      "Only transform and opacity animate; respect prefers-reduced-motion",
+      "Respect prefers-reduced-transparency: drop blur, use --glass-bg-strong",
+      "Every string goes through t(); every date/number through fmt*",
+      "No glass inside glass: nested surfaces use .glass-flat or .well"
+    ],
+    "dos": [
+      "Wrap content in Island; tables flush with padded=false",
+      "Use GlassDialog, Field and StatusPill",
+      "Name the action on confirm buttons",
+      "Add new keys to both en.ts and zh.ts",
+      "Check both themes, both locales, phone width and reduced motion"
+    ],
+    "donts": [
+      "No backdrop-filter on rows or pills",
+      "No orange/red decoration",
+      "No hard-coded UI strings",
+      "No breadcrumbs or per-page title bars",
+      "No bounce or elastic easing"
+    ]
+  }
+}

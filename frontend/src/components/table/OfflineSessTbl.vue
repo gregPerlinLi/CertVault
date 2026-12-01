@@ -17,6 +17,7 @@ const props = defineProps<{
 }>();
 
 /* Services */
+const { t, fmtDateTime } = useI18n();
 const { error } = useNotify();
 const { isActive, getSignal, reset, cancel } = useAsyncGuard();
 
@@ -37,7 +38,7 @@ const refresh = async () => {
     }
   } catch (err: unknown) {
     if (isActive.value) {
-      error((err as Error).message, "Fail to Fetch Offline Sessions");
+      error((err as Error).message, t("sessions.fetchOfflineFailed"));
     }
   }
 
@@ -56,41 +57,79 @@ defineExpose({
 <template>
   <AsyncDataTable
     data-key="uuid"
-    size="small"
     :loading="loading"
     :row-hover="data.length > 0"
-    :value="data">
+    :value="data"
+    scrollable>
     <template #header>
-      <Button
-        icon="pi pi-refresh"
-        label="Refresh"
-        severity="info"
-        size="small"
-        @click="refresh"></Button>
+      <div class="flex justify-start">
+        <Button
+          v-tooltip.bottom="t('common.refresh')"
+          icon="pi pi-refresh"
+          severity="secondary"
+          size="small"
+          variant="text"
+          rounded
+          :aria-label="t('common.refresh')"
+          :loading="loading"
+          @click="refresh"></Button>
+      </div>
     </template>
-    <Column class="w-65" field="loginTime" header="Login Timestamp" />
-    <Column class="w-90" header="IP">
+    <template #empty>
+      <p class="py-8 text-center text-ink-muted text-sm">
+        {{ t("sessions.empty") }}
+      </p>
+    </template>
+    <Column :header="t('sessions.loginTime')">
       <template #body="{ data }">
-        <span
-          v-tooltip.bottom="{
-            value: parseIpRegion(data),
-            pt: { text: 'text-sm w-fit whitespace-nowrap' }
-          }"
-          >{{ data.ipAddress }}</span
-        >
+        <span class="num text-ink text-sm whitespace-nowrap">
+          {{ fmtDateTime(data.loginTime) }}
+        </span>
+        <p class="md:hidden mt-0.5 text-ink-faint text-xs">
+          <span class="font-code">{{ data.ipAddress }}</span> ·
+          {{ data.platform }} · {{ data.browser }}
+        </p>
       </template>
     </Column>
-    <Column class="w-40" header="Platform">
+    <Column
+      :header="t('sessions.ip')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
       <template #body="{ data }">
-        <span
-          v-tooltip.bottom="{
-            value: data.os,
-            pt: { text: 'text-sm w-fit whitespace-nowrap' }
-          }"
-          >{{ data.platform }}</span
-        >
+        <p class="font-code text-ink text-sm whitespace-nowrap">
+          {{ data.ipAddress }}
+        </p>
+        <p
+          class="max-w-64 text-ink-faint text-xs truncate"
+          :title="parseIpRegion(data)">
+          {{ parseIpRegion(data) }}
+        </p>
       </template>
     </Column>
-    <Column field="browser" header="Browser" />
+    <Column
+      :header="t('sessions.platform')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
+      <template #body="{ data }">
+        <p class="text-ink text-sm whitespace-nowrap">{{ data.platform }}</p>
+        <p class="text-ink-faint text-xs whitespace-nowrap">{{ data.os }}</p>
+      </template>
+    </Column>
+    <Column
+      :header="t('sessions.browser')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
+      <template #body="{ data }">
+        <span class="text-ink-muted text-sm whitespace-nowrap">{{
+          data.browser
+        }}</span>
+      </template>
+    </Column>
   </AsyncDataTable>
 </template>
