@@ -4,11 +4,11 @@ kind: Ingress
 metadata:
   name: {{ include "cert-vault.fullname" . }}
   labels:
-    app.kubernetes.io/name: {{ include "cert-vault.name" . }}
-    helm.sh/chart: {{ include "cert-vault.chart" . }}
-    app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}
-  annotations: {{- toYaml .Values.ingress.annotations | nindent 4 }}
+    {{- include "cert-vault.labels" . | nindent 4 }}
+  {{- with .Values.ingress.annotations }}
+  annotations:
+    {{- toYaml . | nindent 4 }}
+  {{- end }}
 spec:
   {{- if .Values.ingress.ingressClassName }}
   ingressClassName: {{ .Values.ingress.ingressClassName | quote }}
@@ -33,7 +33,7 @@ spec:
             pathType: {{ .pathType }}
             backend:
               service:
-                name: {{ $fullName := include "cert-vault.fullname" $ }} {{ $fullName }}
+                name: {{ include "cert-vault.fullname" $ }}
                 port:
                   number: {{ $.Values.service.ports.business }}
           {{- end }}

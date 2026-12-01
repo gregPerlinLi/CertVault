@@ -230,7 +230,7 @@ docker-build-and-push:
   before_script:
     - echo "======================== SETUP BUILDX ENVIRONMENT =========================="
     - docker info
-    - sed -i 's#https\?://dl-cdn.alpinelinux.org/alpine#https://mirrors.cernet.edu.cn/alpine#g' /etc/apk/repositories
+    - sed -i 's#https\?://dl-cdn.alpinelinux.org/alpine#https://mirrors.aliyun.com/alpine#g' /etc/apk/repositories
     - apk update
     - apk add --no-cache git
     # 创建并使用 buildx builder
