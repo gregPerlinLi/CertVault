@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
 import java.io.ByteArrayOutputStream;
+import java.security.GeneralSecurityException;
 import java.security.KeyFactory;
 import java.security.PrivateKey;
 import java.security.PublicKey;
@@ -39,6 +40,12 @@ public class EncryptAndDecryptUtils {
     private static String publicKeyString;
 
     private static String privateKeyString;
+
+    /**
+     * Built-in default key used by versions before 3.0.0 when no key was configured.
+     * Only used to read data encrypted with it; see {@code LegacyPrivkeyMigrator}.
+     */
+    private static final String LEGACY_PRIVATE_KEY = "MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP/gLKO8k1+q0Hkmw+c5Zv/KUb8EvnyF2x8pabDNQSZrViJtHUljMuck8hICKZ44GbuwZJpK7h7nzarN661Jm3NNQ0Yj2TyB8ci1hnILDK95ioEbpzd0bhc5Br8Z7ylSjbN/X1m+CEEvciO+FHMu59+Y9n06TxSeEGU8ZHKvWdAgMBAAECgYAZLyEkVjTqJvzIKM0vC6vfvnEgd7SEFBAfVPF7BU7GSQW62UewXd09UAvKLNZhnPN+tWNErKjdyANKLKuyxi3Rtexf9CCrp7JWo7poYpOPfZ80e1UINU3HlIfWDQxD12ppy7VobblepA2tFjx12QrAs+42ygqt78khDa15sc3nWQJBAOmJlITXuqwoXX/8QXXhdEvgyVTg2tk4ySWS5/0Jtn2JFFZ0o2Q8oe2yc1TPsmzQOPImxVXbMiBDTLasB0Ivh2sCQQC3recmttsNhHVNuwJv0alPqmClb3gM3BITbTIoDKJy6M5yYgNSRiD5Vo6d0io9ZCvVjwqEtBiEBB1PBIvWkyEXAkEA4bc1sseHBsnkxMScyEBl1MioDr9dBkIaN5SrYCe5F9Abtgv5t/HaWBD342ry+rSttW2/oOHAquohBRVz1oZ1jQJAdtbbMV8phytmQe52+yXpp5OSiDcAs0FHqK4Dv4m9KR+bQsJLZ9Xby7bG+zFZBvNisP+lTIrBOdj3pYJJf4Ed7QJBAL+LiUx9TE9+M2H0PjxDPtIhIsQfz91VB8VbAtS+p5i2abfTKwv4Aq5ClcinRyQE0OkUzUvju7nsfCqHy32GNtw=";
 
     static {
         Security.addProvider(new BouncyCastleProvider());
@@ -103,7 +110,45 @@ public class EncryptAndDecryptUtils {
      * @throws Exception if there is an error
      */
     public static String decrypt(String encryptedText) throws Exception {
-        PrivateKey privateKey = getPrivateKeyFromBase64(privateKeyString);
+        try {
+            return decrypt(encryptedText, privateKeyString);
+        } catch (GeneralSecurityException | RuntimeException e) {
+            if ( LEGACY_PRIVATE_KEY.equals(privateKeyString) ) {
+                throw e;
+            }
+            try {
+                return decrypt(encryptedText, LEGACY_PRIVATE_KEY);
+            } catch (Exception ignored) {
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * Whether the text can only be decrypted with the pre-3.0.0 built-in key
+     *
+     * @param encryptedText encrypted text
+     * @return true if the configured key fails and the legacy key works
+     */
+    public static boolean isLegacyEncrypted(String encryptedText) {
+        if ( LEGACY_PRIVATE_KEY.equals(privateKeyString) ) {
+            return false;
+        }
+        try {
+            decrypt(encryptedText, privateKeyString);
+            return false;
+        } catch (Exception e) {
+            try {
+                decrypt(encryptedText, LEGACY_PRIVATE_KEY);
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+    }
+
+    private static String decrypt(String encryptedText, String base64PrivateKey) throws Exception {
+        PrivateKey privateKey = getPrivateKeyFromBase64(base64PrivateKey);
         Cipher cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding", "BC");
         cipher.init(Cipher.DECRYPT_MODE, privateKey);
         byte[] encryptedBytes = Base64.getDecoder().decode(encryptedText);

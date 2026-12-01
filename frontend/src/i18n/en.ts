@@ -221,8 +221,27 @@ const en = {
     commonName: "Common name",
     expiry: "Valid for",
     san: "Subject alternative names",
-    sanPlaceholder:
-      "One per line, TYPE=value\nDNS_NAME=example.com\nIP_ADDRESS=10.0.0.1",
+    sanType: "Type",
+    sanValue: "Value",
+    sanAdd: "Add name",
+    sanRemove: "Remove name",
+    sanInvalid: 'Invalid {type}: "{value}"',
+    sanTypes: {
+      DNS_NAME: "DNS name",
+      IP_ADDRESS: "IP address",
+      URI: "URI",
+      EMAIL: "Email",
+      DIRECTORY_NAME: "Directory name",
+      EDI_PARTY_NAME: "EDI party name"
+    },
+    sanEg: {
+      DNS_NAME: "example.com",
+      IP_ADDRESS: "10.0.0.1",
+      URI: "https://example.com",
+      EMAIL: "admin@example.com",
+      DIRECTORY_NAME: "CN=Example,O=Example Org,C=CN",
+      EDI_PARTY_NAME: "nameAssigner=Example,partyName=Example"
+    },
     comment: "Comment",
     commentPlaceholder: "What is this certificate for?",
     egCountry: "CN",
