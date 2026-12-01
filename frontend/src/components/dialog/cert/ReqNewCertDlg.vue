@@ -2,7 +2,12 @@
 import type { CaInfoDTO } from "@api/types";
 import { requestCaCert } from "@api/admin/cert/ca";
 import { requestSslCert } from "@api/user/cert/ssl";
-import { reqNewCertSchema } from "@utils/schema";
+import {
+  isValidSan,
+  reqNewCertSchema,
+  sanTypes,
+  type SanType
+} from "@utils/schema";
 
 /* Models */
 const visible = defineModel<boolean>("visible");
@@ -27,6 +32,9 @@ const allowSubCa = ref(true);
 const algorithm = ref<string | null>(null);
 const keySize = ref<number | null>(null);
 const expiry = ref(30);
+const sans = ref<{ id: number; type: SanType; value: string }[]>([]);
+const sanInvalid = reactive(new Set<number>());
+let sanSeq = 0;
 
 /* Computed */
 const reqNewCertFn = computed(() =>
@@ -50,6 +58,20 @@ const keySizeOptions = computed(() => {
 const presets = computed(() =>
   variant === "ca" ? [365, 1825, 3650] : [30, 90, 365]
 );
+const sanTypeOptions = computed(() =>
+  sanTypes.map((value) => ({ value, label: t(`request.sanTypes.${value}`) }))
+);
+
+/* SAN rows */
+const addSan = () => {
+  // New rows default to the previous row's type, DNS for the first
+  const type = sans.value.at(-1)?.type ?? "DNS_NAME";
+  sans.value.push({ id: ++sanSeq, type, value: "" });
+};
+const removeSan = (i: number) => {
+  sanInvalid.delete(sans.value[i].id);
+  sans.value.splice(i, 1);
+};
 
 /* Actions */
 const onSubmit = async (ev: Event) => {
@@ -62,6 +84,19 @@ const onSubmit = async (ev: Event) => {
   if (variant === "ssl" && caSelection.value === null) {
     setInvalid("ca-uuid");
     warn(t("request.caRequired"), t("common.validationError"));
+    return;
+  }
+  const filledSans = sans.value.filter((s) => s.value.trim() !== "");
+  const badSan = filledSans.find((s) => !isValidSan(s.type, s.value));
+  if (badSan !== undefined) {
+    sanInvalid.add(badSan.id);
+    warn(
+      t("request.sanInvalid", {
+        type: t(`request.sanTypes.${badSan.type}`),
+        value: badSan.value.trim()
+      }),
+      t("common.validationError")
+    );
     return;
   }
 
@@ -77,6 +112,10 @@ const onSubmit = async (ev: Event) => {
       algorithm: algorithm.value,
       keySize: keySize.value,
       expiry: expiry.value,
+      subjectAltNames: filledSans.map(({ type, value }) => ({
+        type,
+        value: value.trim()
+      })),
       abort: { timeout: -1 }
     });
 
@@ -99,6 +138,8 @@ watch(visible, (newValue) => {
     algorithm.value = null;
     keySize.value = null;
     expiry.value = 30;
+    sans.value = [];
+    sanInvalid.clear();
   }
 });
 watch(caSelection, (newValue) => {
@@ -287,15 +328,45 @@ watch(algorithm, (newValue) => {
             </div>
           </div>
         </Field>
-        <Field for="subject-alt-names" :label="t('request.san')">
-          <Textarea
-            id="subject-alt-names"
-            class="font-code min-h-24 text-sm"
-            name="subject-alt-names"
-            :invalid="isInvalid('subject-alt-names')"
-            :placeholder="t('request.sanPlaceholder')"
-            @focus="clearInvalid('subject-alt-names')"
-            auto-resize></Textarea>
+        <Field :label="t('request.san')">
+          <div class="flex flex-col gap-2">
+            <div
+              v-for="(row, i) in sans"
+              :key="row.id"
+              class="flex gap-2 items-start">
+              <Select
+                v-model="row.type"
+                class="shrink-0 w-32 sm:w-44"
+                :aria-label="t('request.sanType')"
+                :options="sanTypeOptions"
+                option-label="label"
+                option-value="value"
+                @change="sanInvalid.delete(row.id)"></Select>
+              <InputText
+                v-model="row.value"
+                class="font-code grow min-w-0 text-sm"
+                :aria-label="t('request.sanValue')"
+                :invalid="sanInvalid.has(row.id)"
+                :placeholder="t(`request.sanEg.${row.type}`)"
+                @focus="sanInvalid.delete(row.id)" />
+              <Button
+                icon="pi pi-trash"
+                severity="secondary"
+                variant="text"
+                rounded
+                :aria-label="t('request.sanRemove')"
+                @click="removeSan(i)"></Button>
+            </div>
+            <Button
+              class="self-start"
+              icon="pi pi-plus"
+              size="small"
+              severity="secondary"
+              variant="outlined"
+              :label="t('request.sanAdd')"
+              rounded
+              @click="addSan()"></Button>
+          </div>
         </Field>
         <Field for="comment" required :label="t('request.comment')">
           <InputText

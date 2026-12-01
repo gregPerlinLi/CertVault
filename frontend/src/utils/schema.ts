@@ -13,33 +13,6 @@ export const reqNewCertSchema = v.pipe(
     organization: v.pipe(v.string(), v.trim(), v.nonEmpty()),
     "organizational-unit": v.pipe(v.string(), v.trim(), v.nonEmpty()),
     "common-name": v.pipe(v.string(), v.trim(), v.nonEmpty()),
-    "subject-alt-names": v.pipe(
-      v.string(),
-      v.transform((v) =>
-        (v as string)
-          .split("\n")
-          .map((str) => str.trim())
-          .filter((str) => str.length > 0)
-          .map((str) => str.split("=", 2).map((str) => str.trim()))
-          .map(([type, value]) => ({ type, value }))
-      ),
-      v.array(
-        v.object({
-          type: v.pipe(
-            v.string(),
-            v.picklist([
-              "DNS_NAME",
-              "IP_ADDRESS",
-              "URI",
-              "EMAIL",
-              "DIRECTORY_NAME",
-              "EDI_PARTY_NAME"
-            ])
-          ),
-          value: v.pipe(v.string("Invalid SAN format"), v.trim())
-        })
-      )
-    ),
     comment: v.pipe(v.string(), v.trim(), v.nonEmpty())
   }),
   v.transform((obj) => ({
@@ -49,7 +22,29 @@ export const reqNewCertSchema = v.pipe(
     organization: obj.organization,
     organizationalUnit: obj["organizational-unit"],
     commonName: obj["common-name"],
-    subjectAltNames: obj["subject-alt-names"],
     comment: obj.comment
   }))
 );
+
+/* Subject alternative names: types and value rules mirror the backend SubjectAltName */
+export const sanTypes = [
+  "DNS_NAME",
+  "IP_ADDRESS",
+  "URI",
+  "EMAIL",
+  "DIRECTORY_NAME",
+  "EDI_PARTY_NAME"
+] as const;
+export type SanType = (typeof sanTypes)[number];
+
+const sanRules: Record<SanType, RegExp> = {
+  DNS_NAME: /^(\*\.)?[a-zA-Z0-9.-]+$/,
+  IP_ADDRESS:
+    /^(\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}|([0-9a-fA-F]{1,4}:){7}[0-9a-fA-F]{1,4})$/,
+  URI: /^https?:\/\/\S+$/,
+  EMAIL: /^[^\s@]+@[^\s@]+$/,
+  DIRECTORY_NAME: /^[A-Za-z.\d]+=[^,]+(,\s*[A-Za-z.\d]+=[^,]+)*$/,
+  EDI_PARTY_NAME: /^[^=,]+=[^,]+,\s*[^=,]+=[^,]+$/
+};
+export const isValidSan = (type: SanType, value: string) =>
+  sanRules[type].test(value.trim());
