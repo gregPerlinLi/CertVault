@@ -6,7 +6,7 @@ import { signInSchema } from "@utils/schema";
 /* Services */
 const router = useRouter();
 const { t, locale } = useI18n();
-const { preference, isDark } = useTheme();
+const { isDark, setPreference } = useTheme();
 const { success, info, warn, error, remove } = useNotify();
 const { isInvalid, clearInvalid, validate } = useFormValidator(signInSchema);
 
@@ -72,7 +72,10 @@ const trySignIn = async (ev: Event) => {
         rounded
         :aria-label="isDark ? t('header.themeLight') : t('header.themeDark')"
         :icon="isDark ? 'pi pi-sun' : 'pi pi-moon'"
-        @click="preference = isDark ? 'light' : 'dark'"></Button>
+        @click="
+          (ev: MouseEvent) =>
+            setPreference(isDark ? 'light' : 'dark', ev.currentTarget)
+        "></Button>
       <Button
         class="font-semibold text-sm w-10"
         severity="secondary"
