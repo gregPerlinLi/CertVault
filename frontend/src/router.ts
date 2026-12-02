@@ -53,6 +53,16 @@ const router = createRouter({
           path: "binding",
           component: () => import("@views/dashboard/Binding.vue"),
           meta: { title: "nav.binding", minRole: UserRole.Admin }
+        },
+        {
+          path: "tools",
+          component: () => import("@views/dashboard/Tools.vue"),
+          meta: { title: "nav.tools" }
+        },
+        {
+          path: "audit",
+          component: () => import("@views/dashboard/Audit.vue"),
+          meta: { title: "nav.audit", minRole: UserRole.Superadmin }
         }
       ]
     },

@@ -41,7 +41,8 @@ const groups = computed<NavGroup[]>(() => {
           to: "/dashboard/certificates/ssl",
           label: "nav.sslCerts",
           icon: "pi-verified"
-        }
+        },
+        { to: "/dashboard/tools", label: "nav.tools", icon: "pi-wrench" }
       ]
     }
   ];
@@ -50,7 +51,16 @@ const groups = computed<NavGroup[]>(() => {
       label: "nav.administration",
       items: [
         { to: "/dashboard/users", label: "nav.users", icon: "pi-users" },
-        { to: "/dashboard/binding", label: "nav.binding", icon: "pi-link" }
+        { to: "/dashboard/binding", label: "nav.binding", icon: "pi-link" },
+        ...(isSuperadmin.value
+          ? [
+              {
+                to: "/dashboard/audit",
+                label: "nav.audit" as MessageKey,
+                icon: "pi-eye"
+              }
+            ]
+          : [])
       ]
     });
   }

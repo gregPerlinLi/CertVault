@@ -102,3 +102,25 @@ export const forceLogoutUsr = (params: ForceLogoutUsrParams) =>
     pathNames: params,
     abort: params.abort
   });
+
+export interface GetAllUsrsLoginRecsParams
+  extends BaseParams,
+    PageParams<
+      | "loginTime"
+      | "ip"
+      | "region"
+      | "province"
+      | "city"
+      | "platform"
+      | "os"
+      | "browser"
+    > {
+  status?: -1 | 0 | 1;
+}
+export const getAllUsrsLoginRecs = (params: GetAllUsrsLoginRecsParams = {}) =>
+  callRestfulApi<PageVO<LoginRecordDTO>>({
+    method: "GET",
+    baseUrl: "/api/v1/superadmin/user/session",
+    searchParams: { ...params, abort: undefined },
+    abort: params.abort
+  });

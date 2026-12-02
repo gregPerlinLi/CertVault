@@ -1,4 +1,9 @@
-import type { BaseParams, CertDetailDTO } from "@api/types";
+import type {
+  BaseParams,
+  CertDetailDTO,
+  CertPrivkeyDTO,
+  PrivkeyDetailDTO
+} from "@api/types";
 import { callRestfulApi } from "@api/index";
 
 export interface AnalyzeCertParams extends BaseParams {
@@ -8,6 +13,56 @@ export const analyzeCert = (params: AnalyzeCertParams) =>
   callRestfulApi<CertDetailDTO>({
     method: "POST",
     baseUrl: "/api/v1/user/cert/analyze",
+    payload: { ...params, abort: undefined },
+    abort: params.abort
+  });
+
+export interface AnalyzePrivkeyParams extends BaseParams {
+  /** BASE64 encoded PEM private key */
+  privkey: string;
+}
+export const analyzePrivkey = (params: AnalyzePrivkeyParams) =>
+  callRestfulApi<PrivkeyDetailDTO>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/privkey/analyze",
+    payload: { ...params, abort: undefined },
+    abort: params.abort
+  });
+
+export interface ConvertPemToPfxParams extends BaseParams {
+  /** BASE64 encoded PEM certificate */
+  cert: string;
+  /** BASE64 encoded PEM private key */
+  privkey?: string;
+  password?: string;
+}
+/** Returns the BASE64 encoded PKCS#12 file */
+export const convertPemToPfx = (params: ConvertPemToPfxParams) =>
+  callRestfulApi<string>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/convert/pem/to/pfx",
+    payload: { ...params, abort: undefined },
+    abort: params.abort
+  });
+
+export interface ConvertCertParams extends BaseParams {
+  cert: string;
+  privkey?: string;
+}
+/** Input: BASE64 encoded PEM. Output: BASE64 encoded DER */
+export const convertPemToDer = (params: ConvertCertParams) =>
+  callRestfulApi<CertPrivkeyDTO>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/convert/pem/to/der",
+    payload: { ...params, abort: undefined },
+    abort: params.abort
+  });
+
+/** Input: BASE64 encoded DER. Output: BASE64 encoded PEM */
+export const convertDerToPem = (params: ConvertCertParams) =>
+  callRestfulApi<CertPrivkeyDTO>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/convert/der/to/pem",
     payload: { ...params, abort: undefined },
     abort: params.abort
   });
