@@ -76,6 +76,39 @@ sonarqube-check-backend:
   allow_failure: true
   <<: *src-changes
 
+# Mirror dev/main and tags to GitHub. Skipped when GITHUB_TOKEN is not set.
+github-mirror:
+  stage: check
+  image:
+    name: docker.sparkcr.cn/alpine/git:latest
+    entrypoint: [""]
+  tags:
+    - dev
+  cache: []
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - git config --global --add safe.directory "${CI_PROJECT_DIR}"
+  script:
+    - |
+      set -eu
+      if [ -z "${GITHUB_TOKEN:-}" ]; then
+        echo "GITHUB_TOKEN 未配置，跳过 GitHub 镜像。"
+        exit 0
+      fi
+      REPO="${GITHUB_REPO:-github.com/gregPerlinLi/CertVault.git}"
+      git remote remove github 2>/dev/null || true
+      git remote add github "https://x-access-token:${GITHUB_TOKEN}@${REPO#https://}"
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        git push github "refs/tags/${CI_COMMIT_TAG}:refs/tags/${CI_COMMIT_TAG}" --force
+      else
+        git push github "${CI_COMMIT_SHA}:refs/heads/${CI_COMMIT_BRANCH}" --force
+      fi
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main")'
+
 package-build:dev:
   image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
   stage: package-build
