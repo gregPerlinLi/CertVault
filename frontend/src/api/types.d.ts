@@ -164,6 +164,33 @@ export interface ApiTokenDTO {
   revoked: boolean;
 }
 
+export interface CertPrivkeyDTO {
+  cert: string;
+  privkey: string | null;
+}
+
+export interface PrivkeyDetailDTO {
+  algorithm: string;
+  encoded: string;
+  format: string;
+  params: Record<string, any> | null;
+  privkey: {
+    // RSA
+    modulus?: string;
+    publicExponent?: string;
+    privateExponent?: string;
+    coefficient?: string;
+    prime?: { p: string; q: string; exponentP: string; exponentQ: string };
+    // ECC
+    d?: string;
+    curveName?: string;
+    q?: { x: string; y: string; coordinateSystem: number };
+    // Ed25519
+    point?: { x: string; yodd: boolean };
+    pointEncoding?: string;
+  } | null;
+}
+
 export interface CreatedApiTokenDTO {
   token: string;
   info: ApiTokenDTO;

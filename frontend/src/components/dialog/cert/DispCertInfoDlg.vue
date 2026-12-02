@@ -3,7 +3,7 @@ import type { CaInfoDTO, CertDetailDTO, CertInfoDTO } from "@api/types";
 import { analyzeCert } from "@api/user/cert";
 import { getCaCert } from "@api/user/cert/ca";
 import { getSslCert } from "@api/user/cert/ssl";
-import { certPhase, daysLeft, lifeLeft } from "@utils/cert";
+import { certDetailRows, certPhase, daysLeft, lifeLeft } from "@utils/cert";
 
 /* Models */
 const visible = defineModel<boolean>("visible");
@@ -58,59 +58,9 @@ const basicRows = computed(() => {
     { label: t("info.notAfter"), value: fmtDateTime(data.notAfter) }
   ];
 });
-const detailRows = computed(() => {
-  const d = details.value;
-  if (!d) {
-    return [];
-  }
-  const rows: { label: string; value: string; long?: boolean }[] = [
-    { label: t("info.subject"), value: d.subject },
-    { label: t("info.issuer"), value: d.issuer },
-    { label: t("info.serial"), value: d.serialNumber }
-  ];
-  if (d.publicKey.modulus) {
-    rows.push({
-      label: t("info.modulus"),
-      value: d.publicKey.modulus,
-      long: true
-    });
-  }
-  if (d.publicKey.publicExponent) {
-    rows.push({ label: t("info.exponent"), value: d.publicKey.publicExponent });
-  }
-  if (d.publicKey.q) {
-    rows.push({
-      label: t("info.eccQ"),
-      value: `X: ${d.publicKey.q.x}\nY: ${d.publicKey.q.y}\nCoordinate System: ${d.publicKey.q.coordinateSystem}`,
-      long: true
-    });
-  }
-  if (d.publicKey.w) {
-    rows.push({
-      label: t("info.eccW"),
-      value: `Affine X: ${d.publicKey.w.affineX}\nAffine Y: ${d.publicKey.w.affineY}`,
-      long: true
-    });
-  }
-  if (d.publicKey.point) {
-    rows.push({
-      label: t("info.edPoint"),
-      value: `Y: ${d.publicKey.point.y}\nX Odd: ${d.publicKey.point.xodd}`,
-      long: true
-    });
-  }
-  rows.push(
-    { label: t("info.encoded"), value: d.publicKey.encoded, long: true },
-    { label: t("info.format"), value: d.publicKey.format },
-    { label: t("info.params"), value: d.publicKey.params ?? "null" },
-    {
-      label: t("info.extensions"),
-      value: JSON.stringify(d.extensions, undefined, 2),
-      long: true
-    }
-  );
-  return rows;
-});
+const detailRows = computed(() =>
+  details.value ? certDetailRows(details.value, t) : []
+);
 
 /* Actions */
 const fetchDetails = async () => {
