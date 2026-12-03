@@ -250,7 +250,6 @@ const zh: typeof en = {
     egProvince: "Guangdong",
     egCity: "Guangzhou",
     caRequired: "请选择签发 CA",
-    noSubCa: "“{name}”不允许签发子 CA",
     progress: "正在申请证书",
     done: "证书已签发",
     failed: "申请失败",
@@ -352,7 +351,8 @@ const zh: typeof en = {
   },
   selectCa: {
     placeholder: "选择 CA",
-    failed: "CA 列表加载失败"
+    failed: "CA 列表加载失败",
+    noSubCa: "不可签发子 CA"
   },
   users: {
     total: "共 {n} 位用户",

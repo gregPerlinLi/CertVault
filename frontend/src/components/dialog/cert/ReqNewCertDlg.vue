@@ -143,14 +143,6 @@ watch(visible, (newValue) => {
   }
 });
 watch(caSelection, (newValue) => {
-  if (variant === "ca" && newValue !== null && !newValue.allowSubCa) {
-    queueMicrotask(() => {
-      caSelection.value = null;
-      warn(t("request.noSubCa", { name: newValue.comment }));
-    });
-    return;
-  }
-
   allowSubCa.value = newValue === null;
   algorithm.value = null;
   switch (newValue?.algorithm) {
@@ -203,6 +195,7 @@ watch(algorithm, (newValue) => {
               v-model:selection="caSelection"
               option-label="uuid"
               :invalid="isInvalid('ca-uuid')"
+              :require-sub-ca="variant === 'ca'"
               :show-clear="variant === 'ca'"
               :visible="visible ?? false"
               @focus="clearInvalid('ca-uuid')" />

@@ -9,6 +9,8 @@ const selection = defineModel<CaInfoDTO | null>("selection");
 // Properties
 const props = defineProps<{
   invalid?: boolean;
+  /** Greys out CAs that cannot issue sub-CAs */
+  requireSubCa?: boolean;
   optionLabel?: string;
   showClear?: boolean;
   variant?: "binding";
@@ -104,6 +106,9 @@ onBeforeMount(() => refresh());
     :invalid="invalid"
     :option-label="optionLabel"
     :options="caList.data"
+    :option-disabled="
+      (ca: CaInfoDTO) => requireSubCa === true && !ca.allowSubCa
+    "
     :pt="{
       virtualScroller: {
         root: { class: 'overflow-x-hidden! [&_.p-select-list]:w-full' }
@@ -146,6 +151,11 @@ onBeforeMount(() => refresh());
           <i
             v-if="option.parentCa === null"
             class="pi pi-star-fill shrink-0 text-[0.6rem] text-accent"></i>
+          <span
+            v-if="requireSubCa && !option.allowSubCa"
+            class="ml-auto no-sub shrink-0">
+            {{ t("selectCa.noSubCa") }}
+          </span>
         </span>
         <span class="font-code text-ink-faint text-[0.6875rem] truncate">
           {{ option.algorithm }} {{ option.keySize }} · {{ option.uuid }}
@@ -162,3 +172,14 @@ onBeforeMount(() => refresh());
     </template>
   </Select>
 </template>
+
+<style scoped>
+.no-sub {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+  background: var(--well);
+  border: 1px solid var(--hairline);
+}
+</style>
