@@ -1,7 +1,4 @@
 dependencies:
-- name: redis
-  repository: https://charts.bitnami.com/bitnami
-  version: 20.11.4
 - name: mysql
   repository: https://charts.bitnami.com/bitnami
   version: 12.3.2

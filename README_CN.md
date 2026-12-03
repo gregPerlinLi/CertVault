@@ -88,7 +88,6 @@ CertVault 的设计目标是：
 - **Java 25** + **Spring Boot 4**
 - **MyBatis-Plus** ORM 框架
 - **Druid** 数据库连接池
-- **Redis** 缓存服务
 - **Helm Chart** Kubernetes 部署
 
 ### 📦 其他
@@ -108,7 +107,7 @@ CertVault 的设计目标是：
 ```bash
 git clone https://github.com/gregPerlinLi/CertVault.git
 cd docker-compose
-docker compose -f docker-compose-with-postgres-redis.yml up -d
+docker compose -f docker-compose-with-postgres.yml up -d
 ```
 ## 📚 使用指南
 

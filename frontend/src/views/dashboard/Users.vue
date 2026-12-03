@@ -119,7 +119,7 @@ onMounted(() => refUsrTable.value?.refresh());
 </script>
 
 <template>
-  <section class="glass overflow-hidden rise">
+  <section v-auto-height class="glass overflow-hidden rise">
     <UsrTbl
       v-model:selection="usrTbl.selection"
       v-model:loading="usrTbl.loading"

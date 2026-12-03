@@ -1,6 +1,7 @@
 package com.gregperlinli.certvault.config;
 
 import com.gregperlinli.certvault.config.properties.AuthProperties;
+import com.gregperlinli.certvault.utils.RsaKeyUtils;
 import com.nimbusds.jose.jwk.JWKSet;
 import com.nimbusds.jose.jwk.RSAKey;
 import com.nimbusds.jose.jwk.source.ImmutableJWKSet;
@@ -14,15 +15,11 @@ import org.springframework.security.oauth2.jwt.JwtValidators;
 import org.springframework.security.oauth2.jwt.NimbusJwtDecoder;
 import org.springframework.security.oauth2.jwt.NimbusJwtEncoder;
 
-import java.security.KeyFactory;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
 import java.security.NoSuchAlgorithmException;
 import java.security.interfaces.RSAPrivateKey;
 import java.security.interfaces.RSAPublicKey;
-import java.security.spec.PKCS8EncodedKeySpec;
-import java.security.spec.X509EncodedKeySpec;
-import java.util.Base64;
 
 /**
  * JWT signing key, encoder and decoder configuration
@@ -62,17 +59,16 @@ public class JwtConfig {
     private static RSAKey loadKey(AuthProperties.Jwt jwt) throws Exception {
         RSAPublicKey publicKey;
         RSAPrivateKey privateKey;
-        if ( isBlank(jwt.getPrivateKey()) || isBlank(jwt.getPublicKey()) ) {
-            log.warn("JWT signing key is not configured (auth.jwt.private-key / auth.jwt.public-key), " +
+        if ( RsaKeyUtils.isBlank(jwt.getPrivateKey()) ) {
+            log.warn("JWT signing key is not configured (auth.jwt.private-key), " +
                     "a temporary key pair is generated. All sessions will be invalidated on restart, " +
                     "and multiple replicas will not share sessions.");
             KeyPair keyPair = generate();
             publicKey = (RSAPublicKey) keyPair.getPublic();
             privateKey = (RSAPrivateKey) keyPair.getPrivate();
         } else {
-            KeyFactory factory = KeyFactory.getInstance("RSA");
-            publicKey = (RSAPublicKey) factory.generatePublic(new X509EncodedKeySpec(decodePem(jwt.getPublicKey())));
-            privateKey = (RSAPrivateKey) factory.generatePrivate(new PKCS8EncodedKeySpec(decodePem(jwt.getPrivateKey())));
+            privateKey = (RSAPrivateKey) RsaKeyUtils.parsePrivateKey(jwt.getPrivateKey());
+            publicKey = (RSAPublicKey) RsaKeyUtils.publicKeyOrDerive(jwt.getPublicKey(), privateKey);
         }
         return new RSAKey.Builder(publicKey).privateKey(privateKey).keyIDFromThumbprint().build();
     }
@@ -81,20 +77,5 @@ public class JwtConfig {
         KeyPairGenerator generator = KeyPairGenerator.getInstance("RSA");
         generator.initialize(2048);
         return generator.generateKeyPair();
-    }
-
-    private static byte[] decodePem(String pem) {
-        String body = pem.replaceAll("-----(BEGIN|END) [A-Z ]+-----", "").replaceAll("\\s", "");
-        byte[] decoded = Base64.getDecoder().decode(body);
-        String text = new String(decoded, java.nio.charset.StandardCharsets.US_ASCII);
-        if ( text.startsWith("-----BEGIN") ) {
-            // Base64 encoded PEM file
-            return decodePem(text);
-        }
-        return decoded;
-    }
-
-    private static boolean isBlank(String s) {
-        return s == null || s.isBlank();
     }
 }

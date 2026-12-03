@@ -31,8 +31,10 @@ const { flat = false, padded = true } = defineProps<{
         <slot name="actions"></slot>
       </div>
     </header>
-    <div :class="padded ? 'p-5' : ''" class="min-w-0">
-      <slot></slot>
+    <div v-auto-height class="min-w-0 overflow-hidden">
+      <div :class="padded ? 'p-5' : ''" class="min-w-0">
+        <slot></slot>
+      </div>
     </div>
   </section>
 </template>

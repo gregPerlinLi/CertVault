@@ -39,10 +39,5 @@ services:
       SPRING_DATASOURCE_URL: jdbc:postgresql://postgresql:5432/${POSTGRES_DATABASE}?sslmode=disable
       SPRING_DATASOURCE_USERNAME: ${POSTGRES_USER}
       SPRING_DATASOURCE_PASSWORD: ${POSTGRES_PASSWORD}
-      SPRING_REDIS_HOST: ${EXTERNAL_REDIS_HOST}
-      SPRING_REDIS_PORT: ${EXTERNAL_REDIS_PORT}
-      SPRING_REDIS_PASSWORD: ${EXTERNAL_REDIS_PASSWORD}
-    volumes:
-      - ./GeoLite2-City.mmdb:/GeoLite2-City.mmdb
   postgresql:
     <<: *common_postgresql

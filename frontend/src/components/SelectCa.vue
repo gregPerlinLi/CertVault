@@ -94,6 +94,16 @@ watchDebounced(
   { debounce: 500, maxWait: 1000 }
 );
 
+usePageMotion({
+  // The overlay is teleported to <body>, only one can be open at a time
+  target: () => document.querySelector(".p-select-overlay"),
+  first: () => caList.first,
+  rows: () => 10,
+  data: () => caList.data,
+  loading: () => caList.loading,
+  selector: ".p-select-option"
+});
+
 /* Hooks */
 onBeforeMount(() => refresh());
 </script>

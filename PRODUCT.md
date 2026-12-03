@@ -22,7 +22,7 @@ CertVault automates the issuance, management, and lifecycle control of self-sign
 ## Positioning
 
 - A real multi-user web UI with RBAC and CA-to-user binding for self-signed PKI, where XCA, raw openssl, and API-only tools offer no shared, permissioned interface.
-- Easy to self-host: Docker Compose or Helm, MySQL or PostgreSQL, Redis, and OIDC are supported out of the box.
+- Easy to self-host: Docker Compose or Helm, MySQL or PostgreSQL, and OIDC are supported out of the box.
 - API-first: the [CertVault CLI](https://github.com/gregPerlinLi/CertVaultCLI) and a public API spec support scripted issuance and renewal alongside the UI.
 - Security by default: sensitive data such as private keys is encrypted at rest, and login records and session control are built in.
 

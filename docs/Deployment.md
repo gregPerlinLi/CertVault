@@ -10,7 +10,6 @@
 
 - Java 25 JDK
 - MySQL/PostgreSQL database
-- Redis server
 - GeoLite2-City.mmdb (MaxMind database for IP geolocation)
 
 ### Steps
@@ -28,7 +27,7 @@ curl -L --output certvault.jar https://github.com/gregPerlinLi/CertVault/release
 ```bash
 wget https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/application.yml.example
 cp application.yml.example application.yml
-nano application.yml # Configure database/redis settings
+nano application.yml # Configure database and RSA key settings
 ```
 
 #### 3. Deploy as systemd service (Linux)
@@ -55,28 +54,32 @@ spring:
     url: jdbc:postgresql://127.0.0.1:5432/cert_vault?sslmode=disable
     username: root
     password: changeme
-  data:
-    redis:
-      host: 127.0.0.1
-      port: 6379
-      password: changeme
   sql:
     init:
       platform: postgresql
+encrypt:
+  rsa:
+    key:
+      # Required. PEM (PKCS#1 or PKCS#8), Base64 of a PEM file, or Base64 DER
+      private-key: changeme
+      # Optional. Derived from the private key when omitted
+      # public-key: changeme
 ```
+
+> **Note:** the RSA encryption private key is required outside Helm. Back it up: if it is lost, stored private keys cannot be decrypted. The JWT signing key (`auth.jwt.private-key`) is optional; a temporary key is generated when it is missing. See [Configuration](Configuration.md#32-key-configuration).
+
 ---
 
 ## 2. Docker Deployment
 
 ### Options
 
-- MySQL + Redis: `docker-compose-with-mysql-redis.yml`
-- PostgreSQL + Redis: `docker-compose-with-postgres-redis.yml`
-- External DB + Redis: Use `docker-compose-with-redis-external-*.yml` variants
-- Internal DB + Redis: Use `docker-compose-with-*-external-redis.yml` variants
-- External DB & Redis: Use `docker-compose-with-external-*-redis.yml` variants
+- MySQL: `docker-compose-with-mysql.yml`
+- PostgreSQL: `docker-compose-with-postgres.yml`
+- External MySQL: `docker-compose-with-external-mysql.yml`
+- External PostgreSQL: `docker-compose-with-external-postgres.yml`
 
-### Steps (Example with Internal PostgreSQL & Redis)
+### Steps (Example with Internal PostgreSQL)
 
 #### 1. Clone repository
 
@@ -88,14 +91,14 @@ cd CertVault/docker-compose
 #### 2. Prepare configuration
 
 ```bash
-nano .env # Set variables
+nano .env # Set variables (RSA_PRIVATE_KEY is required, RSA_PUBLIC_KEY is optional)
 nano application.yml # Configure detailed settings
 ```
 
 #### 3. Deploy
 
 ```bash
-docker-compose -f docker-compose-with-postgres-redis.yml up -d
+docker-compose -f docker-compose-with-postgres.yml up -d
 ```
 
 #### 4. Verify
@@ -105,7 +108,7 @@ docker ps | grep cert-vault
 curl -I http://localhost:1888/api/v1/
 ```
 ### Key Configuration Files
-- `docker-compose-with-postgres-redis.yml` (default)
+- `docker-compose-with-postgres.yml` (default)
 - `GeoLite2-City.mmdb` (required for IP geolocation)
 - `application.yml` (other detailed configuration, like OIDC)
 
@@ -155,6 +158,17 @@ helm --namespace certvault \
 curl -I http://svc-ip:1888/api/v1/
 ```
 
+### Keys
+
+If the RSA encryption key (`encrypt.rsa.key.*`) and JWT signing key (`auth.jwt.*`) are left empty (or `changeme`) in `values.yaml`, the chart generates them at install time. They are stored in a Secret named `<release fullname>-keys`, annotated `helm.sh/resource-policy: keep`, and reused on upgrades. Keep that Secret and back it up: losing the RSA encryption key means stored private keys cannot be decrypted.
+
+You can also provide your own keys. Private keys may be PEM (PKCS#1 `BEGIN RSA PRIVATE KEY` or PKCS#8), Base64 of a PEM file, or Base64 DER; public keys are optional and derived from the private keys when omitted.
+
+```bash
+# Release "certvault" -> Secret "certvault-cert-vault-keys"
+kubectl -n certvault get secret certvault-cert-vault-keys -o yaml > certvault-keys-backup.yaml
+```
+
 ### Configuration Options
 
 See [CertVault Helm Chart | certvault-charts](https://gregperlinli.github.io/certvault-charts/)
@@ -201,6 +215,10 @@ make install
 | `SUPERADMIN_PASSWORD`    | Initial super admin password     | `SUPERADMIN_PASSWORD=admin123`                                             |
 | `SPRING_PROFILES_ACTIVE` | Activate environment profile     | `prod`/`dev`                                                               |
 | `SPRING_SERVER_PORT`     | Exposed service port             | `SPRING_SERVER_PORT=1888`                                                  |
+| `SPRING_RSA_PRIVATE_KEY` | RSA encryption private key (required outside Helm; PEM, Base64 PEM or Base64 DER) | `SPRING_RSA_PRIVATE_KEY="$(cat rsa.key)"`          |
+| `SPRING_RSA_PUBLIC_KEY`  | RSA encryption public key (optional, derived from the private key) | `SPRING_RSA_PUBLIC_KEY="$(cat rsa.pub)"`                          |
+| `AUTH_JWT_PRIVATE_KEY`   | JWT signing private key (optional, a temporary key is generated when missing) | `AUTH_JWT_PRIVATE_KEY="$(cat jwt.key)"`                |
+| `AUTH_JWT_PUBLIC_KEY`    | JWT signing public key (optional, derived from the private key) | `AUTH_JWT_PUBLIC_KEY="$(cat jwt.pub)"`                               |
 
 ## Verification
 

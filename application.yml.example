@@ -7,12 +7,6 @@ spring:
     url: jdbc:postgresql://127.0.0.1:5432/cert_vault?sslmode=disable
     username: cert_vault
     password: changeme
-  data:
-    redis:
-      host: 127.0.0.1
-      port: 6379
-      database: 8
-      password: changeme
   sql:
     init:
       platform: postgresql

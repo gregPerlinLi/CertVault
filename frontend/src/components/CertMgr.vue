@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from "vue";
 import type { CaInfoDTO, CertInfoDTO } from "@api/types";
 import {
   deleteCaCert,
@@ -12,6 +13,7 @@ import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
 const AsyncDataTable = useAsyncDataTable();
+const refTable = useTemplateRef<ComponentPublicInstance>("table");
 
 // Properties
 const { variant } = defineProps<{ variant: "ca" | "ssl" }>();
@@ -116,6 +118,13 @@ watch(
   () => refresh()
 );
 watchDebounced(searchKeyword, () => refresh(), { debounce: 500 });
+usePageMotion({
+  target: () => refTable.value?.$el,
+  first: () => pagination.first,
+  rows: () => pagination.limit,
+  data: () => pagination.data,
+  loading: () => loading.value
+});
 
 /* Actions */
 const tryToggleCertAvailable = (data: CaInfoDTO) =>
@@ -221,6 +230,7 @@ onBeforeMount(() => refresh());
 
     <AsyncDataTable
       v-model:first="pagination.first"
+      ref="table"
       v-model:rows="pagination.limit"
       class="glass-table"
       data-key="uuid"

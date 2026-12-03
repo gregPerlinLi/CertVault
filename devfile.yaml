@@ -31,15 +31,6 @@ components:
         - name: postgres
           targetPort: 5432
 
-  # Redis Cache
-  - name: redis
-    container:
-      image: docker.io/library/redis:7-alpine
-      memoryLimit: 256Mi
-      endpoints:
-        - name: redis
-          targetPort: 6379
-
   # Backend Development Tools
   - name: backend-tools
     container:
