@@ -36,18 +36,9 @@ This document provides comprehensive documentation of CertVault system configura
 | `spring.datasource.password`          | String   | Yes      | `your-postgresql-password`                   | `SPRING_DATASOURCE_PASSWORD` | Database password       |
 | `spring.sql.init.platform`            | String   | Yes      | `postgresql`                                 | `DATABASE_TYPE`              | Database type           |
 
-## 3. Cache Configuration
+## 3. Security Configuration
 
-| Parameter                    | Type    | Required | Example Value         | Environment Variable    | Description                   |
-|------------------------------|---------|----------|-----------------------|-------------------------|-------------------------------|
-| `spring.data.redis.host`     | String  | Yes      | `localhost`           | `SPRING_REDIS_HOST`     | Redis server hostname         |
-| `spring.data.redis.port`     | Integer | Yes      | `6379`                | `SPRING_REDIS_PORT`     | Redis server port             |
-| `spring.data.redis.password` | String  | No       | `your-redis-password` | `SPRING_REDIS_PASSWORD` | Redis authentication password |
-| `spring.data.redis.database` | Integer | No       | `1`                   | `SPRING_REDIS_DATABASE` | Redis database index          |
-
-## 4. Security Configuration
-
-### 4.1 OIDC Authentication
+### 3.1 OIDC Authentication
 
 | Parameter                                                                           | Type    | Required    | Example Value                                           | Environment Variable | Description                            |
 |-------------------------------------------------------------------------------------|---------|-------------|---------------------------------------------------------|----------------------|----------------------------------------|
@@ -66,21 +57,27 @@ This document provides comprehensive documentation of CertVault system configura
 | `oidc.providers.{oidc-id}.name`                                                     | String  | No          | `OpenID Connect`                                        | None                 | Authentication provider name           |
 | `oidc.providers.{oidc-id}.logo`                                                     | URI     | No          | `https://cdn.jsdelivr.net/...`                          | None                 | Provider logo URL                      |
 
-### 4.2 Key Configuration
+### 3.2 Key Configuration
 
-| Parameter             | Type       | Required | Example Value                                             | Environment Variable | Description     |
-|-----------------------|------------|----------|-----------------------------------------------------------|----------------------|-----------------|
-| `rsa.key.private-key` | PEM Format | Yes      | `MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP...` | `RSA_PRIVATE_KEY`    | RSA private key |
-| `rsa.key.public-key`  | PEM Format | Yes      | `MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCnj...`            | `RSA_PUBLIC_KEY`     | RSA public key  |
+The RSA key pair is used to encrypt sensitive data (such as certificate private keys) at rest.
 
-### 4.3 Authentication
+| Parameter                     | Type | Required | Example Value                                             | Environment Variable     | Description                                                                                              |
+|-------------------------------|------|----------|-----------------------------------------------------------|--------------------------|----------------------------------------------------------------------------------------------------------|
+| `encrypt.rsa.key.private-key` | PEM  | Yes      | `MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP...` | `SPRING_RSA_PRIVATE_KEY` | RSA private key: PEM (PKCS#1 `BEGIN RSA PRIVATE KEY` or PKCS#8), Base64 of a PEM file, or Base64 DER     |
+| `encrypt.rsa.key.public-key`  | PEM  | No       | `MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCnj...`            | `SPRING_RSA_PUBLIC_KEY`  | Matching RSA public key. Derived from the private key when omitted                                       |
+
+> **Warning:** back up the RSA encryption private key. If it is lost or replaced, stored private keys can no longer be decrypted.
+>
+> With the Helm chart, leaving `encrypt.rsa.key.*` empty (or `changeme`) makes the chart generate the key at install time. See [Helm-managed keys](#34-helm-managed-keys).
+
+### 3.3 Authentication
 
 The web UI signs in with a short-lived JWT access token (sent as `Authorization: Bearer`) and a rotating refresh token stored in an HttpOnly cookie. The CLI and automation use personal API tokens (`cvt_...`) created under *Account → Security*.
 
 | Parameter                              | Type     | Required | Default      | Environment Variable             | Description                                                                                   |
 |----------------------------------------|----------|----------|--------------|----------------------------------|-----------------------------------------------------------------------------------------------|
-| `auth.jwt.private-key`                 | PEM      | Yes (prod) | None       | `AUTH_JWT_PRIVATE_KEY`           | RSA private key that signs access tokens (PEM, Base64 PEM or Base64 DER)                      |
-| `auth.jwt.public-key`                  | PEM      | Yes (prod) | None       | `AUTH_JWT_PUBLIC_KEY`            | Matching RSA public key                                                                       |
+| `auth.jwt.private-key`                 | PEM      | Recommended | None      | `AUTH_JWT_PRIVATE_KEY`           | RSA private key that signs access tokens: PEM (PKCS#1 or PKCS#8), Base64 of a PEM file, or Base64 DER |
+| `auth.jwt.public-key`                  | PEM      | No       | None         | `AUTH_JWT_PUBLIC_KEY`            | Matching RSA public key. Derived from the private key when omitted                            |
 | `auth.jwt.issuer`                      | String   | No       | `certvault`  | `AUTH_JWT_ISSUER`                | Access token issuer                                                                           |
 | `auth.jwt.access-token-ttl`            | Duration | No       | `15m`        | `AUTH_ACCESS_TOKEN_TTL`          | Access token lifetime                                                                         |
 | `auth.refresh-token.ttl`               | Duration | No       | `7d`         | `AUTH_REFRESH_TOKEN_TTL`         | Refresh token lifetime (how long a login session lasts without activity)                     |
@@ -90,23 +87,30 @@ The web UI signs in with a short-lived JWT access token (sent as `Authorization:
 | `auth.oauth-success-redirect`          | URI      | No       | `/`          | `AUTH_OAUTH_SUCCESS_REDIRECT`    | Where the browser is sent after an OIDC login                                                 |
 | `auth.cors.allowed-origins`            | List     | No       | Empty        | `AUTH_CORS_ALLOWED_ORIGINS`      | Comma separated origins allowed to call the API cross-origin. Empty disables CORS             |
 
-> **Note:** when no JWT key pair is configured, a temporary key is generated at startup. Everyone is signed out on every restart, and multiple replicas cannot verify each other's tokens. Generate a dedicated key pair (do not reuse the `rsa.key` pair):
+> **Note:** when no JWT private key is configured, a temporary key is generated at startup. Everyone is signed out on every restart, and multiple replicas cannot verify each other's tokens. Generate a dedicated key (do not reuse the `encrypt.rsa.key` key):
 >
 > ```bash
 > openssl genpkey -algorithm RSA -out jwt.key -pkeyopt rsa_keygen_bits:2048
-> openssl rsa -in jwt.key -pubout -out jwt.pub
 > ```
+>
+> Only the private key is required; the public key is derived from it. If you still want to set `AUTH_JWT_PUBLIC_KEY`, export it with `openssl rsa -in jwt.key -pubout -out jwt.pub`.
 
-## 5. Additional Configuration
+### 3.4 Helm-managed keys
 
-### 5.1 GeoIP Configuration
+When deploying with the Helm chart, the RSA encryption key (`encrypt.rsa.key.*`) and the JWT signing key (`auth.jwt.*`) can be left empty (or `changeme`). The chart then generates them at install time and stores them in a Secret named `<release fullname>-keys`. The Secret is annotated `helm.sh/resource-policy: keep`, so it survives `helm uninstall`, and it is reused on every upgrade.
+
+Keep that Secret and back it up. Losing the RSA encryption key means stored private keys cannot be decrypted. Outside Helm (Docker or JAR), the RSA encryption private key must be configured; the JWT key stays optional (a temporary key is generated when it is missing).
+
+## 4. Additional Configuration
+
+### 4.1 GeoIP Configuration
 
 | Parameter         | Type      | Required    | Example Value         | Environment Variable | Description         |
 |-------------------|-----------|-------------|-----------------------|----------------------|---------------------|
 | `geoip.type`      | String    | No          | `ip-api.com`/`mmdb`   | `GEOIP_TYPE`         | IP geolocation type |
 | `geoip.file-path` | File Path | Conditional | `/GeoLite2-City.mmdb` | `GEOIP_FILE_PATH`    | GeoIP database path |
 
-### 5.2 Logging Configuration
+### 4.2 Logging Configuration
 
 | Parameter                                  | Type   | Required | Example Value                 | Environment Variable                              | Description                |
 |--------------------------------------------|--------|----------|-------------------------------|---------------------------------------------------|----------------------------|
@@ -126,12 +130,6 @@ spring:
     url: jdbc:postgresql://localhost:5432/certvault
     username: certvault
     password: securepassword
-  data:
-    redis:
-      host: localhost
-      port: 6379
-      password: redispass
-      database: 1
 
 # OIDC Configuration Example
 spring:

@@ -60,8 +60,10 @@ const isPhone = useMediaQuery("(max-width: 639px)");
         </header>
 
         <!-- Body -->
-        <div class="min-h-0 overflow-y-auto px-6 pb-5">
-          <slot></slot>
+        <div v-auto-height class="min-h-0 overflow-y-auto">
+          <div class="px-6 pb-5">
+            <slot></slot>
+          </div>
         </div>
 
         <!-- Footer -->

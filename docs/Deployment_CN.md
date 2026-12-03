@@ -10,7 +10,6 @@
 
 - Java 25 JDK
 - MySQL/PostgreSQL 数据库
-- Redis 服务器
 - GeoLite2-City.mmdb（MaxMind IP 地理定位数据库）
 
 ### 操作步骤
@@ -28,7 +27,7 @@ curl -L --output certvault.jar https://github.com/gregPerlinLi/CertVault/release
 ```bash
 wget https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/application.yml.example
 cp application.yml.example application.yml
-nano application.yml # 配置数据库和 Redis 参数
+nano application.yml # 配置数据库和 RSA 密钥参数
 ```
 
 #### 3. 作为 systemd 服务部署（Linux）
@@ -55,28 +54,32 @@ spring:
     url: jdbc:postgresql://127.0.0.1:5432/cert_vault?sslmode=disable
     username: root
     password: changeme
-  data:
-    redis:
-      host: 127.0.0.1
-      port: 6379
-      password: changeme
   sql:
     init:
       platform: postgresql
+encrypt:
+  rsa:
+    key:
+      # 必填。支持 PEM（PKCS#1 或 PKCS#8）、Base64 编码的 PEM 文件或 Base64 DER
+      private-key: changeme
+      # 可选。未配置时由私钥自动推导
+      # public-key: changeme
 ```
+
+> **注意：** 不使用 Helm 部署时必须配置 RSA 加密私钥，并务必备份：私钥丢失后，已存储的私钥将无法解密。JWT 签名密钥（`auth.jwt.private-key`）为可选项，缺失时会生成临时密钥。详见[配置说明](Configuration_CN.md#2-密钥配置)。
+
 ---
 
 ## 2. Docker 部署
 
 ### 配置选项
 
-- MySQL + Redis: `docker-compose-with-mysql-redis.yml`
-- PostgreSQL + Redis: `docker-compose-with-postgres-redis.yml`
-- 外部数据库 + Redis: 使用 `docker-compose-with-redis-external-*.yml` 变体
-- 内部数据库 + 外部 Redis: 使用 `docker-compose-with-*-external-redis.yml` 变体
-- 外部数据库和 Redis: 使用 `docker-compose-with-external-*-redis.yml` 变体
+- MySQL: `docker-compose-with-mysql.yml`
+- PostgreSQL: `docker-compose-with-postgres.yml`
+- 外部 MySQL: `docker-compose-with-external-mysql.yml`
+- 外部 PostgreSQL: `docker-compose-with-external-postgres.yml`
 
-### 操作步骤（以内置 PostgreSQL 和 Redis 为例）
+### 操作步骤（以内置 PostgreSQL 为例）
 
 #### 1. 克隆仓库
 
@@ -89,13 +92,13 @@ cd CertVault/docker-compose
 
 ```
 bash
-nano .env # 设置环境变量
+nano .env # 设置环境变量（RSA_PRIVATE_KEY 必填，RSA_PUBLIC_KEY 可选）
 nano application.yml # 配置详细参数（如 OIDC）
 ```
 #### 3. 启动服务
 
 ```bash
-docker-compose -f docker-compose-with-postgres-redis.yml up -d
+docker-compose -f docker-compose-with-postgres.yml up -d
 ```
 #### 4. 验证部署
 
@@ -106,7 +109,7 @@ curl -I http://localhost:1888/api/v1/
 
 ### 关键配置文件
 
-- `docker-compose-with-postgres-redis.yml`（默认）
+- `docker-compose-with-postgres.yml`（默认）
 - `GeoLite2-City.mmdb`（IP 地理定位必需）
 - `application.yml`（其他详细配置）
 
@@ -156,6 +159,17 @@ certvault .
 curl -I http://svc-ip:1888/api/v1/
 ```
 
+### 密钥
+
+如果 `values.yaml` 中的 RSA 加密密钥（`encrypt.rsa.key.*`）和 JWT 签名密钥（`auth.jwt.*`）留空（或保持 `changeme`），Chart 会在安装时自动生成密钥，保存到名为 `<release fullname>-keys` 的 Secret 中。该 Secret 带有 `helm.sh/resource-policy: keep` 注解，升级时会复用其中的密钥。请保留并备份该 Secret：RSA 加密密钥一旦丢失，已存储的私钥将无法解密。
+
+也可以自行提供密钥。私钥支持 PEM（PKCS#1 `BEGIN RSA PRIVATE KEY` 或 PKCS#8）、Base64 编码的 PEM 文件或 Base64 DER；公钥为可选项，未配置时由私钥自动推导。
+
+```bash
+# 发布名为 "certvault" 时 Secret 为 "certvault-cert-vault-keys"
+kubectl -n certvault get secret certvault-cert-vault-keys -o yaml > certvault-keys-backup.yaml
+```
+
 ### 配置选项
 
 请参考：[CertVault Helm Chart | certvault-charts](https://gregperlinli.github.io/certvault-charts/)
@@ -203,6 +217,10 @@ make install
 | `SUPERADMIN_PASSWORD`    | 初始超级管理员密码              | `SUPERADMIN_PASSWORD=admin123`                                            |
 | `SPRING_PROFILES_ACTIVE` | 激活的环境配置文件              | `prod`/`dev`                                                              |
 | `SPRING_SERVER_PORT`     | 服务监听端口                   | `SPRING_SERVER_PORT=1888`                                                 |
+| `SPRING_RSA_PRIVATE_KEY` | RSA 加密私钥（非 Helm 部署必填；支持 PEM、Base64 PEM 或 Base64 DER） | `SPRING_RSA_PRIVATE_KEY="$(cat rsa.key)"`         |
+| `SPRING_RSA_PUBLIC_KEY`  | RSA 加密公钥（可选，未配置时由私钥推导） | `SPRING_RSA_PUBLIC_KEY="$(cat rsa.pub)"`                                    |
+| `AUTH_JWT_PRIVATE_KEY`   | JWT 签名私钥（可选，缺失时生成临时密钥） | `AUTH_JWT_PRIVATE_KEY="$(cat jwt.key)"`                                     |
+| `AUTH_JWT_PUBLIC_KEY`    | JWT 签名公钥（可选，未配置时由私钥推导） | `AUTH_JWT_PUBLIC_KEY="$(cat jwt.pub)"`                                      |
 
 ## 验证部署
 

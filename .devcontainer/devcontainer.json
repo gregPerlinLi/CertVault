@@ -97,8 +97,7 @@
     1888,  // Backend business port
     1999,  // Backend management port
     5173,  // Frontend dev server
-    5432,  // PostgreSQL
-    6379   // Redis
+    5432   // PostgreSQL
   ],
 
   "portsAttributes": {
@@ -116,10 +115,6 @@
     },
     "5432": {
       "label": "PostgreSQL",
-      "onAutoForward": "silent"
-    },
-    "6379": {
-      "label": "Redis",
       "onAutoForward": "silent"
     }
   },

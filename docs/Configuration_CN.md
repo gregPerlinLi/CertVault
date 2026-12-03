@@ -34,16 +34,7 @@
 | `spring.datasource.password` | 字符串      | 是  | `your-postgresql-password`                   | 数据库密码   | `SPRING_DATASOURCE_PASSWORD` |
 | `spring.sql.init.platform`   | 字符串      | 是  | `postgresql`                                 | 数据库类型   | `DATABASE_TYPE`              |
 
-## 三、缓存配置
-
-| 配置项                          | 类型  | 必填 | 示例值                   | 说明         | 环境变量                    |
-|------------------------------|-----|----|-----------------------|------------|-------------------------|
-| `spring.data.redis.host`     | 字符串 | 是  | `localhost`           | Redis主机地址  | `SPRING_REDIS_HOST`     |
-| `spring.data.redis.port`     | 数字  | 是  | `6379`                | Redis端口    | `SPRING_REDIS_PORT`     |
-| `spring.data.redis.password` | 字符串 | 否  | `your-redis-password` | Redis认证密码  | `SPRING_REDIS_PASSWORD` |
-| `spring.data.redis.database` | 数字  | 否  | `1`                   | Redis数据库索引 | `SPRING_REDIS_DATABASE` |
-
-## 四、安全配置
+## 三、安全配置
 
 ### 1. OIDC认证
 
@@ -66,10 +57,16 @@
 
 ### 2. 密钥配置
 
-| 配置项                   | 类型    | 必填 | 示例值                                                       | 环境变量              | 说明    |
-|-----------------------|-------|----|-----------------------------------------------------------|-------------------|-------|
-| `rsa.key.private-key` | PEM格式 | 是  | `MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP...` | `RSA_PRIVATE_KEY` | RSA私钥 |
-| `rsa.key.public-key`  | PEM格式 | 是  | `MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCnj...`            | `RSA_PUBLIC_KEY`  | RSA公钥 |
+RSA 密钥对用于加密存储敏感数据（如证书私钥）。
+
+| 配置项                           | 类型    | 必填 | 示例值                                                       | 环境变量                     | 说明                                                                    |
+|-------------------------------|-------|----|-----------------------------------------------------------|--------------------------|-----------------------------------------------------------------------|
+| `encrypt.rsa.key.private-key` | PEM格式 | 是  | `MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP...` | `SPRING_RSA_PRIVATE_KEY` | RSA私钥，支持 PEM（PKCS#1 `BEGIN RSA PRIVATE KEY` 或 PKCS#8）、Base64 编码的 PEM 文件或 Base64 DER |
+| `encrypt.rsa.key.public-key`  | PEM格式 | 否  | `MIGfMA0GCSqGSIb3DQEBAQUAA4GNADCBiQKBgQCnj...`            | `SPRING_RSA_PUBLIC_KEY`  | 对应的RSA公钥，未配置时由私钥自动推导                                                  |
+
+> **警告：** 请务必备份 RSA 加密私钥。私钥丢失或被替换后，已存储的私钥将无法解密。
+>
+> 使用 Helm Chart 部署时，`encrypt.rsa.key.*` 留空（或为 `changeme`）会由 Chart 在安装时自动生成，详见 [Helm 自动管理密钥](#4-helm-自动管理密钥)。
 
 ### 3. 认证配置
 
@@ -77,8 +74,8 @@ Web 端使用短期 JWT 访问令牌（通过 `Authorization: Bearer` 发送）�
 
 | 配置项                                   | 类型   | 必填       | 默认值          | 环境变量                            | 说明                                                   |
 |---------------------------------------|------|----------|--------------|---------------------------------|------------------------------------------------------|
-| `auth.jwt.private-key`                | PEM  | 是（生产环境）  | 无            | `AUTH_JWT_PRIVATE_KEY`          | 签发访问令牌的 RSA 私钥（PEM、Base64 编码的 PEM 或 Base64 DER）     |
-| `auth.jwt.public-key`                 | PEM  | 是（生产环境）  | 无            | `AUTH_JWT_PUBLIC_KEY`           | 对应的 RSA 公钥                                           |
+| `auth.jwt.private-key`                | PEM  | 建议配置     | 无            | `AUTH_JWT_PRIVATE_KEY`          | 签发访问令牌的 RSA 私钥（PEM（PKCS#1 或 PKCS#8）、Base64 编码的 PEM 文件或 Base64 DER） |
+| `auth.jwt.public-key`                 | PEM  | 否        | 无            | `AUTH_JWT_PUBLIC_KEY`           | 对应的 RSA 公钥，未配置时由私钥自动推导                               |
 | `auth.jwt.issuer`                     | 字符串  | 否        | `certvault`  | `AUTH_JWT_ISSUER`               | 访问令牌签发者                                              |
 | `auth.jwt.access-token-ttl`           | 时长   | 否        | `15m`        | `AUTH_ACCESS_TOKEN_TTL`         | 访问令牌有效期                                              |
 | `auth.refresh-token.ttl`              | 时长   | 否        | `7d`         | `AUTH_REFRESH_TOKEN_TTL`        | 刷新令牌有效期（无操作时登录会话的保持时间）                               |
@@ -88,14 +85,21 @@ Web 端使用短期 JWT 访问令牌（通过 `Authorization: Bearer` 发送）�
 | `auth.oauth-success-redirect`         | URI  | 否        | `/`          | `AUTH_OAUTH_SUCCESS_REDIRECT`   | OIDC 登录完成后跳转的地址                                      |
 | `auth.cors.allowed-origins`           | 列表   | 否        | 空            | `AUTH_CORS_ALLOWED_ORIGINS`     | 允许跨域调用 API 的来源，逗号分隔；为空则不启用 CORS                       |
 
-> **注意：** 未配置 JWT 密钥对时，启动时会生成临时密钥：每次重启所有用户都会被登出，多副本部署时副本之间也无法互相校验令牌。请单独生成一对密钥（不要复用 `rsa.key`）：
+> **注意：** 未配置 JWT 私钥时，启动时会生成临时密钥：每次重启所有用户都会被登出，多副本部署时副本之间也无法互相校验令牌。请单独生成一个密钥（不要复用 `encrypt.rsa.key`）：
 >
 > ```bash
 > openssl genpkey -algorithm RSA -out jwt.key -pkeyopt rsa_keygen_bits:2048
-> openssl rsa -in jwt.key -pubout -out jwt.pub
 > ```
+>
+> 只需配置私钥，公钥会由私钥推导。如仍需配置 `AUTH_JWT_PUBLIC_KEY`，可通过 `openssl rsa -in jwt.key -pubout -out jwt.pub` 导出。
 
-## 五、其他配置
+### 4. Helm 自动管理密钥
+
+使用 Helm Chart 部署时，RSA 加密密钥（`encrypt.rsa.key.*`）和 JWT 签名密钥（`auth.jwt.*`）可以留空（或保持 `changeme`）。Chart 会在安装时自动生成密钥，并保存到名为 `<release fullname>-keys` 的 Secret 中。该 Secret 带有 `helm.sh/resource-policy: keep` 注解，执行 `helm uninstall` 后仍会保留，后续升级时会复用其中的密钥。
+
+请保留并备份该 Secret：RSA 加密密钥一旦丢失，已存储的私钥将无法解密。不使用 Helm（Docker 或 JAR 部署）时，仍必须配置 RSA 加密私钥；JWT 密钥仍为可选（缺失时会生成临时密钥）。
+
+## 四、其他配置
 
 ### 1. GeoIP配置
 
@@ -124,12 +128,6 @@ spring:
     url: jdbc:postgresql://localhost:5432/certvault
     username: certvault
     password: securepassword
-  data:
-    redis:
-      host: localhost
-      port: 6379
-      password: redispass
-      database: 1
 
 # OIDC配置示例
 spring:

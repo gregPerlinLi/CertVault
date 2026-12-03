@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from "vue";
 import type { ApiTokenDTO, ApiTokenScope, LoginRecordDTO } from "@api/types";
 import { forceLogoutUsr, getAllUsrsLoginRecs } from "@api/superadmin/user";
 import { getAllApiTokens, revokeAnyApiToken } from "@api/superadmin/token";
@@ -7,6 +8,8 @@ import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
 const AsyncDataTable = useAsyncDataTable();
+const refSessTable = useTemplateRef<ComponentPublicInstance>("sess-table");
+const refTokTable = useTemplateRef<ComponentPublicInstance>("tok-table");
 
 /* Services */
 const confirm = useConfirm();
@@ -152,6 +155,21 @@ const tryRevoke = (tk: ApiTokenDTO) =>
     }
   });
 
+usePageMotion({
+  target: () => refSessTable.value?.$el,
+  first: () => sess.first,
+  rows: () => sess.rows,
+  data: () => sess.data,
+  loading: () => sess.loading
+});
+usePageMotion({
+  target: () => refTokTable.value?.$el,
+  first: () => tok.first,
+  rows: () => tok.rows,
+  data: () => tok.data,
+  loading: () => tok.loading
+});
+
 /* Hooks */
 onMounted(() => {
   refreshSess();
@@ -169,6 +187,7 @@ onMounted(() => {
       :title="t('audit.sessionsTitle')">
       <AsyncDataTable
         v-model:first="sess.first"
+        ref="sess-table"
         v-model:rows="sess.rows"
         data-key="uuid"
         :loading="sess.loading"
@@ -314,6 +333,7 @@ onMounted(() => {
       :title="t('audit.tokensTitle')">
       <AsyncDataTable
         v-model:first="tok.first"
+        ref="tok-table"
         v-model:rows="tok.rows"
         data-key="uuid"
         :loading="tok.loading"

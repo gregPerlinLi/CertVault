@@ -1,9 +1,11 @@
 package com.gregperlinli.certvault.security;
 
+import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.gregperlinli.certvault.config.properties.AuthProperties;
+import com.gregperlinli.certvault.domain.entities.LoginRecord;
+import com.gregperlinli.certvault.mapper.LoginRecordMapper;
 import com.gregperlinli.certvault.utils.AuthUtils;
 import jakarta.annotation.Resource;
-import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.security.oauth2.jose.jws.SignatureAlgorithm;
 import org.springframework.security.oauth2.jwt.JwsHeader;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -12,9 +14,10 @@ import org.springframework.security.oauth2.jwt.JwtEncoder;
 import org.springframework.security.oauth2.jwt.JwtEncoderParameters;
 import org.springframework.stereotype.Component;
 
-import java.time.Duration;
 import java.time.Instant;
+import java.util.Map;
 import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Issue access tokens and track revoked sessions
@@ -29,7 +32,18 @@ public class AccessTokenService {
     public static final String CLAIM_ROLE = "role";
     public static final String CLAIM_SESSION = "sid";
 
-    private static final String REVOKED_SESSION_PREFIX = "auth:revoked-session:";
+    /**
+     * How long a session state read from the database is trusted. Revocations on this node apply
+     * immediately; revocations on other nodes apply within this window.
+     */
+    private static final long SESSION_STATE_TTL_MILLIS = 5_000L;
+
+    private static final int SESSION_STATE_MAX_ENTRIES = 10_000;
+
+    private record SessionState(boolean online, long checkedAt) {
+    }
+
+    private final Map<String, SessionState> sessionStates = new ConcurrentHashMap<>();
 
     @Resource
     JwtEncoder jwtEncoder;
@@ -38,7 +52,7 @@ public class AccessTokenService {
     AuthProperties authProperties;
 
     @Resource
-    StringRedisTemplate stringRedisTemplate;
+    LoginRecordMapper loginRecordMapper;
 
     /**
      * Issue a signed access token
@@ -89,7 +103,8 @@ public class AccessTokenService {
     }
 
     /**
-     * Mark a session as revoked, so that the access tokens already issued for it are rejected
+     * Mark a session as revoked, so that the access tokens already issued for it are rejected.
+     * The login record must already be marked offline.
      *
      * @param sessionId login record UUID
      */
@@ -97,15 +112,32 @@ public class AccessTokenService {
         if ( sessionId == null ) {
             return;
         }
-        Duration ttl = authProperties.getJwt().getAccessTokenTtl().plusMinutes(1);
-        stringRedisTemplate.opsForValue().set(REVOKED_SESSION_PREFIX + sessionId, "1", ttl);
+        sessionStates.put(sessionId, new SessionState(false, System.currentTimeMillis()));
     }
 
+    /**
+     * Whether a session has ended, based on the online state of its login record
+     *
+     * @param sessionId login record UUID
+     * @return {@code true} if the session is no longer online
+     */
     public boolean isSessionRevoked(String sessionId) {
         if ( sessionId == null ) {
             return true;
         }
-        return Boolean.TRUE.equals(stringRedisTemplate.hasKey(REVOKED_SESSION_PREFIX + sessionId));
+        long now = System.currentTimeMillis();
+        SessionState state = sessionStates.get(sessionId);
+        if ( state == null || now - state.checkedAt() > SESSION_STATE_TTL_MILLIS ) {
+            if ( sessionStates.size() >= SESSION_STATE_MAX_ENTRIES ) {
+                sessionStates.values().removeIf(s -> now - s.checkedAt() > SESSION_STATE_TTL_MILLIS);
+            }
+            boolean online = loginRecordMapper.exists(new QueryWrapper<LoginRecord>()
+                    .eq("uuid", sessionId)
+                    .eq("online", true));
+            state = new SessionState(online, now);
+            sessionStates.put(sessionId, state);
+        }
+        return !state.online();
     }
 
     /**

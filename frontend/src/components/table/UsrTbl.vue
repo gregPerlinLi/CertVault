@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from "vue";
 import type { AbortOption, PageVO, UserProfileDTO } from "@api/types";
 import type { DataTableCellEditCompleteEvent } from "primevue/datatable";
 
 /* Async components */
 const AsyncDataTable = useAsyncDataTable();
+const refTable = useTemplateRef<ComponentPublicInstance>("table");
 
 /* Models */
 const first = defineModel<number>("first", { default: 0 });
@@ -77,6 +79,13 @@ const refresh = async () => {
 /* Watches */
 watch([first, rows], () => refresh());
 watchDebounced(search, () => refresh(), { debounce: 500 });
+usePageMotion({
+  target: () => refTable.value?.$el,
+  first: () => first.value,
+  rows: () => rows.value,
+  data: () => data.value,
+  loading: () => loading.value
+});
 
 /* Exposes */
 defineExpose({
@@ -90,6 +99,7 @@ defineExpose({
 <template>
   <AsyncDataTable
     v-model:first="first"
+    ref="table"
     v-model:rows="rows"
     v-model:selection="selection"
     data-key="username"

@@ -8,6 +8,7 @@ import pluginToastService from "primevue/toastservice";
 
 // Vue directive
 import directiveTooltip from "primevue/tooltip";
+import { vAutoHeight } from "@/utils/auto-height";
 
 // Resources
 import { CertVaultPreset } from "@/theme";
@@ -42,4 +43,5 @@ createApp(App)
   .use(pluginConfirmationService)
   .use(pluginToastService)
   .directive("tooltip", directiveTooltip)
+  .directive("auto-height", vAutoHeight)
   .mount("#app");

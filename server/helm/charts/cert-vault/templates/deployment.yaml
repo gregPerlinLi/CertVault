@@ -1,7 +1,6 @@
 {{- $fullName := include "cert-vault.fullname" . -}}
 {{- $secretEnv := include "cert-vault.secretEnv" . | fromYaml -}}
-{{- $redisHost := include "cert-vault.redisHost" . -}}
-{{- $redisPort := include "cert-vault.redisPort" . -}}
+{{- $generatedKeys := (include "cert-vault.generatedKeys" . | fromYaml).keys -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
@@ -39,10 +38,8 @@ spec:
           {{- toYaml . | nindent 10 }}
         {{- end }}
       {{- end }}
+      {{- if has .Values.database.type (list "mysql" "postgresql") }}
       initContainers:
-        - name: wait-for-redis
-          image: busybox:1.36
-          command: ['sh', '-c', 'until nc -z {{ $redisHost }} {{ $redisPort }}; do echo waiting for redis; sleep 2; done;']
         {{- if eq .Values.database.type "mysql" }}
         {{- $db := ternary (dict "host" (printf "%s-mysql" .Release.Name) "port" 3306 "username" .Values.mysql.auth.username) .Values.mysql.external .Values.mysql.internal }}
         - name: wait-for-mysql
@@ -60,6 +57,7 @@ spec:
           image: postgres:17
           command: ['sh', '-c', 'until pg_isready -h {{ $db.host }} -p {{ $db.port }} -U {{ $db.username }}; do echo waiting for postgresql; sleep 2; done;']
         {{- end }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.Version }}"
@@ -103,18 +101,19 @@ spec:
             - name: SPRING_DATASOURCE_USERNAME
               value: {{ $db.username | quote }}
             {{- end }}
-            - name: SPRING_REDIS_HOST
-              value: {{ $redisHost | quote }}
-            - name: SPRING_REDIS_PORT
-              value: {{ $redisPort | quote }}
-            - name: SPRING_REDIS_DATABASE
-              value: {{ ternary "0" (.Values.redis.external.database | default "0" | toString) .Values.redis.internal | quote }}
             {{- range $key, $_ := $secretEnv }}
             - name: {{ $key }}
               valueFrom:
                 secretKeyRef:
                   name: {{ $fullName }}
                   key: {{ $key }}
+            {{- end }}
+            {{- range $generatedKeys }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cert-vault.keysSecretName" $ }}
+                  key: {{ . }}
             {{- end }}
             {{- with .Values.server.baseUrl }}
             - name: SERVER_BASE_URL

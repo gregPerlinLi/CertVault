@@ -98,7 +98,7 @@ watch(caSelection, async () => {
         </span>
         <p class="font-semibold text-ink">{{ t("binding.pick") }}</p>
       </section>
-      <section v-else class="glass overflow-hidden">
+      <section v-else v-auto-height class="glass overflow-hidden">
         <UsrTbl
           v-model:search="usrTable.search"
           v-model:selection="usrTable.selection"
