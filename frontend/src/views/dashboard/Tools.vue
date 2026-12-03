@@ -201,7 +201,7 @@ watch(
       :description="t('tools.inspectDesc')"
       :title="t('tools.inspectTitle')">
       <form class="flex flex-col gap-3" @submit.prevent="runInspect">
-        <SelectButton
+        <SlideSelect
           v-model="inspect.kind"
           class="self-start"
           option-label="label"
@@ -302,7 +302,7 @@ watch(
       :description="t('tools.convertDesc')"
       :title="t('tools.convertTitle')">
       <form class="flex flex-col gap-4" @submit.prevent="runConvert">
-        <SelectButton
+        <SlideSelect
           v-model="convert.mode"
           class="self-start"
           option-label="label"

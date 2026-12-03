@@ -194,7 +194,7 @@ onMounted(() => {
             <p class="mr-auto text-ink-muted text-sm">
               {{ t("audit.total", { n: fmtNumber(sess.total) }) }}
             </p>
-            <SelectButton
+            <SlideSelect
               v-model="sess.status"
               option-label="label"
               option-value="value"
