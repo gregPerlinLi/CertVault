@@ -456,9 +456,12 @@ const en = {
     role: "Role",
     edit: "Edit",
     passwordTitle: "Password",
-    passwordHint: "Choose a new password. You will confirm the change next.",
+    passwordHint: "Enter your current password and a new one.",
+    passwordInitHint:
+      "Your account has no password yet. Set one so you can also sign in with it.",
+    passwordDone: "Password changed",
     newPassword: "New password",
-    setPassword: "Continue",
+    setPassword: "Change password",
     passwordRequired: "New password is required",
     editName: "Edit display name",
     editEmail: "Edit email",
@@ -467,11 +470,8 @@ const en = {
     progress: "Updating profile",
     done: "Profile updated",
     failed: "Failed to update profile",
-    confirmOld: "Confirm current password",
     confirmInit: "Set password",
     oldPassword: "Current password",
-    initMessage:
-      "Your account has no password yet. Set this one so you can sign in with it?",
     oldRequired: "Current password is required"
   },
   security: {

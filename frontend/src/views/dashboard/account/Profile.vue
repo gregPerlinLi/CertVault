@@ -1,20 +1,32 @@
 <script setup lang="ts">
+import { updateProfile } from "@api/user/user";
+
 /* Services */
 const { t } = useI18n();
-const { warn } = useNotify();
+const { success, info, warn, error, remove } = useNotify();
 
 /* Stores */
-const { username, displayName, email, displayRole, getRoleClass } =
-  useUserStore();
+const {
+  username,
+  displayName,
+  email,
+  displayRole,
+  getRoleClass,
+  isPasswdInit
+} = useUserStore();
 
 /* Reactive */
-const newPassword = ref("");
-const newPasswordInvalid = ref(false);
+const passwd = reactive({
+  old: "",
+  new: "",
+  oldInvalid: false,
+  newInvalid: false,
+  busy: false
+});
 
 const dialog = reactive({
   editDispName: false,
-  editEmail: false,
-  editPasswd: false
+  editEmail: false
 });
 
 /* Computed */
@@ -23,13 +35,31 @@ const initials = computed(() =>
 );
 
 /* Action */
-const onSubmitNewPassword = () => {
-  if (newPassword.value.length === 0) {
-    newPasswordInvalid.value = true;
+const onSubmitNewPassword = async () => {
+  passwd.oldInvalid = isPasswdInit.value === true && passwd.old.length === 0;
+  passwd.newInvalid = passwd.new.length === 0;
+  if (passwd.oldInvalid) {
+    warn(t("profile.oldRequired"));
+    return;
+  }
+  if (passwd.newInvalid) {
     warn(t("profile.passwordRequired"));
     return;
   }
-  dialog.editPasswd = true;
+
+  passwd.busy = true;
+  const msg = info(t("profile.progress"));
+  try {
+    await updateProfile({ oldPassword: passwd.old, newPassword: passwd.new });
+    passwd.old = "";
+    passwd.new = "";
+    isPasswdInit.value = true;
+    success(t("profile.passwordDone"));
+  } catch (err: unknown) {
+    error((err as Error).message, t("profile.failed"));
+  }
+  remove(msg);
+  passwd.busy = false;
 };
 </script>
 
@@ -91,25 +121,63 @@ const onSubmitNewPassword = () => {
     <Island
       class="rise self-start"
       style="--i: 1"
-      :description="t('profile.passwordHint')"
+      :description="
+        isPasswdInit === false
+          ? t('profile.passwordInitHint')
+          : t('profile.passwordHint')
+      "
       :title="t('profile.passwordTitle')">
       <form class="flex flex-col gap-3" @submit.prevent="onSubmitNewPassword">
-        <Field for="profile-new-passwd" :label="t('profile.newPassword')">
+        <!-- Lets password managers pair the credentials with this account -->
+        <input
+          autocomplete="username"
+          class="sr-only"
+          name="username"
+          tabindex="-1"
+          type="text"
+          :value="username ?? ''"
+          aria-hidden="true"
+          readonly />
+        <Field
+          v-if="isPasswdInit !== false"
+          for="profile-old-passwd"
+          required
+          :label="t('profile.oldPassword')">
           <Password
-            v-model="newPassword"
+            v-model="passwd.old"
+            input-class="w-full"
+            input-id="profile-old-passwd"
+            :disabled="passwd.busy"
+            :feedback="false"
+            :input-props="{ autocomplete: 'current-password' }"
+            :invalid="passwd.oldInvalid"
+            @focus="passwd.oldInvalid = false"
+            toggle-mask />
+        </Field>
+        <Field
+          for="profile-new-passwd"
+          required
+          :label="t('profile.newPassword')">
+          <Password
+            v-model="passwd.new"
             input-class="w-full"
             input-id="profile-new-passwd"
+            :disabled="passwd.busy"
             :input-props="{ autocomplete: 'new-password' }"
-            :invalid="newPasswordInvalid"
-            @focus="newPasswordInvalid = false"
+            :invalid="passwd.newInvalid"
+            @focus="passwd.newInvalid = false"
             toggle-mask />
         </Field>
         <Button
           class="self-end"
-          icon="pi pi-arrow-right"
-          icon-pos="right"
+          icon="pi pi-check"
           type="submit"
-          :label="t('profile.setPassword')"></Button>
+          :label="
+            isPasswdInit === false
+              ? t('profile.confirmInit')
+              : t('profile.setPassword')
+          "
+          :loading="passwd.busy"></Button>
       </form>
     </Island>
   </div>
@@ -119,9 +187,6 @@ const onSubmitNewPassword = () => {
     v-model:visible="dialog.editDispName"
     :value="displayName ?? ''" />
   <EditEmailDlg v-model:visible="dialog.editEmail" :value="email ?? ''" />
-  <EditPasswdDlg
-    v-model:visible="dialog.editPasswd"
-    v-model:new-password="newPassword" />
 </template>
 
 <style scoped>

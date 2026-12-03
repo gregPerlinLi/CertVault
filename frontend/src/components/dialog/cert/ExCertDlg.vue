@@ -245,7 +245,7 @@ watch(visible, () => {
           <p class="text-ink-muted text-xs">{{ t("exportDlg.keyHint") }}</p>
         </div>
         <form class="flex flex-col gap-2" @submit.prevent="onSubmit">
-          <SelectButton
+          <SlideSelect
             v-model="keyFormat"
             class="self-start"
             option-label="label"
