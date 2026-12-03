@@ -250,7 +250,6 @@ const en = {
     egProvince: "Guangdong",
     egCity: "Guangzhou",
     caRequired: "Choose an issuing CA",
-    noSubCa: '"{name}" cannot issue sub-CAs',
     progress: "Requesting certificate",
     done: "Certificate issued",
     failed: "Request failed",
@@ -352,7 +351,8 @@ const en = {
   },
   selectCa: {
     placeholder: "Select a CA",
-    failed: "Failed to load CAs"
+    failed: "Failed to load CAs",
+    noSubCa: "Cannot issue sub-CAs"
   },
   users: {
     total: "{n} users",
