@@ -42,6 +42,31 @@ const isList = (e: X509Extension) =>
 const HEX_KINDS = new Set(["keyId", "serial", "hex"]);
 const isHex = (v: X509ExtensionValue) => HEX_KINDS.has(v.kind);
 
+/** Literal values (names, addresses, identifiers): monospace + copy */
+const MONO_KINDS = new Set([
+  "dns",
+  "ip",
+  "email",
+  "uri",
+  "dirName",
+  "rid",
+  "otherName",
+  "keyId",
+  "serial",
+  "hex",
+  "ocsp",
+  "caIssuers",
+  "access",
+  "cps",
+  "permitted",
+  "excluded"
+]);
+const isMono = (v: X509ExtensionValue) =>
+  MONO_KINDS.has(v.kind) || unnamedValue(v);
+/** Copy the raw value: hex without spaces, unnamed OIDs as-is */
+const copyText = (v: X509ExtensionValue) =>
+  unnamedValue(v) ? (v.oid ?? "") : (v.value ?? "");
+
 const kindLabel = (v: X509ExtensionValue) => tk(`x509.kind.${v.kind}`, v.kind);
 
 const valueText = (v: X509ExtensionValue): string => {
@@ -143,9 +168,18 @@ const copy = async (v: string) => {
       v-for="part in ['subject', 'issuer'] as const"
       :key="part"
       :aria-labelledby="`${oidSwitchId}-${part}`">
-      <h3 :id="`${oidSwitchId}-${part}`" class="x-heading">
-        {{ t(`x509.sections.${part}`) }}
-      </h3>
+      <div class="flex gap-3 items-center justify-between mb-2">
+        <h3 :id="`${oidSwitchId}-${part}`" class="mb-0! x-heading">
+          {{ t(`x509.sections.${part}`) }}
+        </h3>
+        <label
+          v-if="part === 'subject'"
+          class="cursor-pointer flex gap-2 items-center text-ink-muted text-xs"
+          :for="oidSwitchId">
+          {{ t("x509.showOid") }}
+          <ToggleSwitch v-model="showOid" :input-id="oidSwitchId" />
+        </label>
+      </div>
       <dl class="divide-hairline divide-y">
         <div
           v-for="(a, i) in details[part]"
@@ -211,17 +245,9 @@ const copy = async (v: string) => {
 
     <!-- General -->
     <section :aria-labelledby="`${oidSwitchId}-general`">
-      <div class="flex gap-3 items-center justify-between mb-2">
-        <h3 :id="`${oidSwitchId}-general`" class="mb-0! x-heading">
-          {{ t("x509.sections.general") }}
-        </h3>
-        <label
-          class="cursor-pointer flex gap-2 items-center text-ink-muted text-xs"
-          :for="oidSwitchId">
-          {{ t("x509.showOid") }}
-          <ToggleSwitch v-model="showOid" :input-id="oidSwitchId" />
-        </label>
-      </div>
+      <h3 :id="`${oidSwitchId}-general`" class="x-heading">
+        {{ t("x509.sections.general") }}
+      </h3>
       <dl class="divide-hairline divide-y">
         <div v-for="row in generalRows" :key="row.label" class="x-row">
           <dt>{{ row.label }}</dt>
@@ -335,16 +361,28 @@ const copy = async (v: string) => {
               :key="j"
               class="gap-0.5 grid grid-cols-1 text-sm sm:gap-3 sm:grid-cols-[8.5rem_1fr]">
               <dt class="text-ink-muted">{{ kindLabel(v) }}</dt>
-              <dd class="break-words min-w-0 text-ink">
-                <span
-                  :class="{
-                    'font-code text-xs/5': isHex(v) || unnamedValue(v)
-                  }">
-                  {{ valueText(v) }}
+              <dd class="flex gap-1 items-start min-w-0">
+                <span class="break-words flex-1 min-w-0 text-ink">
+                  <span
+                    :class="{
+                      'font-code text-xs/5': isMono(v)
+                    }">
+                    {{ valueText(v) }}
+                  </span>
+                  <span v-if="!unnamedValue(v) && valueOid(v)" class="x-oid">
+                    {{ valueOid(v) }}
+                  </span>
                 </span>
-                <span v-if="!unnamedValue(v) && valueOid(v)" class="x-oid">
-                  {{ valueOid(v) }}
-                </span>
+                <Button
+                  v-if="isMono(v)"
+                  class="-my-1 h-7 shrink-0 w-7"
+                  icon="pi pi-copy"
+                  severity="secondary"
+                  size="small"
+                  variant="text"
+                  rounded
+                  :aria-label="`${t('common.copy')}: ${kindLabel(v)}`"
+                  @click="copy(copyText(v))"></Button>
               </dd>
             </div>
           </dl>
