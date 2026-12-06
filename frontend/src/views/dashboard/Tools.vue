@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CertDetailDTO } from "@api/types";
 import type { DetailRow } from "@utils/cert";
 import {
   analyzeCert,
@@ -8,7 +9,7 @@ import {
   convertPemToPfx
 } from "@api/user/cert";
 import { b64ToU8Arr, readFileAsB64, saveFile, textToB64 } from "@utils/index";
-import { certDetailRows, privkeyDetailRows } from "@utils/cert";
+import { privkeyDetailRows } from "@utils/cert";
 
 /* Services */
 const { t } = useI18n();
@@ -42,6 +43,7 @@ const inspect = reactive({
   text: "",
   fileName: null as string | null,
   busy: false,
+  cert: null as CertDetailDTO | null,
   rows: null as DetailRow[] | null
 });
 const onInspectFile = async (ev: Event) => {
@@ -65,13 +67,18 @@ const runInspect = async () => {
     return;
   }
   inspect.busy = true;
+  inspect.cert = null;
   inspect.rows = null;
   try {
     const b64 = toPemB64(new TextEncoder().encode(text), inspect.kind);
-    inspect.rows =
-      inspect.kind === "cert"
-        ? certDetailRows(await analyzeCert({ cert: b64 }), t)
-        : privkeyDetailRows(await analyzePrivkey({ privkey: b64 }), t);
+    if (inspect.kind === "cert") {
+      inspect.cert = await analyzeCert({ cert: b64 });
+    } else {
+      inspect.rows = privkeyDetailRows(
+        await analyzePrivkey({ privkey: b64 }),
+        t
+      );
+    }
   } catch (err: unknown) {
     error((err as Error).message, t("tools.inspectFailed"));
   }
@@ -80,6 +87,7 @@ const runInspect = async () => {
 const clearInspect = () => {
   inspect.text = "";
   inspect.fileName = null;
+  inspect.cert = null;
   inspect.rows = null;
 };
 watch(
@@ -259,7 +267,13 @@ watch(
         </div>
       </form>
       <section
-        v-if="inspect.rows"
+        v-if="inspect.cert"
+        class="border-hairline border-t mt-4 pt-4"
+        :aria-label="t('tools.result')">
+        <X509Details :details="inspect.cert" />
+      </section>
+      <section
+        v-else-if="inspect.rows"
         class="border-hairline border-t mt-4 pt-2"
         :aria-label="t('tools.result')">
         <dl class="divide-hairline divide-y">

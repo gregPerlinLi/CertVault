@@ -65,6 +65,7 @@ declare module 'vue' {
     UpdUsrPasswdDlg: typeof import('./src/components/dialog/user/UpdUsrPasswdDlg.vue')['default']
     UpdUsrRolesDlg: typeof import('./src/components/dialog/user/UpdUsrRolesDlg.vue')['default']
     UsrTbl: typeof import('./src/components/table/UsrTbl.vue')['default']
+    X509Details: typeof import('./src/components/cert/X509Details.vue')['default']
   }
   export interface ComponentCustomProperties {
     Tooltip: typeof import('primevue/tooltip')['default']
