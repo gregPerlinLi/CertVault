@@ -352,7 +352,7 @@ const en = {
     pkExponent: "Exponent",
     pkModulus: "Modulus",
     pkValue: "Public key",
-    pkEncoded: "SubjectPublicKeyInfo (Base64)",
+    pkEncoded: "Public key (DER encoded, Base64)",
     sha256: "SHA-256",
     sha1: "SHA-1",
     critical: "Critical",

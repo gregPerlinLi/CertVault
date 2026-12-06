@@ -352,7 +352,7 @@ const zh: typeof en = {
     pkExponent: "指数",
     pkModulus: "模数",
     pkValue: "公钥",
-    pkEncoded: "SubjectPublicKeyInfo（Base64）",
+    pkEncoded: "公钥（DER 编码，Base64）",
     sha256: "SHA-256",
     sha1: "SHA-1",
     critical: "关键",
