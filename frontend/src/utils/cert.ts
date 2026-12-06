@@ -1,9 +1,4 @@
-import type {
-  CaInfoDTO,
-  CertDetailDTO,
-  CertInfoDTO,
-  PrivkeyDetailDTO
-} from "@api/types";
+import type { CaInfoDTO, CertInfoDTO, PrivkeyDetailDTO } from "@api/types";
 import type { MessageKey } from "@/composables/i18n";
 
 export type CertPhase = "pending" | "expired" | "expiring" | "live";
@@ -54,53 +49,6 @@ export interface DetailRow {
 }
 
 type Translate = (key: MessageKey) => string;
-
-export const certDetailRows = (d: CertDetailDTO, t: Translate) => {
-  const rows: DetailRow[] = [
-    { label: t("info.subject"), value: d.subject },
-    { label: t("info.issuer"), value: d.issuer },
-    { label: t("info.serial"), value: d.serialNumber }
-  ];
-  const pk = d.publicKey;
-  if (pk.modulus) {
-    rows.push({ label: t("info.modulus"), value: pk.modulus, long: true });
-  }
-  if (pk.publicExponent) {
-    rows.push({ label: t("info.exponent"), value: pk.publicExponent });
-  }
-  if (pk.q) {
-    rows.push({
-      label: t("info.eccQ"),
-      value: `X: ${pk.q.x}\nY: ${pk.q.y}\nCoordinate System: ${pk.q.coordinateSystem}`,
-      long: true
-    });
-  }
-  if (pk.w) {
-    rows.push({
-      label: t("info.eccW"),
-      value: `Affine X: ${pk.w.affineX}\nAffine Y: ${pk.w.affineY}`,
-      long: true
-    });
-  }
-  if (pk.point) {
-    rows.push({
-      label: t("info.edPoint"),
-      value: `Y: ${pk.point.y}\nX Odd: ${pk.point.xodd}`,
-      long: true
-    });
-  }
-  rows.push(
-    { label: t("info.encoded"), value: pk.encoded, long: true },
-    { label: t("info.format"), value: pk.format },
-    { label: t("info.params"), value: pk.params ?? "null" },
-    {
-      label: t("info.extensions"),
-      value: JSON.stringify(d.extensions, undefined, 2),
-      long: true
-    }
-  );
-  return rows;
-};
 
 export const privkeyDetailRows = (d: PrivkeyDetailDTO, t: Translate) => {
   const rows: DetailRow[] = [

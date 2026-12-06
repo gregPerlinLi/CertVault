@@ -3,7 +3,7 @@ import type { CaInfoDTO, CertDetailDTO, CertInfoDTO } from "@api/types";
 import { analyzeCert } from "@api/user/cert";
 import { getCaCert } from "@api/user/cert/ca";
 import { getSslCert } from "@api/user/cert/ssl";
-import { certDetailRows, certPhase, daysLeft, lifeLeft } from "@utils/cert";
+import { certPhase, daysLeft, lifeLeft } from "@utils/cert";
 
 /* Models */
 const visible = defineModel<boolean>("visible");
@@ -16,7 +16,7 @@ const { variant, data } = defineProps<{
 
 /* Services */
 const { t, fmtDateTime } = useI18n();
-const { success, warn, error } = useNotify();
+const { error } = useNotify();
 const { isActive, getSignal, reset, cancel } = useAsyncGuard();
 
 /* Reactive */
@@ -58,9 +58,6 @@ const basicRows = computed(() => {
     { label: t("info.notAfter"), value: fmtDateTime(data.notAfter) }
   ];
 });
-const detailRows = computed(() =>
-  details.value ? certDetailRows(details.value, t) : []
-);
 
 /* Actions */
 const fetchDetails = async () => {
@@ -94,14 +91,6 @@ const fetchDetails = async () => {
       canRetry.value = true;
       error((err as Error).message, t("info.failed"));
     }
-  }
-};
-const copy = async (v: string) => {
-  try {
-    await navigator.clipboard.writeText(v);
-    success(t("common.copied"));
-  } catch {
-    warn(t("common.copyFailed"));
   }
 };
 
@@ -223,36 +212,7 @@ watch(visible, (newValue) => {
                 {{ t("info.loading") }}
               </template>
             </div>
-            <dl v-else class="divide-hairline divide-y">
-              <div
-                v-for="row in detailRows"
-                :key="row.label"
-                class="flex flex-col gap-1.5 py-2.5">
-                <dt
-                  class="flex items-center justify-between text-ink-muted text-sm">
-                  {{ row.label }}
-                  <Button
-                    v-if="row.long"
-                    class="h-7 w-7"
-                    icon="pi pi-copy"
-                    severity="secondary"
-                    size="small"
-                    variant="text"
-                    rounded
-                    :aria-label="`${t('common.copy')}: ${row.label}`"
-                    @click="copy(row.value)"></Button>
-                </dt>
-                <dd>
-                  <pre
-                    class="break-all font-code text-ink text-xs whitespace-pre-wrap"
-                    :class="
-                      row.long ? 'max-h-48 overflow-y-auto px-3 py-2 well' : ''
-                    "
-                    >{{ row.value }}</pre
-                  >
-                </dd>
-              </div>
-            </dl>
+            <X509Details v-else :details="details" />
           </TabPanel>
         </TabPanels>
       </Tabs>

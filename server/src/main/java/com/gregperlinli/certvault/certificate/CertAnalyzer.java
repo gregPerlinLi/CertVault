@@ -1,11 +1,21 @@
 package com.gregperlinli.certvault.certificate;
 
 import com.gregperlinli.certvault.domain.entities.*;
+import com.gregperlinli.certvault.domain.entities.CertificateDetails.*;
 import com.gregperlinli.certvault.utils.CertUtils;
 import org.bouncycastle.asn1.*;
+import org.bouncycastle.asn1.nist.NISTNamedCurves;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
-import org.bouncycastle.asn1.x9.ECNamedCurveTable;
+import org.bouncycastle.asn1.pkcs.RSAPublicKey;
+import org.bouncycastle.asn1.sec.SECNamedCurves;
+import org.bouncycastle.asn1.x500.AttributeTypeAndValue;
+import org.bouncycastle.asn1.x500.RDN;
+import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x509.*;
+import org.bouncycastle.asn1.x9.ECNamedCurveTable;
+import org.bouncycastle.asn1.x9.X9ECParameters;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.jcajce.provider.asymmetric.util.EC5Util;
@@ -14,12 +24,12 @@ import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.openssl.PEMKeyPair;
 import org.bouncycastle.openssl.PEMParser;
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
+import org.bouncycastle.operator.DefaultAlgorithmNameFinder;
 
 import java.io.StringReader;
 import java.math.BigInteger;
-import java.net.InetAddress;
-import java.net.UnknownHostException;
 import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Security;
@@ -38,7 +48,7 @@ import static java.time.Instant.ofEpochMilli;
  * Certificate Decoder
  *
  * @author gregPerlinLi
- * @version 1.0.0
+ * @version 2.0.0
  * @className {@code CertDecoder}
  * @date 2025/3/15 16:01
  */
@@ -48,6 +58,83 @@ public class CertAnalyzer {
         Security.addProvider(new BouncyCastleProvider());
     }
 
+    private static final HexFormat HEX = HexFormat.of().withUpperCase();
+
+    private static final Map<String, String> SIGNATURE_ALGORITHMS = Map.ofEntries(
+            Map.entry("1.2.840.113549.1.1.4", "MD5 with RSA"),
+            Map.entry("1.2.840.113549.1.1.5", "SHA-1 with RSA"),
+            Map.entry("1.2.840.113549.1.1.10", "RSASSA-PSS"),
+            Map.entry("1.2.840.113549.1.1.11", "SHA-256 with RSA"),
+            Map.entry("1.2.840.113549.1.1.12", "SHA-384 with RSA"),
+            Map.entry("1.2.840.113549.1.1.13", "SHA-512 with RSA"),
+            Map.entry("1.2.840.113549.1.1.14", "SHA-224 with RSA"),
+            Map.entry("1.2.840.10045.4.1", "ECDSA with SHA-1"),
+            Map.entry("1.2.840.10045.4.3.1", "ECDSA with SHA-224"),
+            Map.entry("1.2.840.10045.4.3.2", "ECDSA with SHA-256"),
+            Map.entry("1.2.840.10045.4.3.3", "ECDSA with SHA-384"),
+            Map.entry("1.2.840.10045.4.3.4", "ECDSA with SHA-512"),
+            Map.entry("1.3.101.112", "Ed25519"),
+            Map.entry("1.3.101.113", "Ed448"),
+            Map.entry("1.2.156.10197.1.501", "SM2 with SM3")
+    );
+
+    private static final Map<String, String> EXTENSION_KEYS = Map.ofEntries(
+            Map.entry(Extension.subjectAlternativeName.getId(), "subjectAltName"),
+            Map.entry(Extension.issuerAlternativeName.getId(), "issuerAltName"),
+            Map.entry(Extension.keyUsage.getId(), "keyUsage"),
+            Map.entry(Extension.extendedKeyUsage.getId(), "extKeyUsage"),
+            Map.entry(Extension.basicConstraints.getId(), "basicConstraints"),
+            Map.entry(Extension.subjectKeyIdentifier.getId(), "subjectKeyId"),
+            Map.entry(Extension.authorityKeyIdentifier.getId(), "authorityKeyId"),
+            Map.entry(Extension.cRLDistributionPoints.getId(), "crlDistributionPoints"),
+            Map.entry(Extension.authorityInfoAccess.getId(), "authorityInfoAccess"),
+            Map.entry(Extension.certificatePolicies.getId(), "certificatePolicies"),
+            Map.entry(Extension.nameConstraints.getId(), "nameConstraints"),
+            Map.entry(Extension.policyConstraints.getId(), "policyConstraints"),
+            Map.entry(Extension.inhibitAnyPolicy.getId(), "inhibitAnyPolicy"),
+            Map.entry(Extension.freshestCRL.getId(), "freshestCrl"),
+            Map.entry("1.3.6.1.4.1.11129.2.4.2", "sctList"),
+            Map.entry("1.3.6.1.4.1.11129.2.4.3", "ctPoison"),
+            Map.entry("1.3.6.1.5.5.7.1.24", "tlsFeature"),
+            Map.entry("2.16.840.1.113730.1.1", "netscapeCertType"),
+            Map.entry("2.16.840.1.113730.1.13", "netscapeComment")
+    );
+
+    private static final Map<String, String> EKU_KEYS = Map.ofEntries(
+            Map.entry("1.3.6.1.5.5.7.3.1", "serverAuth"),
+            Map.entry("1.3.6.1.5.5.7.3.2", "clientAuth"),
+            Map.entry("1.3.6.1.5.5.7.3.3", "codeSigning"),
+            Map.entry("1.3.6.1.5.5.7.3.4", "emailProtection"),
+            Map.entry("1.3.6.1.5.5.7.3.5", "ipsecEndSystem"),
+            Map.entry("1.3.6.1.5.5.7.3.6", "ipsecTunnel"),
+            Map.entry("1.3.6.1.5.5.7.3.7", "ipsecUser"),
+            Map.entry("1.3.6.1.5.5.7.3.8", "timeStamping"),
+            Map.entry("1.3.6.1.5.5.7.3.9", "ocspSigning"),
+            Map.entry("1.3.6.1.5.5.7.3.17", "ipsecIke"),
+            Map.entry("2.5.29.37.0", "anyExtendedKeyUsage"),
+            Map.entry("1.3.6.1.4.1.311.20.2.2", "smartcardLogon"),
+            Map.entry("1.3.6.1.4.1.311.10.3.12", "documentSigning")
+    );
+
+    private static final Map<String, String> POLICY_KEYS = Map.ofEntries(
+            Map.entry("2.5.29.32.0", "anyPolicy"),
+            Map.entry("2.23.140.1.1", "ev"),
+            Map.entry("2.23.140.1.2.1", "dv"),
+            Map.entry("2.23.140.1.2.2", "ov"),
+            Map.entry("2.23.140.1.2.3", "iv")
+    );
+
+    private static final String[] KEY_USAGES = {
+            "digitalSignature", "nonRepudiation", "keyEncipherment", "dataEncipherment",
+            "keyAgreement", "keyCertSign", "cRLSign", "encipherOnly", "decipherOnly"
+    };
+
+    private static final int[] KEY_USAGE_BITS = {
+            KeyUsage.digitalSignature, KeyUsage.nonRepudiation, KeyUsage.keyEncipherment,
+            KeyUsage.dataEncipherment, KeyUsage.keyAgreement, KeyUsage.keyCertSign,
+            KeyUsage.cRLSign, KeyUsage.encipherOnly, KeyUsage.decipherOnly
+    };
+
     /**
      * 解析证书详细信息
      *
@@ -56,38 +143,38 @@ public class CertAnalyzer {
      * @throws Exception 解析异常
      */
     public static CertificateDetails analyzeCertificate(String certBase64) throws Exception {
-        // 1. 解析证书对象
         X509CertificateHolder certHolder = CertUtils.parseCertificate(certBase64);
         CertificateDetails details = new CertificateDetails();
 
-        // 2. 基础信息
-        details.setSubject(certHolder.getSubject().toString());
-        details.setIssuer(certHolder.getIssuer().toString());
-        details.setSerialNumber(certHolder.getSerialNumber().toString());
+        details.setVersion(certHolder.getVersionNumber());
+        details.setSerialNumber(HEX.formatHex(certHolder.getSerialNumber().toByteArray()));
+        details.setSubject(nameAttributes(certHolder.getSubject()));
+        details.setIssuer(nameAttributes(certHolder.getIssuer()));
         details.setNotBefore(LocalDateTime.ofInstant(
                 ofEpochMilli(certHolder.getNotBefore().getTime()),
                 ZoneId.systemDefault()));
         details.setNotAfter(LocalDateTime.ofInstant(
                 ofEpochMilli(certHolder.getNotAfter().getTime()),
                 ZoneId.systemDefault()));
+        details.setSignatureAlgorithm(signatureAlgorithm(certHolder.getSignatureAlgorithm()));
+        details.setSignature(HEX.formatHex(certHolder.getSignature()));
+        details.setPublicKey(publicKeyInfo(certHolder.getSubjectPublicKeyInfo()));
 
-        // 3. 公钥信息
-        PublicKey publicKey = new JcaX509CertificateConverter()
-                .setProvider("BC")
-                .getCertificate(certHolder)
-                .getPublicKey();
-        details.setPublicKey(publicKey);
+        byte[] der = certHolder.getEncoded();
+        details.setFingerprints(new Fingerprints(
+                HEX.formatHex(MessageDigest.getInstance("SHA-256").digest(der)),
+                HEX.formatHex(MessageDigest.getInstance("SHA-1").digest(der))));
 
-        // 4. 扩展字段解析
-        Map<String, String> extensions = new HashMap<>();
+        List<ExtensionInfo> extensions = new ArrayList<>();
         Extensions exts = certHolder.getExtensions();
         if (exts != null) {
-            ASN1Sequence extensionSequence = (ASN1Sequence) exts.toASN1Primitive();
-            for (ASN1Encodable obj : extensionSequence) {
-                Extension ext = Extension.getInstance(obj);
-                String oid = ext.getExtnId().getId();
-                String value = parseExtensionValue(oid, ext.getExtnValue().getOctets());
-                extensions.put(oid, value);
+            for (ASN1ObjectIdentifier oid : exts.getExtensionOIDs()) {
+                Extension ext = exts.getExtension(oid);
+                extensions.add(new ExtensionInfo(
+                        oid.getId(),
+                        EXTENSION_KEYS.get(oid.getId()),
+                        ext.isCritical(),
+                        parseExtensionValues(oid.getId(), ext.getExtnValue().getOctets())));
             }
         }
         details.setExtensions(extensions);
@@ -170,7 +257,6 @@ public class CertAnalyzer {
         Extensions extensions = certHolder.getExtensions();
 
         if (extensions != null) {
-            // 使用正确的 getExtension 方法，并传入 ASN1ObjectIdentifier 类型的 OID
             Extension basicConstraintsExt = extensions.getExtension(Extension.basicConstraints);
             if (basicConstraintsExt != null) {
                 BasicConstraints bc = BasicConstraints.getInstance(basicConstraintsExt.getParsedValue());
@@ -181,169 +267,302 @@ public class CertAnalyzer {
         return false;
     }
 
-    /**
-     * 解析扩展字段值（示例实现）
-     */
-    private static String parseExtensionValue(String oid, byte[] extValueBytes) {
+    private static List<NameAttribute> nameAttributes(X500Name name) {
+        List<NameAttribute> attributes = new ArrayList<>();
+        for (RDN rdn : name.getRDNs()) {
+            for (AttributeTypeAndValue atv : rdn.getTypesAndValues()) {
+                String oid = atv.getType().getId();
+                String key = BCStyle.INSTANCE.oidToDisplayName(atv.getType());
+                ASN1Encodable value = atv.getValue();
+                String text = value instanceof ASN1String str ? str.getString() : value.toString();
+                attributes.add(new NameAttribute(oid, key, text));
+            }
+        }
+        return attributes;
+    }
+
+    private static CertificateDetails.Algorithm signatureAlgorithm(AlgorithmIdentifier id) {
+        String oid = id.getAlgorithm().getId();
+        String name = SIGNATURE_ALGORITHMS.get(oid);
+        if (name == null) {
+            String found = new DefaultAlgorithmNameFinder().getAlgorithmName(id);
+            name = oid.equals(found) ? null : found;
+        }
+        return new CertificateDetails.Algorithm(oid, name);
+    }
+
+    private static PublicKeyInfo publicKeyInfo(SubjectPublicKeyInfo spki) throws Exception {
+        AlgorithmIdentifier alg = spki.getAlgorithm();
+        String oid = alg.getAlgorithm().getId();
+        String encoded = Base64.getEncoder().encodeToString(spki.getEncoded());
+        byte[] keyBytes = spki.getPublicKeyData().getBytes();
+
+        if (PKCSObjectIdentifiers.rsaEncryption.getId().equals(oid)) {
+            RSAPublicKey rsa = RSAPublicKey.getInstance(spki.parsePublicKey());
+            BigInteger modulus = rsa.getModulus();
+            return new PublicKeyInfo("RSA", oid, modulus.bitLength(), null,
+                    rsa.getPublicExponent().toString(),
+                    HEX.formatHex(unsigned(modulus)), encoded);
+        }
+        if ("1.2.840.10045.2.1".equals(oid)) {
+            String curve = null;
+            Integer size = null;
+            ASN1Encodable params = alg.getParameters();
+            if (params instanceof ASN1ObjectIdentifier curveOid) {
+                curve = curveName(curveOid);
+                X9ECParameters x9 = ECNamedCurveTable.getByOID(curveOid);
+                if (x9 != null) {
+                    size = x9.getCurve().getFieldSize();
+                }
+            }
+            return new PublicKeyInfo("EC", oid, size, curve, null, HEX.formatHex(keyBytes), encoded);
+        }
+        if ("1.3.101.112".equals(oid)) {
+            return new PublicKeyInfo("Ed25519", oid, 256, null, null, HEX.formatHex(keyBytes), encoded);
+        }
+        if ("1.3.101.113".equals(oid)) {
+            return new PublicKeyInfo("Ed448", oid, 456, null, null, HEX.formatHex(keyBytes), encoded);
+        }
+        String found = new DefaultAlgorithmNameFinder().getAlgorithmName(alg);
+        return new PublicKeyInfo(found, oid, null, null, null, HEX.formatHex(keyBytes), encoded);
+    }
+
+    private static String curveName(ASN1ObjectIdentifier oid) {
+        String nist = NISTNamedCurves.getName(oid);
+        String sec = SECNamedCurves.getName(oid);
+        if (nist != null && sec != null) {
+            return nist + " (" + sec + ")";
+        }
+        if (sec != null) {
+            return sec;
+        }
+        String any = ECNamedCurveTable.getName(oid);
+        return any != null ? any : oid.getId();
+    }
+
+    private static byte[] unsigned(BigInteger value) {
+        byte[] bytes = value.toByteArray();
+        if (bytes.length > 1 && bytes[0] == 0) {
+            return Arrays.copyOfRange(bytes, 1, bytes.length);
+        }
+        return bytes;
+    }
+
+    private static ExtensionValue value(String kind, String value) {
+        return new ExtensionValue(kind, value, null);
+    }
+
+    private static List<ExtensionValue> parseExtensionValues(String oid, byte[] bytes) {
         try {
-            if (oid.equals(Extension.subjectAlternativeName.getId())) {
-                // 解析 SAN 扩展并格式化输出
-                GeneralNames generalNames = GeneralNames.getInstance(ASN1Primitive.fromByteArray(extValueBytes));
-                List<String> sanList = new ArrayList<>();
-                for (GeneralName gn : generalNames.getNames()) {
-                    switch (gn.getTagNo()) {
-                        case GeneralName.dNSName -> sanList.add("DNS: " + gn.getName().toString());
-                        case GeneralName.iPAddress -> {
-                            // 将字节数组转换为IP地址字符串
-                            ASN1OctetString octets = (ASN1OctetString) gn.getName();
-                            byte[] ipAddressBytes = octets.getOctets();
-                            sanList.add("IP: " + bytesToIpAddress(ipAddressBytes));
-                        }
-                        case GeneralName.uniformResourceIdentifier -> sanList.add("URI: " + gn.getName().toString());
-                        case GeneralName.rfc822Name -> sanList.add("Email: " + gn.getName().toString());
-                        case GeneralName.directoryName -> sanList.add("DirectoryName: " + gn.getName().toString());
-                        case GeneralName.ediPartyName -> sanList.add("EDIPartyName: " + gn.getName().toString());
-                        default -> sanList.add("Unknown type " + gn.getTagNo() + ": " + gn.getName().toString());
+            ASN1Primitive primitive = ASN1Primitive.fromByteArray(bytes);
+            List<ExtensionValue> values = new ArrayList<>();
+            switch (EXTENSION_KEYS.getOrDefault(oid, "")) {
+                case "subjectAltName", "issuerAltName" -> {
+                    for (GeneralName gn : GeneralNames.getInstance(primitive).getNames()) {
+                        values.add(generalName(gn));
                     }
                 }
-                return "SAN: " + String.join(", ", sanList);
-            } else if (oid.equals(Extension.keyUsage.getId())) {
-                try {
-                    // 1. 验证扩展值是否为 BIT STRING
-                    ASN1Primitive primitive = ASN1Primitive.fromByteArray(extValueBytes);
-                    if (!(primitive instanceof ASN1BitString)) {
-                        return "Parsing failed [2.5.29.15]: Invalid BIT STRING encoding";
-                    }
-
-                    // 2. 解析 KeyUsage
+                case "keyUsage" -> {
                     KeyUsage keyUsage = KeyUsage.getInstance(primitive);
-
-                    List<String> usages = new ArrayList<>();
-
-                    // 使用 KeyUsage 的 hasUsages() 方法直接检查标志位
-                    Map<Integer, String> usageMap = new HashMap<>();
-                    usageMap.put(KeyUsage.digitalSignature, "Digital Signature");
-                    usageMap.put(KeyUsage.nonRepudiation, "Non Repudiation");
-                    usageMap.put(KeyUsage.keyEncipherment, "Key Encipherment");
-                    usageMap.put(KeyUsage.dataEncipherment, "Data Encipherment");
-                    usageMap.put(KeyUsage.keyAgreement, "Key Agreement");
-                    usageMap.put(KeyUsage.keyCertSign, "Certificate Sign");
-                    usageMap.put(KeyUsage.cRLSign, "CRL Sign");
-                    usageMap.put(KeyUsage.encipherOnly, "Encipher Only");
-                    usageMap.put(KeyUsage.decipherOnly, "Decipher Only");
-
-                    for (Map.Entry<Integer, String> entry : usageMap.entrySet()) {
-                        if (keyUsage.hasUsages(entry.getKey())) {
-                            usages.add(entry.getValue());
+                    for (int i = 0; i < KEY_USAGES.length; i++) {
+                        if (keyUsage.hasUsages(KEY_USAGE_BITS[i])) {
+                            values.add(value("keyUsage", KEY_USAGES[i]));
                         }
                     }
-
-                    return String.format("KeyUsage: %s", String.join(", ", usages));
-                } catch (Exception e) {
-                    return "Parsing failed [2.5.29.15]: " + e.getMessage();
                 }
-            } else if (oid.equals(Extension.extendedKeyUsage.getId())) {
-                ASN1Primitive primitive = ASN1Primitive.fromByteArray(extValueBytes);
-                if (primitive instanceof ASN1Sequence) {
-                    ExtendedKeyUsage eku = ExtendedKeyUsage.getInstance(primitive);
-                    return "EKU: " + eku.toString();
-                } else {
-                    return "EKU value type error";
+                case "extKeyUsage" -> {
+                    for (KeyPurposeId purpose : ExtendedKeyUsage.getInstance(primitive).getUsages()) {
+                        String id = purpose.getId();
+                        values.add(new ExtensionValue("eku", EKU_KEYS.get(id), id));
+                    }
                 }
-            }  else if (oid.equals(Extension.basicConstraints.getId())) {
-                BasicConstraints bc = BasicConstraints.getInstance(ASN1Primitive.fromByteArray(extValueBytes));
-                String caStatus = bc.isCA() ? "CA:TRUE" : "CA:FALSE";
-                BigInteger pathLen = bc.getPathLenConstraint();
-                String pathLenStr = (pathLen != null) ? ", PathLen: " + pathLen : "";
-                String hexValue = bytesToHexString(extValueBytes);
-                return "BasicConstraints: " + caStatus + pathLenStr + " (HEX: " + hexValue + ")";
-            } else if (oid.equals(Extension.authorityKeyIdentifier.getId())) {
-                AuthorityKeyIdentifier aki = AuthorityKeyIdentifier.getInstance(ASN1Primitive.fromByteArray(extValueBytes));
-                byte[] keyId = aki.getKeyIdentifierOctets();
-                if (keyId != null) {
-                    return "AuthorityKeyIdentifier: " + bytesToHexString(keyId);
-                } else {
-                    return "AuthorityKeyIdentifier: No key identifier found";
+                case "basicConstraints" -> {
+                    BasicConstraints bc = BasicConstraints.getInstance(primitive);
+                    values.add(value("ca", String.valueOf(bc.isCA())));
+                    if (bc.isCA()) {
+                        BigInteger pathLen = bc.getPathLenConstraint();
+                        values.add(value("pathLen", pathLen == null ? null : pathLen.toString()));
+                    }
                 }
-            } else if (oid.equals(Extension.subjectKeyIdentifier.getId())) {
-                SubjectKeyIdentifier ski = SubjectKeyIdentifier.getInstance(ASN1Primitive.fromByteArray(extValueBytes));
-                DEROctetString octets = (DEROctetString) ski.toASN1Primitive();
-                byte[] skiBytes = octets.getOctets();
-                return "SubjectKeyIdentifier: " + bytesToHexString(skiBytes);
-            } else if (oid.equals(Extension.cRLDistributionPoints.getId())) {
-                CRLDistPoint crlDistPoint = CRLDistPoint.getInstance(ASN1Primitive.fromByteArray(extValueBytes));
-                List<String> points = new ArrayList<>();
-                for (DistributionPoint dp : crlDistPoint.getDistributionPoints()) {
-                    DistributionPointName dpObj = dp.getDistributionPoint();
-                    if (dpObj != null && dpObj.getType() == DistributionPointName.FULL_NAME) {
-                        GeneralNames names = GeneralNames.getInstance(dpObj.getName());
-                        for (GeneralName gn : names.getNames()) {
-                            if (gn.getTagNo() == GeneralName.uniformResourceIdentifier) {
-                                points.add("URI: " + gn.getName().toString());
+                case "subjectKeyId" -> values.add(value("keyId",
+                        HEX.formatHex(ASN1OctetString.getInstance(primitive).getOctets())));
+                case "authorityKeyId" -> {
+                    AuthorityKeyIdentifier aki = AuthorityKeyIdentifier.getInstance(primitive);
+                    if (aki.getKeyIdentifierOctets() != null) {
+                        values.add(value("keyId", HEX.formatHex(aki.getKeyIdentifierOctets())));
+                    }
+                    if (aki.getAuthorityCertIssuer() != null) {
+                        for (GeneralName gn : aki.getAuthorityCertIssuer().getNames()) {
+                            values.add(generalName(gn));
+                        }
+                    }
+                    if (aki.getAuthorityCertSerialNumber() != null) {
+                        values.add(value("serial",
+                                HEX.formatHex(aki.getAuthorityCertSerialNumber().toByteArray())));
+                    }
+                }
+                case "crlDistributionPoints", "freshestCrl" -> {
+                    for (DistributionPoint dp : CRLDistPoint.getInstance(primitive).getDistributionPoints()) {
+                        DistributionPointName dpn = dp.getDistributionPoint();
+                        if (dpn != null && dpn.getType() == DistributionPointName.FULL_NAME) {
+                            for (GeneralName gn : GeneralNames.getInstance(dpn.getName()).getNames()) {
+                                values.add(generalName(gn));
                             }
                         }
                     }
                 }
-                return "CRLDistributionPoints: " + String.join(", ", points);
-            } else if (oid.equals(Extension.certificatePolicies.getId())) {
-                CertificatePolicies policies = CertificatePolicies.getInstance(ASN1Primitive.fromByteArray(extValueBytes));
-                List<String> policyList = new ArrayList<>();
-                List<PolicyInformation> policyInfoList = List.of(policies.getPolicyInformation());
-                for (PolicyInformation pi : policyInfoList) {
-                    String policyId = pi.getPolicyIdentifier().getId();
-                    if (pi.getPolicyQualifiers() != null) {
-                        policyList.add(policyId + " (Qualifiers: " + pi.getPolicyQualifiers().toString() + ")");
-                    } else {
-                        policyList.add(policyId);
+                case "authorityInfoAccess" -> {
+                    for (AccessDescription ad : AuthorityInformationAccess.getInstance(primitive).getAccessDescriptions()) {
+                        String method = ad.getAccessMethod().getId();
+                        String kind = AccessDescription.id_ad_ocsp.getId().equals(method) ? "ocsp"
+                                : AccessDescription.id_ad_caIssuers.getId().equals(method) ? "caIssuers"
+                                : "access";
+                        values.add(new ExtensionValue(kind, generalNameText(ad.getAccessLocation()), method));
                     }
                 }
-                return "CertificatePolicies: " + String.join(", ", policyList);
-            } else if (oid.equals(Extension.authorityInfoAccess.getId())) {
-                AuthorityInformationAccess aia = AuthorityInformationAccess.getInstance(ASN1Primitive.fromByteArray(extValueBytes));
-                List<String> accessDescriptions = new ArrayList<>();
-                for (AccessDescription ad : aia.getAccessDescriptions()) {
-                    String method = ad.getAccessMethod().getId();
-                    GeneralName location = GeneralName.getInstance(ad.getAccessLocation());
-                    if (location.getTagNo() == GeneralName.uniformResourceIdentifier) {
-                        accessDescriptions.add(method + " -> " + location.getName().toString());
+                case "certificatePolicies" -> {
+                    for (PolicyInformation pi : CertificatePolicies.getInstance(primitive).getPolicyInformation()) {
+                        String id = pi.getPolicyIdentifier().getId();
+                        values.add(new ExtensionValue("policy", POLICY_KEYS.get(id), id));
+                        if (pi.getPolicyQualifiers() == null) {
+                            continue;
+                        }
+                        for (ASN1Encodable q : pi.getPolicyQualifiers()) {
+                            PolicyQualifierInfo pqi = PolicyQualifierInfo.getInstance(q);
+                            if (PolicyQualifierId.id_qt_cps.equals(pqi.getPolicyQualifierId())) {
+                                values.add(value("cps", ((ASN1String) pqi.getQualifier()).getString()));
+                            } else if (PolicyQualifierId.id_qt_unotice.equals(pqi.getPolicyQualifierId())) {
+                                UserNotice notice = UserNotice.getInstance(pqi.getQualifier());
+                                if (notice.getExplicitText() != null) {
+                                    values.add(value("notice", notice.getExplicitText().getString()));
+                                }
+                            }
+                        }
                     }
                 }
-                return "AuthorityInformationAccess: " + String.join(", ", accessDescriptions);
-            } else {
-                return "Unknown: " + bytesToHexString(extValueBytes);
+                case "nameConstraints" -> {
+                    NameConstraints nc = NameConstraints.getInstance(primitive);
+                    if (nc.getPermittedSubtrees() != null) {
+                        for (GeneralSubtree st : nc.getPermittedSubtrees()) {
+                            values.add(value("permitted", subtreeText(st.getBase())));
+                        }
+                    }
+                    if (nc.getExcludedSubtrees() != null) {
+                        for (GeneralSubtree st : nc.getExcludedSubtrees()) {
+                            values.add(value("excluded", subtreeText(st.getBase())));
+                        }
+                    }
+                }
+                case "ctPoison" -> values.add(value("ctPoison", null));
+                case "netscapeComment" -> values.add(value("text", ((ASN1String) primitive).getString()));
+                default -> values.add(value("hex", HEX.formatHex(bytes)));
             }
+            return values;
         } catch (Exception e) {
-            return "Parsing failed [" + oid + "]: " + e.getMessage();
+            return List.of(value("hex", HEX.formatHex(bytes)));
         }
+    }
+
+    private static ExtensionValue generalName(GeneralName gn) {
+        String kind = switch (gn.getTagNo()) {
+            case GeneralName.dNSName -> "dns";
+            case GeneralName.iPAddress -> "ip";
+            case GeneralName.rfc822Name -> "email";
+            case GeneralName.uniformResourceIdentifier -> "uri";
+            case GeneralName.directoryName -> "dirName";
+            case GeneralName.registeredID -> "rid";
+            default -> "otherName";
+        };
+        return value(kind, generalNameText(gn));
+    }
+
+    private static String generalNameText(GeneralName gn) {
+        return switch (gn.getTagNo()) {
+            case GeneralName.dNSName, GeneralName.rfc822Name, GeneralName.uniformResourceIdentifier ->
+                    ((ASN1String) gn.getName()).getString();
+            case GeneralName.iPAddress -> bytesToIpAddress(ASN1OctetString.getInstance(gn.getName()).getOctets());
+            case GeneralName.directoryName -> X500Name.getInstance(gn.getName()).toString();
+            case GeneralName.registeredID -> ASN1ObjectIdentifier.getInstance(gn.getName()).getId();
+            default -> {
+                try {
+                    yield HEX.formatHex(gn.getName().toASN1Primitive().getEncoded());
+                } catch (Exception e) {
+                    yield gn.getName().toString();
+                }
+            }
+        };
+    }
+
+    private static String subtreeText(GeneralName gn) {
+        String label = switch (gn.getTagNo()) {
+            case GeneralName.dNSName -> "DNS";
+            case GeneralName.iPAddress -> "IP";
+            case GeneralName.rfc822Name -> "Email";
+            case GeneralName.uniformResourceIdentifier -> "URI";
+            case GeneralName.directoryName -> "DirName";
+            default -> "Other";
+        };
+        return label + ": " + generalNameText(gn);
     }
 
     private static String bytesToIpAddress(byte[] bytes) {
         if (bytes.length == 4) {
-            // IPv4 地址（4字节）
-            return String.format("%d.%d.%d.%d",
-                    bytes[0] & 0xFF,
-                    bytes[1] & 0xFF,
-                    bytes[2] & 0xFF,
-                    bytes[3] & 0xFF);
-        } else if (bytes.length == 16) {
-            // IPv6 地址（16字节）
-            try {
-                return InetAddress.getByAddress(bytes).getHostAddress();
-            } catch (UnknownHostException e) {
-                return "Invalid IPv6 address: " + bytesToHexString(bytes);
-            }
-        } else {
-            // 其他情况显示原始十六进制
-            return bytesToHexString(bytes);
+            return String.format("%d.%d.%d.%d", bytes[0] & 0xFF, bytes[1] & 0xFF, bytes[2] & 0xFF, bytes[3] & 0xFF);
         }
+        if (bytes.length == 16) {
+            return ipv6(bytes);
+        }
+        if (bytes.length == 8 || bytes.length == 32) {
+            // Name constraints carry address followed by mask
+            int half = bytes.length / 2;
+            int prefix = 0;
+            for (int i = half; i < bytes.length; i++) {
+                prefix += Integer.bitCount(bytes[i] & 0xFF);
+            }
+            return bytesToIpAddress(Arrays.copyOf(bytes, half)) + "/" + prefix;
+        }
+        return HEX.formatHex(bytes);
     }
 
-    private static String bytesToHexString(byte[] bytes) {
-        StringBuilder sb = new StringBuilder();
-        for (byte b : bytes) {
-            sb.append(String.format("%02X", b));
+    private static String ipv6(byte[] bytes) {
+        int[] groups = new int[8];
+        for (int i = 0; i < 8; i++) {
+            groups[i] = ((bytes[2 * i] & 0xFF) << 8) | (bytes[2 * i + 1] & 0xFF);
         }
-        return "0x" + sb.toString();
+        // Longest run of zero groups (length >= 2) collapses to "::"
+        int bestStart = -1;
+        int bestLen = 0;
+        for (int i = 0; i < 8; ) {
+            if (groups[i] != 0) {
+                i++;
+                continue;
+            }
+            int j = i;
+            while (j < 8 && groups[j] == 0) {
+                j++;
+            }
+            if (j - i > bestLen) {
+                bestStart = i;
+                bestLen = j - i;
+            }
+            i = j;
+        }
+        if (bestLen < 2) {
+            bestStart = -1;
+        }
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < 8; i++) {
+            if (i == bestStart) {
+                sb.append("::");
+                i += bestLen - 1;
+                continue;
+            }
+            if (!sb.isEmpty() && sb.charAt(sb.length() - 1) != ':') {
+                sb.append(':');
+            }
+            sb.append(Integer.toHexString(groups[i]));
+        }
+        return sb.toString();
     }
 
     private static PrivateKey parsePrivateKey(String privkeyBase64) throws Exception {

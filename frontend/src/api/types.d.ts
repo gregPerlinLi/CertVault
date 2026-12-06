@@ -55,34 +55,52 @@ export interface CaInfoDTO {
   modifiedAt: string;
 }
 
+export interface X509NameAttribute {
+  oid: string;
+  /** Short name such as CN, null when unknown */
+  key: string | null;
+  value: string;
+}
+
+export interface X509ExtensionValue {
+  /** dns | ip | email | uri | dirName | rid | otherName | keyUsage | eku | ca | pathLen | keyId | serial | ocsp | caIssuers | access | policy | cps | notice | permitted | excluded | ctPoison | text | hex */
+  kind: string;
+  value: string | null;
+  oid: string | null;
+}
+
+export interface X509Extension {
+  oid: string;
+  /** Stable code such as subjectAltName, null when unknown */
+  key: string | null;
+  critical: boolean;
+  values: X509ExtensionValue[];
+}
+
 export interface CertDetailDTO {
-  subject: string;
-  issuer: string;
+  version: number;
+  /** Uppercase hex */
+  serialNumber: string;
+  subject: X509NameAttribute[];
+  issuer: X509NameAttribute[];
   notBefore: string;
   notAfter: string;
-  serialNumber: string;
+  signatureAlgorithm: { oid: string; name: string | null };
+  /** Uppercase hex */
+  signature: string;
   publicKey: {
-    modulus?: string;
-    publicExponent?: string;
-    q?: {
-      x: string | null;
-      y: string | null;
-      coordinateSystem: string | null;
-    };
-    w?: {
-      affineX: string | null;
-      affineY: string | null;
-    };
-    point?: {
-      y: string;
-      xodd: boolean;
-    };
+    algorithm: string | null;
+    oid: string;
+    size: number | null;
+    curve: string | null;
+    exponent: string | null;
+    /** RSA modulus or raw key bytes, uppercase hex */
+    value: string;
+    /** DER SubjectPublicKeyInfo, Base64 */
     encoded: string;
-    format: string;
-    algorithm: string;
-    params: string | null;
   };
-  extensions: any;
+  fingerprints: { sha256: string; sha1: string };
+  extensions: X509Extension[];
 }
 
 export interface CertInfoDTO {
