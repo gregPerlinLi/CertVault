@@ -11,13 +11,10 @@ services:
     network_mode: service:db
     depends_on:
       - db
-      - redis
     environment:
       - SPRING_DATASOURCE_URL=jdbc:postgresql://localhost:5432/certvault
       - SPRING_DATASOURCE_USERNAME=certvault
       - SPRING_DATASOURCE_PASSWORD=certvault
-      - SPRING_DATA_REDIS_HOST=localhost
-      - SPRING_DATA_REDIS_PORT=6379
 
   db:
     image: postgres:14-alpine
@@ -32,14 +29,5 @@ services:
     ports:
       - "5432:5432"
 
-  redis:
-    image: redis:7-alpine
-    restart: unless-stopped
-    volumes:
-      - redis-data:/data
-    network_mode: service:db
-    command: redis-server --appendonly yes
-
 volumes:
   postgres-data:
-  redis-data:

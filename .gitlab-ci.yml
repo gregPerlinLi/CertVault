@@ -1,4 +1,4 @@
-image: docker.m.ixdev.cn/library/ubuntu:22.04
+image: docker.sparkcr.cn/library/ubuntu:22.04
 
 stages:
   - check
@@ -18,32 +18,32 @@ cache:
       changes:
         - server/*
         - frontend/*
-        - .gitlab-ci.yml
+        # - .gitlab-ci.yml
 
-#sonarqube-check-frontend:
-#  stage: check
-#  image:
-#    name: docker.m.ixdev.cn/sonarsource/sonar-scanner-cli:5.0
-#    entrypoint: [""]
-#  tags:
-#    - dev
-#  variables:
-#    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
-#    GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
-#  cache:
-#    key: "${CI_JOB_NAME}"
-#    paths:
-#      - .sonar/cache
-#  script:
-#    - cd frontend
-#    - sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}"
-#  allow_failure: true
-#  only:
-#    - dev
+sonarqube-check-frontend:
+  stage: check
+  image:
+    name: docker.sparkcr.cn/sonarsource/sonar-scanner-cli:latest
+    entrypoint: [""]
+  tags:
+    - dev
+  variables:
+    SONAR_USER_HOME: "${CI_PROJECT_DIR}/.sonar"  # Defines the location of the analysis task cache
+    GIT_DEPTH: "0"  # Tells git to fetch all the branches of the project, required by the analysis task
+  cache:
+    key: "${CI_JOB_NAME}"
+    paths:
+      - "${SONAR_USER_HOME}/cache"
+      - sonar-scanner/
+  script:
+    - cd frontend
+    - sonar-scanner -Dsonar.host.url="${SONAR_HOST_URL}"
+  allow_failure: true
+  <<: *src-changes
 
 sonarqube-check-backend:
   stage: check
-  image: docker.m.ixdev.cn/library/maven:3-eclipse-temurin-17
+  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
   tags:
     - maven
   before_script:
@@ -55,10 +55,10 @@ sonarqube-check-backend:
       <localRepository>/cache/.m2</localRepository>
       <mirrors>
       <mirror>
-      <id>nexus-aliyun</id>
+      <id>nexus-gdut</id>
       <mirrorOf>*</mirrorOf>
-      <name>Nexus aliyun</name>
-      <url>https://mirrors.gdut.edu.cn/nexus/repository/maven-public/</url>
+      <name>Nexus GDUT</name>
+      <url>https://repo.gdut.edu.cn/repository/maven/</url>
       </mirror>
       </mirrors>
       </settings>' > $HOME/.m2/settings.xml || true
@@ -69,14 +69,48 @@ sonarqube-check-backend:
     key: "${CI_JOB_NAME}"
     paths:
       - cache/
+      - sonar-scanner/
     policy: pull-push
   script:
     - mvn verify org.sonarsource.scanner.maven:sonar-maven-plugin:sonar -DskipTests -Dmaven.repo.local=cache -f server/pom.xml
   allow_failure: true
   <<: *src-changes
 
+# Mirror dev/main and tags to GitHub. Skipped when GITHUB_TOKEN is not set.
+github-mirror:
+  stage: check
+  image:
+    name: docker.sparkcr.cn/alpine/git:latest
+    entrypoint: [""]
+  tags:
+    - dev
+  cache: []
+  variables:
+    GIT_DEPTH: "0"
+  before_script:
+    - git config --global --add safe.directory "${CI_PROJECT_DIR}"
+  script:
+    - |
+      set -eu
+      if [ -z "${GITHUB_TOKEN:-}" ]; then
+        echo "GITHUB_TOKEN 未配置，跳过 GitHub 镜像。"
+        exit 0
+      fi
+      REPO="${GITHUB_REPO:-github.com/gregPerlinLi/CertVault.git}"
+      git remote remove github 2>/dev/null || true
+      git remote add github "https://x-access-token:${GITHUB_TOKEN}@${REPO#https://}"
+      if [ -n "${CI_COMMIT_TAG:-}" ]; then
+        git push github "refs/tags/${CI_COMMIT_TAG}:refs/tags/${CI_COMMIT_TAG}" --force
+      else
+        git push github "${CI_COMMIT_SHA}:refs/heads/${CI_COMMIT_BRANCH}" --force
+      fi
+  allow_failure: true
+  rules:
+    - if: '$CI_COMMIT_TAG'
+    - if: '$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main")'
+
 package-build:dev:
-  image: docker.m.ixdev.cn/library/maven:3.9-eclipse-temurin-17
+  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
   stage: package-build
   tags:
     - dev
@@ -101,22 +135,22 @@ package-build:dev:
       <localRepository>/cache/.m2</localRepository>
       <mirrors>
       <mirror>
-      <id>nexus-aliyun</id>
+      <id>nexus-gdut</id>
       <mirrorOf>*</mirrorOf>
-      <name>Nexus aliyun</name>
-      <url>https://mirrors.gdut.edu.cn/nexus/repository/maven-public/</url>
+      <name>Nexus GDUT</name>
+      <url>https://repo.gdut.edu.cn/repository/maven/</url>
       </mirror>
       </mirrors>
       </settings>' > $HOME/.m2/settings.xml || true
     - echo "=========================== INSTALL NODE.JS ================================"
-    - curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+    - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
     - apt-get install -y nodejs
     - echo "========================= CONFIGURE NPM REGISTRY ==========================="
-    - npm config set registry https://mirrors.gdut.edu.cn/nexus/repository/npm
+    - npm config set registry https://repo.gdut.edu.cn/repository/npm
     - echo "============================== INSTALL PNPM ================================"
-    - npm install -g pnpm
+    - npm install -g pnpm@10.34.9
     - echo "========================= CONFIGURE PNPM REGISTRY =========================="
-    - pnpm config set registry https://mirrors.gdut.edu.cn/nexus/repository/npm
+    - pnpm config set registry https://repo.gdut.edu.cn/repository/npm
   script:
     - echo "=========================== INSTALL DEPENDENCIES ============================"
     - cd frontend
@@ -145,7 +179,7 @@ package-build:dev:
   <<: *src-changes
 
 package-build:main:
-  image: docker.m.ixdev.cn/library/maven:3.9-eclipse-temurin-17
+  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
   stage: package-build
   tags:
     - dev
@@ -170,22 +204,22 @@ package-build:main:
       <localRepository>/cache/.m2</localRepository>
       <mirrors>
       <mirror>
-      <id>nexus-aliyun</id>
+      <id>nexus-gdut</id>
       <mirrorOf>*</mirrorOf>
-      <name>Nexus aliyun</name>
-      <url>https://mirrors.gdut.edu.cn/nexus/repository/maven-public/</url>
+      <name>Nexus GDUT</name>
+      <url>https://repo.gdut.edu.cn/repository/maven/</url>
       </mirror>
       </mirrors>
       </settings>' > $HOME/.m2/settings.xml || true
     - echo "=========================== INSTALL NODE.JS ================================"
-    - curl -fsSL https://deb.nodesource.com/setup_lts.x | bash -
+    - curl -fsSL https://deb.nodesource.com/setup_26.x | bash -
     - apt-get install -y nodejs
     - echo "========================= CONFIGURE NPM REGISTRY ==========================="
-    - npm config set registry https://mirrors.gdut.edu.cn/nexus/repository/npm
+    - npm config set registry https://repo.gdut.edu.cn/repository/npm
     - echo "============================== INSTALL PNPM ================================"
-    - npm install -g pnpm
+    - npm install -g pnpm@10.34.9
     - echo "========================= CONFIGURE PNPM REGISTRY =========================="
-    - pnpm config set registry https://mirrors.gdut.edu.cn/nexus/repository/npm
+    - pnpm config set registry https://repo.gdut.edu.cn/repository/npm
   script:
     - echo "=========================== INSTALL DEPENDENCIES ============================"
     - cd frontend
@@ -206,7 +240,7 @@ package-build:main:
     - echo "VERSION=$VERSION" >> build.env
     - echo "========================== PUBLISH MAVEN PACKAGE ==========================="
     - export PACKAGE_NAME="certvault-v${VERSION}.jar"
-    - export PACKAGE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/CertVault/v${VERSION}/${PACKAGE_NAME}"
+    - export PACKAGE_URL="${CI_API_V4_URL}/projects/${CI_PROJECT_ID}/packages/generic/CertVault/${VERSION}/${PACKAGE_NAME}"
     - echo "Uploading to ${PACKAGE_URL}"
     - curl --header "JOB-TOKEN:${CI_JOB_TOKEN}" --upload-file server/target/*.jar "${PACKAGE_URL}"
     - echo "=========================== EXPORT VERSION TAGS ============================"
@@ -220,41 +254,80 @@ package-build:main:
     - main
 
 docker-build-and-push:
-  image: docker.m.ixdev.cn/library/docker:24-cli
+  image: docker.sparkcr.cn/library/docker:24-cli
   stage: image-build
   tags:
     - Docker
   services:
-    - name: docker.m.ixdev.cn/library/docker:24-cli
+    - name: docker.sparkcr.cn/library/docker:24-cli
   before_script:
     - echo "======================== SETUP BUILDX ENVIRONMENT =========================="
     - docker info
-    - sed -i 's#https\?://dl-cdn.alpinelinux.org/alpine#https://mirrors.cernet.edu.cn/alpine#g' /etc/apk/repositories
+    - sed -i 's#https\?://dl-cdn.alpinelinux.org/alpine#https://mirrors.aliyun.com/alpine#g' /etc/apk/repositories
     - apk update
     - apk add --no-cache git
     # 创建并使用 buildx builder
-    - docker buildx create --use --name multiarch-builder --driver docker-container --platform linux/amd64,linux/arm64,linux/arm/v5,linux/arm/v6,linux/arm/v7,linux/ppc64le,linux/riscv64,linux/s390x,linux/mips64le --bootstrap || docker buildx use multiarch-builder
+    - docker buildx create --use --name multiarch-builder --driver docker-container --platform linux/amd64,linux/arm64,linux/arm/v5,linux/arm/v6,linux/arm/v7,linux/ppc64le,linux/riscv64,linux/s390x,linux/mips64le --config "${CI_PROJECT_DIR}/docker/buildkitd.toml" --bootstrap || docker buildx use multiarch-builder
     - docker buildx inspect --bootstrap
   script:
     - echo "================================= LOAD ENV ================================="
     - env
     - echo "VERSION=$VERSION"
+    - echo "============================= SET BUILD METADATA ==========================="
+    - export IMAGE_CREATED=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+    - export IMAGE_REVISION=${CI_COMMIT_SHA}
+    - echo "IMAGE_CREATED=$IMAGE_CREATED"
+    - echo "IMAGE_VERSION=$VERSION"
+    - echo "IMAGE_REVISION=$IMAGE_REVISION"
     - echo "============================= LOGIN TO HARBOR =============================="
     - docker login -u ${USERNAME} -p ${PASSWORD} ${HARBORHOST}
     - echo "======================= BUILD AND PUSH DOCKER IMAGES ======================="
     - cd server
-    - sed -i "s/FROM eclipse-temurin:17-jre/FROM registry.gdut.edu.cn\/docker\/library\/eclipse-temurin:17-jre/g" Dockerfile
+    # - sed -i "s/FROM eclipse-temurin:25-jre/FROM registry.gdut.edu.cn\/docker\/library\/eclipse-temurin:25-jre/g" Dockerfile
     - |
       docker buildx build \
-      --platform linux/amd64,linux/arm64,linux/ppc64le,linux/riscv64,linux/s390x \
+      --platform linux/amd64,linux/arm64,linux/ppc64le,linux/s390x \
+      --build-arg IMAGE_CREATED=${IMAGE_CREATED} \
+      --build-arg IMAGE_VERSION=${VERSION} \
+      --build-arg IMAGE_REVISION=${IMAGE_REVISION} \
       --tag ${HARBORHOST}/certvault/certvault:${VERSION} \
       --tag ${HARBORHOST}/certvault/certvault:latest \
-      --cache-to type=s3,region=${MINIO_REIGON},bucket=${MINIO_BUCKET},name=docker-build-cache,endpoint_url=${MINIO_ENDPOINT_URL},use_path_style=true,access_key_id=${MINIO_ACCESS_KEY},secret_access_key=${MINIO_SECRET_KEY},mode=max \
+      --cache-to type=s3,region=${MINIO_REIGON},bucket=${MINIO_BUCKET},name=docker-build-cache,endpoint_url=${MINIO_ENDPOINT_URL},use_path_style=true,access_key_id=${MINIO_ACCESS_KEY},secret_access_key=${MINIO_SECRET_KEY},mode=max,ignore-error=true \
       --cache-from type=s3,region=${MINIO_REIGON},bucket=${MINIO_BUCKET},name=docker-build-cache,endpoint_url=${MINIO_ENDPOINT_URL},use_path_style=true,access_key_id=${MINIO_ACCESS_KEY},secret_access_key=${MINIO_SECRET_KEY} \
       --push \
       .
+    - echo "=================== ADD ANNOTATIONS TO MANIFEST LIST ======================"
+    - |
+      for tag in ${VERSION} latest; do
+        echo "Adding annotations to ${HARBORHOST}/certvault/certvault:${tag}"
+        docker buildx imagetools create --tag ${HARBORHOST}/certvault/certvault:${tag} \
+          --annotation "index:org.opencontainers.image.created=${IMAGE_CREATED}" \
+          --annotation "index:org.opencontainers.image.authors=gregPerlinLi" \
+          --annotation "index:org.opencontainers.image.url=https://github.com/gregPerlinLi/CertVault" \
+          --annotation "index:org.opencontainers.image.documentation=https://github.com/gregPerlinLi/CertVault/blob/main/README.md" \
+          --annotation "index:org.opencontainers.image.source=https://github.com/gregPerlinLi/CertVault" \
+          --annotation "index:org.opencontainers.image.version=${VERSION}" \
+          --annotation "index:org.opencontainers.image.revision=${IMAGE_REVISION}" \
+          --annotation "index:org.opencontainers.image.vendor=gregPerlinLi" \
+          --annotation "index:org.opencontainers.image.licenses=Apache License 2.0" \
+          --annotation "index:org.opencontainers.image.title=A Self-Signed SSL Certificate Issuance and Management Platform" \
+          --annotation "index:org.opencontainers.image.description=🔒⚙️CertVault —— A Self-Signed SSL Certificate Issuance and Management Platform" \
+          ${HARBORHOST}/certvault/certvault:${tag}
+      done
     - echo "============================ EXPORT IMAGE TAGS ============================="
-    - echo "VERSION=$VERSION" >> build.env
+    # The script has cd'ed into server/; artifacts are resolved from the project root.
+    - echo "VERSION=$VERSION" >> "${CI_PROJECT_DIR}/build.env"
+    # Digest of the annotated index; image-sign signs exactly this artifact.
+    # This buildx ignores --format, so parse the index digest from the plain output.
+    # Read the whole output: exiting awk early makes inspect die of SIGPIPE, which fails the job under pipefail.
+    - |
+      IMAGE_DIGEST=$(docker buildx imagetools inspect "${HARBORHOST}/certvault/certvault:${VERSION}" | awk '/^Digest:/ && !d {d=$2} END {print d}')
+      if ! echo "${IMAGE_DIGEST}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Failed to resolve image digest, got: '${IMAGE_DIGEST}'" >&2
+        exit 1
+      fi
+      echo "IMAGE_DIGEST=${IMAGE_DIGEST}" >> "${CI_PROJECT_DIR}/build.env"
+    - cat "${CI_PROJECT_DIR}/build.env"
   after_script:
     - echo "============================ CLEAN BUILD CACHE ============================="
     - docker buildx prune -a -f
@@ -265,7 +338,7 @@ docker-build-and-push:
   <<: *src-changes
 
 helm-build:
-  image: docker.m.ixdev.cn/dtzar/helm-kubectl:3.8.0
+  image: docker.sparkcr.cn/dtzar/helm-kubectl:3.8.0
   stage: image-build
   tags:
     - dev
@@ -291,7 +364,16 @@ helm-build:
     - 'sed -i "s/name: cert-vault/name: certvault-helm/g" cert-vault/Chart.yaml'
     - helm package cert-vault --version ${VERSION}
     - echo "=============================== PUSH CHARTS ================================"
-    - helm push certvault-helm-* oci://${HARBORHOST}/certvault
+    - helm push certvault-helm-* oci://${HARBORHOST}/certvault 2>&1 | tee push.log
+    # The script has cd'ed into server/helm/charts; artifacts are resolved from the project root.
+    - |
+      CHART_DIGEST=$(awk '/^Digest:/ {print $2; exit}' push.log)
+      if ! echo "${CHART_DIGEST}" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+        echo "Failed to resolve chart digest, got: '${CHART_DIGEST}'" >&2
+        exit 1
+      fi
+      echo "CHART_DIGEST=${CHART_DIGEST}" >> "${CI_PROJECT_DIR}/build.env"
+    - cat "${CI_PROJECT_DIR}/build.env"
   artifacts:
     reports:
       dotenv: build.env
@@ -308,11 +390,19 @@ release-new-version:
   script:
     - echo "================================= LOAD ENV ================================="
     - env
+    - echo "Getting Release info from GitHub ..."
+    - |
+      comments=$(curl -s \
+        -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+        -H "Accept: application/vnd.github+json" \
+        "https://api.github.com/repos/gregPerlinLi/CertVault/releases/latest" | jq '.body')
+    - formatted_comments=$(echo -e $comments | sed 's/^"//; s/"$//')
     - echo "Creating release for $VERSION"
+    - echo "Comments:\n $formatted_comments"
     - echo "Linking asset $PACKAGE_NAME -> $PACKAGE_URL"
   release:
     tag_name: "v${VERSION}"
-    description: "This is a release of version ${VERSION}."
+    description: "$formatted_comments"
     assets:
       links:
         - name: "${PACKAGE_NAME}"
@@ -323,78 +413,106 @@ release-new-version:
     - main
 
 image-sign:
-  image: docker.m.ixdev.cn/library/ubuntu:22.04
+  image: docker.sparkcr.cn/library/ubuntu:22.04
   stage: signing
   tags:
     - dev
+  needs:
+    - job: docker-build-and-push
+      artifacts: true
+    - job: helm-build
+      artifacts: true
   before_script:
-    - echo "============================ CHANGE APT MIRROR ============================="
-    - sed -i 's/http:\/\/archive.ubuntu.com/http:\/\/mirrors.gdut.edu.cn/g' /etc/apt/sources.list
-    - sed -i 's/http:\/\/security.ubuntu.com/http:\/\/mirrors.gdut.edu.cn/g' /etc/apt/sources.list
-    - apt update -y
-    - echo "======================== INSTALL REQUIRED TOOLS ============================"
-    - apt install curl jq skopeo -y
+    - |
+      # The base image has no CA bundle, so use the HTTP mirror to bootstrap.
+      cat > /etc/apt/sources.list <<'EOF'
+      deb http://mirrors.gdut.edu.cn/ubuntu/ jammy main restricted universe multiverse
+      deb http://mirrors.gdut.edu.cn/ubuntu/ jammy-updates main restricted universe multiverse
+      deb http://mirrors.gdut.edu.cn/ubuntu/ jammy-security main restricted universe multiverse
+      EOF
+    - |
+      # Only the cosign .deb is taken from Debian forky (cosign 3.x, statically
+      # linked); the pin keeps every other package on the Ubuntu base.
+      printf '%s\n' 'deb [trusted=yes] http://mirrors.gdut.edu.cn/debian forky main' \
+        > /etc/apt/sources.list.d/debian-forky.list
+      printf '%s\n' 'Package: *' 'Pin: release n=forky' 'Pin-Priority: 1' \
+        > /etc/apt/preferences.d/debian-forky
+    - apt-get update -y
+    - apt-get install -y --no-install-recommends ca-certificates
+    - cd /tmp && apt-get download -t forky cosign && dpkg -i cosign_*.deb && cd "${CI_PROJECT_DIR}"
   script:
-    - echo "================================= LOAD ENV ================================="
-    - env
-    - echo "VERSION=$VERSION"
-    - echo "============================== INSTALL COSIGN =============================="
-    - curl -fL -o cosign_1.6.0_amd64.deb --insecure "https://cn-gz-1.minio.gdutnic.com/gdutnic/public/cosign_1.6.0_amd64.deb"
-    - dpkg -i cosign_1.6.0_amd64.deb
-    - mv /usr/local/bin/cosign-linux-amd64 /usr/local/bin/cosign
-    - echo "=============================== KEY GENERATE ==============================="
-    - export COSIGN_PASSWORD=$PASSWORD
-    - cosign generate-key-pair
-    - echo "============================= LOGIN TO HARBOR =============================="
-    - cosign login -u ${USERNAME} -p ${PASSWORD} ${HARBORHOST}
-    - echo "==================== EXTRACT ARCHITECTURE DIGESTS ========================="
-    # 使用 skopeo 获取镜像 manifest 信息
     - |
-      echo "Fetching manifest for ${HARBORHOST}/certvault/certvault:latest"
-      skopeo inspect --raw docker://${HARBORHOST}/certvault/certvault:latest > manifest.json
-      
-      # 解析 manifest，提取每个架构的 digest
-      cat manifest.json | jq -r '
-        if .manifests then
-          .manifests[] | "\(.platform.architecture):\(.digest)"
-        else
-          "single-arch:\(.config.digest // "unknown")"
-        end
-      ' > arch_digests.txt
-      
-      echo "Architecture digests:"
-      cat arch_digests.txt
-    - echo "===================== SIGN EACH ARCHITECTURE IMAGE ========================"
-    # 签名 manifest list (整体镜像)
-    - echo "Signing manifest list for latest tag..."
-    - cosign sign --key cosign.key ${HARBORHOST}/certvault/certvault:latest
-    # 签名每个架构的镜像
-    - |
-      echo "Signing individual architecture images..."
-      while IFS=: read -r arch digest; do
-        if [ "$arch" != "single-arch" ] && [ -n "$digest" ]; then
-          echo "Signing $arch architecture with digest: $digest"
-          cosign sign --key cosign.key ${HARBORHOST}/certvault/certvault@${digest}
-        else
-          echo "Skipping single-arch or empty digest"
-        fi
-      done < arch_digests.txt
-    - echo "================================ CHART SIGN ================================"
-    - cosign sign --key cosign.key $HARBORHOST/certvault/certvault-helm:${VERSION}
-    - echo "========================== FIX FILE PERMISSIONS ============================"
-    - chmod 644 cosign.key cosign.pub
-    - ls -la cosign.*
-    - echo "================================ EXPORT KEY ================================"
-    - echo "The Password of the key is Harbor account's password, the key will reserved for 30 minutes."
+      set -eu
+      # Fail loudly: a green job must mean the artifacts in Harbor are signed.
+      if [ -z "${COSIGN_PRIVATE_KEY:-}" ]; then
+        echo "COSIGN_PRIVATE_KEY 未配置（或该分支不是 protected，读不到 Protected 变量），无法签名。" >&2
+        exit 1
+      fi
+
+      cosign version
+
+      # Accept the key as raw PEM (multi-line variable), base64 (single-line
+      # variable, which is what the GitLab UI handles best) or a File variable.
+      case "${COSIGN_PRIVATE_KEY}" in
+        -----BEGIN*)
+          printf '%s' "${COSIGN_PRIVATE_KEY}" > cosign.key
+          ;;
+        /*)
+          if [ ! -f "${COSIGN_PRIVATE_KEY}" ]; then
+            echo "COSIGN_PRIVATE_KEY 指向的文件不存在：${COSIGN_PRIVATE_KEY}" >&2
+            exit 1
+          fi
+          cp "${COSIGN_PRIVATE_KEY}" cosign.key
+          ;;
+        *)
+          printf '%s' "${COSIGN_PRIVATE_KEY}" | base64 -d > cosign.key
+          ;;
+      esac
+
+      if ! grep -q 'BEGIN .*PRIVATE KEY' cosign.key; then
+        echo "COSIGN_PRIVATE_KEY 格式无法识别：请使用原始 PEM、base64 或 File 变量。" >&2
+        exit 1
+      fi
+
+      chmod 600 cosign.key
+      export COSIGN_PASSWORD="${COSIGN_PASSWORD:-}"
+
+      if ! cosign public-key --key cosign.key >/dev/null 2>&1; then
+        echo "COSIGN_PRIVATE_KEY 无法被当前 cosign 解密，请检查 COSIGN_PASSWORD 和密钥格式。" >&2
+        exit 1
+      fi
+
+      printf '%s' "${PASSWORD}" | cosign login -u "${USERNAME}" --password-stdin "${HARBORHOST}"
+
+      # rekor.sigstore.dev is unreachable from the runners (this is what made
+      # the old job time out), so sign with the key only and skip the public
+      # transparency log. cosign 3 needs the signing config disabled for that,
+      # and the legacy .sig tag layout is kept so that Harbor recognises it.
+      sign() {
+        cosign sign --key cosign.key --yes \
+          --use-signing-config=false --tlog-upload=false --new-bundle-format=false \
+          "$@"
+      }
+
+      : "${IMAGE_DIGEST:?docker-build-and-push did not export IMAGE_DIGEST}"
+      echo "Signing image ${VERSION} (${IMAGE_DIGEST}) and all platform manifests"
+      sign --recursive "${HARBORHOST}/certvault/certvault@${IMAGE_DIGEST}"
+
+      : "${CHART_DIGEST:?helm-build did not export CHART_DIGEST}"
+      echo "Signing chart ${VERSION} (${CHART_DIGEST})"
+      sign "${HARBORHOST}/certvault/certvault-helm@${CHART_DIGEST}"
+
+      echo "Verifying signatures in ${HARBORHOST}"
+      cosign public-key --key cosign.key > cosign.pub
+      for ref in "${HARBORHOST}/certvault/certvault@${IMAGE_DIGEST}" \
+                 "${HARBORHOST}/certvault/certvault-helm@${CHART_DIGEST}"; do
+        cosign verify --key cosign.pub --insecure-ignore-tlog=true "${ref}" >/dev/null
+        echo "verified: ${ref}"
+      done
     - echo "VERSION=$VERSION" >> build.env
+  after_script:
+    - rm -f cosign.key cosign.pub
   artifacts:
-    paths:
-      - cosign.key
-      - cosign.pub
-      - arch_digests.txt
-      - arch_digests_versioned.txt
-      - manifest.json
-      - manifest_versioned.json
     reports:
       dotenv: build.env
     expire_in: 30 min
@@ -402,7 +520,7 @@ image-sign:
 
 helm-deploy:
   stage: deploy
-  image: docker.m.ixdev.cn/dtzar/helm-kubectl:3.8.0
+  image: docker.sparkcr.cn/dtzar/helm-kubectl:3.8.0
   tags:
     - dev
   before_script:

@@ -1,0 +1,216 @@
+package com.gregperlinli.certvault.controller;
+
+import com.gregperlinli.certvault.constant.AccountTypeConstant;
+import com.gregperlinli.certvault.domain.dto.CreateUserDTO;
+import com.gregperlinli.certvault.service.interfaces.IUserService;
+import jakarta.annotation.Resource;
+import jakarta.servlet.http.Cookie;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockHttpServletResponse;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.util.List;
+import java.util.UUID;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+
+/**
+ * Authentication integration tests: login, refresh token rotation, logout and API tokens
+ *
+ * @author gregPerlinLi
+ */
+@SpringBootTest
+@ActiveProfiles("ci")
+class AuthControllerTest {
+
+    private static final ObjectMapper MAPPER = new ObjectMapper();
+
+    private static final String PASSWORD = "Passw0rd!";
+
+    @Resource
+    WebApplicationContext context;
+
+    @Resource
+    IUserService userService;
+
+    @Resource
+    com.gregperlinli.certvault.config.properties.AuthProperties authProperties;
+
+    private MockMvc mvc;
+
+    private String username;
+
+    @BeforeEach
+    void setUp() throws Exception {
+        mvc = MockMvcBuilders.webAppContextSetup(context).apply(springSecurity()).build();
+        username = "u" + UUID.randomUUID().toString().substring(0, 8);
+        userService.createUsers(List.of(new CreateUserDTO(username, "Test User", username + "@test.example",
+                PASSWORD, AccountTypeConstant.USER.getAccountType())));
+    }
+
+    private MockHttpServletResponse login(String account, String password) throws Exception {
+        return mvc.perform(post("/api/v1/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) CertVaultCLI/3.0.0")
+                        .content(MAPPER.writeValueAsString(java.util.Map.of("username", account, "password", password))))
+                .andReturn().getResponse();
+    }
+
+    private static JsonNode json(MockHttpServletResponse response) throws Exception {
+        return MAPPER.readTree(response.getContentAsString());
+    }
+
+    private Cookie refreshCookie(MockHttpServletResponse response) {
+        Cookie cookie = response.getCookie(authProperties.getRefreshToken().getCookieName());
+        assertNotNull(cookie, "refresh token cookie");
+        assertTrue(cookie.isHttpOnly());
+        return cookie;
+    }
+
+    private MockHttpServletResponse get(String uri, String token) throws Exception {
+        var req = org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get(uri);
+        if ( token != null ) {
+            req.header("Authorization", "Bearer " + token);
+        }
+        return mvc.perform(req).andReturn().getResponse();
+    }
+
+    @Test
+    void loginFailsWithWrongPassword() throws Exception {
+        JsonNode body = json(login(username, "wrong"));
+        assertEquals(444, body.get("code").asInt());
+    }
+
+    @Test
+    void protectedEndpointRequiresToken() throws Exception {
+        MockHttpServletResponse resp = get("/api/v1/user/profile", null);
+        assertEquals(401, resp.getStatus());
+        assertEquals(401, json(resp).get("code").asInt());
+
+        resp = get("/api/v1/user/profile", "not-a-jwt");
+        assertEquals(401, resp.getStatus());
+    }
+
+    @Test
+    void loginRefreshLogout() throws Exception {
+        MockHttpServletResponse loginResp = login(username, PASSWORD);
+        JsonNode body = json(loginResp);
+        assertEquals(200, body.get("code").asInt());
+        String accessToken = body.at("/data/accessToken").asString();
+        assertEquals(username, body.at("/data/profile/username").asString());
+        Cookie refresh = refreshCookie(loginResp);
+
+        // Access token works
+        JsonNode profile = json(get("/api/v1/user/profile", accessToken));
+        assertEquals(username, profile.at("/data/username").asString());
+
+        // Role guard
+        assertEquals(403, get("/api/v1/admin/users", accessToken).getStatus());
+
+        // Current session is flagged
+        JsonNode sessions = json(get("/api/v1/user/session", accessToken));
+        assertTrue(sessions.at("/data/list/0/isCurrentSession").asBoolean());
+        assertEquals("CertVaultCLI", sessions.at("/data/list/0/browser").asString());
+
+        // Refresh rotates the token
+        MockHttpServletResponse refreshResp = mvc.perform(post("/api/v1/auth/refresh").cookie(refresh))
+                .andReturn().getResponse();
+        assertEquals(200, json(refreshResp).get("code").asInt());
+        Cookie rotated = refreshCookie(refreshResp);
+        assertNotEquals(refresh.getValue(), rotated.getValue());
+        String newAccessToken = json(refreshResp).at("/data/accessToken").asString();
+
+        // Logout ends the session: both access token and refresh token are rejected
+        MockHttpServletResponse logoutResp = mvc.perform(delete("/api/v1/auth/logout")
+                        .header("Authorization", "Bearer " + newAccessToken))
+                .andReturn().getResponse();
+        assertEquals(200, json(logoutResp).get("code").asInt());
+        assertEquals(401, get("/api/v1/user/profile", newAccessToken).getStatus());
+        assertEquals(401, get("/api/v1/user/profile", accessToken).getStatus());
+        MockHttpServletResponse afterLogout = mvc.perform(post("/api/v1/auth/refresh").cookie(rotated))
+                .andReturn().getResponse();
+        assertEquals(401, afterLogout.getStatus());
+    }
+
+    @Test
+    void refreshTokenReuseRevokesSession() throws Exception {
+        var grace = authProperties.getRefreshToken();
+        MockHttpServletResponse loginResp = login(username, PASSWORD);
+        Cookie original = refreshCookie(loginResp);
+        String accessToken = json(loginResp).at("/data/accessToken").asString();
+
+        Cookie rotated = refreshCookie(mvc.perform(post("/api/v1/auth/refresh").cookie(original))
+                .andReturn().getResponse());
+
+        // Replaying the rotated-out token after the grace period revokes the whole session
+        var saved = grace.getReuseGrace();
+        grace.setReuseGrace(java.time.Duration.ZERO);
+        try {
+            Thread.sleep(20);
+            assertEquals(401, mvc.perform(post("/api/v1/auth/refresh").cookie(original))
+                    .andReturn().getResponse().getStatus());
+        } finally {
+            grace.setReuseGrace(saved);
+        }
+        assertEquals(401, mvc.perform(post("/api/v1/auth/refresh").cookie(rotated))
+                .andReturn().getResponse().getStatus());
+        assertEquals(401, get("/api/v1/user/profile", accessToken).getStatus());
+    }
+
+    @Test
+    void apiTokenLifecycle() throws Exception {
+        String accessToken = json(login(username, PASSWORD)).at("/data/accessToken").asString();
+
+        // A plain user cannot request the admin scope
+        JsonNode denied = json(mvc.perform(post("/api/v1/user/token")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"ci\",\"scopes\":[\"read\",\"admin\"]}"))
+                .andReturn().getResponse());
+        assertEquals(403, denied.get("code").asInt());
+
+        JsonNode created = json(mvc.perform(post("/api/v1/user/token")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"name\":\"ci\",\"scopes\":[\"read\"],\"expiresInDays\":30}"))
+                .andReturn().getResponse());
+        assertEquals(200, created.get("code").asInt());
+        String apiToken = created.at("/data/token").asString();
+        String uuid = created.at("/data/info/uuid").asString();
+        assertTrue(apiToken.startsWith("cvt_"));
+
+        // Read access works
+        assertEquals(username, json(get("/api/v1/user/profile", apiToken)).at("/data/username").asString());
+        // Write access is denied for a read-only token
+        MockHttpServletResponse write = mvc.perform(patch("/api/v1/user/profile")
+                        .header("Authorization", "Bearer " + apiToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"displayName\":\"x\"}"))
+                .andReturn().getResponse();
+        assertEquals(403, write.getStatus());
+        // API tokens cannot manage API tokens
+        assertEquals(403, get("/api/v1/user/token", apiToken).getStatus());
+
+        // List shows last used time but never the token
+        JsonNode list = json(get("/api/v1/user/token", accessToken));
+        assertEquals(uuid, list.at("/data/list/0/uuid").asString());
+        assertFalse(list.at("/data/list/0/lastUsedAt").isNull());
+        assertFalse(list.toString().contains(apiToken));
+
+        // Revoke
+        assertEquals(200, json(mvc.perform(delete("/api/v1/user/token/" + uuid)
+                        .header("Authorization", "Bearer " + accessToken))
+                .andReturn().getResponse()).get("code").asInt());
+        assertEquals(401, get("/api/v1/user/profile", apiToken).getStatus());
+    }
+}

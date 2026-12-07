@@ -16,6 +16,7 @@ const { variant, data } = defineProps<{
 }>();
 
 /* Services */
+const { t, fmtDate } = useI18n();
 const { success, info, error, remove } = useNotify();
 
 /* Reactive */
@@ -26,20 +27,23 @@ const expiry = ref(30);
 const renewCertFn = computed(() =>
   variant === "ca" ? renewCaCert : renewSslCert
 );
+const presets = computed(() =>
+  variant === "ca" ? [365, 1825, 3650] : [30, 90, 365]
+);
+const newEnd = computed(() => fmtDate(Date.now() + expiry.value * 86_400_000));
 
 /* Actions */
 const onSubmit = async () => {
-  // Try to renew
   busy.value = true;
-  const msg = info("Requesting");
+  const msg = info(t("renew.progress"));
   try {
     await renewCertFn.value({ uuid: data!.uuid, expiry: expiry.value });
 
     emits("success");
     visible.value = false;
-    success("Successfully renewed");
+    success(t("renew.done"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Renew");
+    error((err as Error).message, t("renew.failed"));
   }
 
   remove(msg);
@@ -56,42 +60,67 @@ watch(visible, () => {
 </script>
 
 <template>
-  <Dialog
+  <GlassDialog
     v-model:visible="visible"
-    :closable="false"
-    :header="
-      variant === 'ca' ? 'Renew CA Certificate' : 'Renew SSL Certificate'
-    "
-    modal>
-    <form @submit.prevent="onSubmit">
-      <section class="flex flex-col gap-1 my-2">
-        <label for="expiry" required>New Expiry</label>
+    icon="pi-sync"
+    width="28rem"
+    :closable="!busy"
+    :subtitle="data?.comment"
+    :title="variant === 'ca' ? t('renew.titleCa') : t('renew.titleSsl')">
+    <form
+      id="renew-form"
+      class="flex flex-col gap-4"
+      @submit.prevent="onSubmit">
+      <div
+        class="flex gap-4 items-center justify-between num text-sm well px-4 py-3">
+        <span class="text-ink-muted">{{ t("info.notAfter") }}</span>
+        <span class="flex gap-2 items-center">
+          <span class="line-through text-ink-faint">{{
+            fmtDate(data?.notAfter)
+          }}</span>
+          <i class="pi pi-arrow-right text-accent text-xs"></i>
+          <span class="font-semibold text-ink">{{ newEnd }}</span>
+        </span>
+      </div>
+      <Field
+        for="renew-expiry"
+        required
+        :hint="t('renew.hint')"
+        :label="t('renew.label')">
         <InputNumber
           v-model="expiry"
-          input-id="expiry"
-          name="expiry"
-          size="small"
-          suffix=" day(s)"
+          input-id="renew-expiry"
           :max="variant === 'ca' ? 7300 : 365"
           :min="1"
+          :suffix="t('common.daysSuffix')"
           required
           show-buttons />
-      </section>
-      <div class="flex justify-end gap-2 mt-4">
+      </Field>
+      <div class="flex flex-wrap gap-2">
         <Button
-          label="Cancel"
-          severity="secondary"
+          v-for="p in presets"
+          :key="p"
           size="small"
-          type="button"
-          :disabled="busy"
-          @click="visible = false"></Button>
-        <Button
-          label="Renew"
-          size="small"
-          type="submit"
-          :disabled="busy"
-          :loading="busy"></Button>
+          :label="t('common.days', { n: p })"
+          :severity="expiry === p ? 'primary' : 'secondary'"
+          :variant="expiry === p ? undefined : 'outlined'"
+          rounded
+          @click="expiry = p"></Button>
       </div>
     </form>
-  </Dialog>
+    <template #footer>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busy"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        form="renew-form"
+        icon="pi pi-sync"
+        type="submit"
+        :label="t('renew.submit')"
+        :loading="busy"></Button>
+    </template>
+  </GlassDialog>
 </template>

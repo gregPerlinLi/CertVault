@@ -81,10 +81,9 @@ This platform is ideal for organizations needing centralized certificate managem
 - **TypeScript** typed development
 
 ### 🖥️ Backend
-- **Java 17** + **Spring Boot 3**
+- **Java 25** + **Spring Boot 4**
 - **MyBatis-Plus** ORM framework
 - **Druid** database connection pool
-- **Redis** caching service
 - **Helm Chart** Kubernetes deployment
 
 ### 📦 Others
@@ -105,7 +104,7 @@ This platform is ideal for organizations needing centralized certificate managem
 ```bash
 git clone https://github.com/gregPerlinLi/CertVault.git
 cd docker-compose
-docker compose -f docker-compose-with-postgres-redis.yml up -d
+docker compose -f docker-compose-with-postgres.yml up -d
 ```
 
 ## 📚 Guidance

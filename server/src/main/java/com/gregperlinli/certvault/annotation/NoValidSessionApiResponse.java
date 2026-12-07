@@ -21,14 +21,14 @@ import java.lang.annotation.Target;
  */
 @ApiResponse(
         responseCode = "401",
-        description = "No valid session found.",
+        description = "Authentication required.",
         content = @Content(
                 schema = @Schema(implementation = ResultVO.NullResult.class),
                 examples = {@ExampleObject(value =
                         """
                         {
                             "code": 401,
-                            "msg": "No valid session found.",
+                            "msg": "Authentication required.",
                             "data": null,
                             "timestamp": "2025-04-04T16:16:02+08:00"
                         }

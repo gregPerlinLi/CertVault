@@ -1,60 +1,52 @@
 package com.gregperlinli.certvault.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.gregperlinli.certvault.constant.AccountTypeConstant;
+import com.gregperlinli.certvault.config.properties.AuthProperties;
+import com.gregperlinli.certvault.config.properties.OidcProperties;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
-import com.gregperlinli.certvault.domain.dto.CreateUserDTO;
-import com.gregperlinli.certvault.domain.dto.UserProfileDTO;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
-import com.gregperlinli.certvault.security.SessionAuthFilter;
-import com.gregperlinli.certvault.service.interfaces.IUserService;
-import com.gregperlinli.certvault.utils.AuthUtils;
-import io.jsonwebtoken.io.IOException;
-import jakarta.annotation.Resource;
-import jakarta.servlet.ServletException;
+import com.gregperlinli.certvault.security.AccessTokenService;
+import com.gregperlinli.certvault.security.BearerTokenAuthenticationFilter;
+import com.gregperlinli.certvault.security.DefaultUserNameAttributes;
+import com.gregperlinli.certvault.security.OAuth2LoginHandlers;
+import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpMethod;
-import org.springframework.security.access.AccessDeniedException;
+import org.springframework.http.MediaType;
 import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.Authentication;
-import org.springframework.security.core.AuthenticationException;
-import org.springframework.security.core.GrantedAuthority;
-import org.springframework.security.core.authority.AuthorityUtils;
-import org.springframework.security.core.authority.SimpleGrantedAuthority;
-import org.springframework.security.core.authority.mapping.GrantedAuthoritiesMapper;
-import org.springframework.security.core.session.SessionRegistry;
-import org.springframework.security.core.session.SessionRegistryImpl;
-import org.springframework.security.oauth2.client.userinfo.DefaultOAuth2UserService;
-import org.springframework.security.oauth2.client.userinfo.OAuth2UserRequest;
-import org.springframework.security.oauth2.client.userinfo.OAuth2UserService;
-import org.springframework.security.oauth2.core.user.DefaultOAuth2User;
-import org.springframework.security.oauth2.core.user.OAuth2User;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.web.AuthenticationEntryPoint;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.access.AccessDeniedHandler;
-import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.authentication.session.SessionAuthenticationException;
-import org.springframework.stereotype.Component;
+import org.springframework.security.web.authentication.logout.LogoutFilter;
+import org.springframework.web.cors.CorsConfiguration;
+import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+import tools.jackson.databind.ObjectMapper;
 
-import java.util.ArrayList;
+import java.io.IOException;
 import java.util.List;
-import java.util.Map;
 
 /**
- * Spring Security Config
+ * Web Security Configuration
+ * <p>
+ * Stateless: requests are authenticated with {@code Authorization: Bearer <token>}, where the token is
+ * a JWT access token (web UI) or an API token (CLI / automation). The HTTP session is only used
+ * transiently during the OIDC authorization code flow.
  *
  * @author gregPerlinLi
- * @version 1.0.0
+ * @version 3.0.0
  * @className {@code WebSecurityConfig}
- * @date 2025/3/10 16:15
+ * @date 2025/3/3
  */
 @EnableMethodSecurity
 @EnableWebSecurity
@@ -62,166 +54,113 @@ import java.util.Map;
 @Slf4j
 public class WebSecurityConfig {
 
-// Deprecated: Old login verification method with traditional session.
-//    @Bean
-//    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
-//        // 允许所有请求通过
-//        http
-//                .authorizeHttpRequests(authorize ->
-//                        authorize.anyRequest().permitAll() // 全局开放所有路径
-//                )
-//                .csrf(AbstractHttpConfigurer::disable);
-//
-//        return http.build();
-//    }
+    public static final String OAUTH_CALLBACK_BASE_URI = "/api/v1/auth/oauth/callback/*";
 
-    @Resource
-    IUserService userService;
+    private static final ObjectMapper MAPPER = new ObjectMapper();
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http,
+                                                   JwtDecoder jwtDecoder,
+                                                   AccessTokenService accessTokenService,
+                                                   IApiTokenService apiTokenService,
+                                                   OAuth2LoginHandlers oauth2LoginHandlers,
+                                                   OidcProperties oidcProperties,
+                                                   AuthProperties authProperties) throws Exception {
+        AuthenticationEntryPoint entryPoint = WebSecurityConfig::writeUnauthorized;
+        AccessDeniedHandler accessDeniedHandler = WebSecurityConfig::writeForbidden;
+        boolean oidcEnabled = oidcProperties.isEnabled();
+
+        List<String> origins = authProperties.getCors().getAllowedOrigins();
+        if ( origins == null || origins.isEmpty() ) {
+            http.cors(AbstractHttpConfigurer::disable);
+        } else {
+            http.cors(cors -> cors.configurationSource(corsConfigurationSource(origins)));
+        }
+
         http
-                .cors(AbstractHttpConfigurer::disable)
                 .csrf(AbstractHttpConfigurer::disable)
-                .sessionManagement(sess -> {
-                    sess.sessionCreationPolicy(SessionCreationPolicy.NEVER);
-                    sess.sessionFixation().none();
-                    sess.maximumSessions(3);
-                })
-                .authorizeHttpRequests(auth -> {
-                    auth
-                            .requestMatchers(HttpMethod.OPTIONS).permitAll()
-//                            .requestMatchers("/api/*/superadmin/**").hasRole("SUPERADMIN")
-//                            .requestMatchers("/api/*/admin/**").hasAnyRole("ADMIN", "SUPERADMIN")
-//                            .requestMatchers("/api/*/user/**").hasAnyRole("USER", "ADMIN", "SUPERADMIN")
-                            .anyRequest().permitAll();
-                })
-                .oauth2Login(oauth2 -> oauth2
-                        .loginPage("/api/v1/auth/oauth/login")
-                        .defaultSuccessUrl("/api/v1/auth/oauth/success")
-                        .failureUrl("/api/v1/auth/oauth/failure")
-                        .userInfoEndpoint(userInfo -> userInfo
-                                .userAuthoritiesMapper(this.userAuthoritiesMapper())
-                        )
+                .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(HttpMethod.OPTIONS).permitAll()
+                        .requestMatchers("/oauth2/**", "/api/v1/auth/oauth/callback/**")
+                            .access((authentication, context) ->
+                                    new org.springframework.security.authorization.AuthorizationDecision(oidcEnabled))
+                        // Managing credentials and sessions requires an interactive login, not an API token
+                        .requestMatchers("/api/*/user/token/**", "/api/*/user/token",
+                                "/api/*/superadmin/token/**", "/api/*/superadmin/token",
+                                "/api/*/user/session/**", "/api/*/user/logout")
+                            .hasAuthority(BearerTokenAuthenticationFilter.SESSION_AUTHORITY)
+                        .requestMatchers(HttpMethod.PATCH, "/api/*/user/profile")
+                            .hasAuthority(BearerTokenAuthenticationFilter.SESSION_AUTHORITY)
+                        .requestMatchers("/api/*/superadmin/**").hasRole("SUPERADMIN")
+                        .requestMatchers("/api/*/admin/**").hasAnyRole("ADMIN", "SUPERADMIN")
+                        .requestMatchers("/api/*/user/**").hasAnyRole("USER", "ADMIN", "SUPERADMIN")
+                        .anyRequest().permitAll()
                 )
-                // 异常处理配置
-                .exceptionHandling(exceptionHandling -> {
-                    exceptionHandling
-                            .authenticationEntryPoint(new CustomAuthenticationEntryPoint())
-                            .accessDeniedHandler(new CustomAccessDeniedHandler());
-                })
-                // 添加自定义过滤器
-                .addFilterAfter(sessionAuthFilter(), UsernamePasswordAuthenticationFilter.class)
-                // 禁用内置认证
+                .oauth2Login(oauth2 -> oauth2
+                        .loginPage("/")
+                        .redirectionEndpoint(endpoint -> endpoint.baseUri(OAUTH_CALLBACK_BASE_URI))
+                        .userInfoEndpoint(userInfo -> userInfo
+                                .oidcUserService(DefaultUserNameAttributes.oidcUserService())
+                                .userService(DefaultUserNameAttributes.oauth2UserService()))
+                        .successHandler(oauth2LoginHandlers)
+                        .failureHandler(oauth2LoginHandlers)
+                )
+                .exceptionHandling(exceptionHandling -> exceptionHandling
+                        .defaultAuthenticationEntryPointFor(entryPoint, request -> true)
+                        .accessDeniedHandler(accessDeniedHandler)
+                )
+                .addFilterBefore(
+                        new BearerTokenAuthenticationFilter(jwtDecoder, accessTokenService, apiTokenService,
+                                entryPoint, accessDeniedHandler),
+                        LogoutFilter.class
+                )
+                .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
-                .logout(AbstractHttpConfigurer::disable);
+                .logout(AbstractHttpConfigurer::disable)
+                .anonymous(anonymous -> {});
 
         return http.build();
     }
 
-    @Bean
-    public SessionAuthFilter sessionAuthFilter() {
-        return new SessionAuthFilter();
+    private static UrlBasedCorsConfigurationSource corsConfigurationSource(List<String> origins) {
+        CorsConfiguration config = new CorsConfiguration();
+        config.setAllowedOriginPatterns(origins);
+        config.setAllowedMethods(List.of("GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"));
+        config.setAllowedHeaders(List.of("*"));
+        config.setAllowCredentials(true);
+        config.setMaxAge(3600L);
+        UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
+        source.registerCorsConfiguration("/api/**", config);
+        return source;
     }
 
-//    @Bean
-//    public OAuth2UserService<OAuth2UserRequest, OAuth2User> oauth2UserService() {
-//        DefaultOAuth2UserService delegate = new DefaultOAuth2UserService();
-//        return request -> {
-//            OAuth2User oAuth2User = delegate.loadUser(request);
-//
-//            String clientName = request.getClientRegistration().getClientName();
-//            if ("oidc".equals(clientName)) {
-//                try {
-//                    return processOidcUser(oAuth2User);
-//                } catch (Exception e) {
-//                    throw new RuntimeException(e);
-//                }
-//            }
-//
-//            return oAuth2User;
-//        };
-//    }
+    private static void writeUnauthorized(HttpServletRequest request, HttpServletResponse response,
+                                          org.springframework.security.core.AuthenticationException e) throws IOException {
+        log.debug("Unauthenticated request {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        String msg = e instanceof org.springframework.security.authentication.BadCredentialsException
+                ? e.getMessage() : "Authentication required.";
+        write(response, HttpServletResponse.SC_UNAUTHORIZED, ResultStatusCodeConstant.UNAUTHORIZED.getResultCode(), msg);
+    }
 
-    private OAuth2User processOidcUser(OAuth2User oAuth2User) throws Exception {
-        Map<String, Object> attributes = oAuth2User.getAttributes();
-        String email = (String) attributes.get("email");
+    private static void writeForbidden(HttpServletRequest request, HttpServletResponse response,
+                                       org.springframework.security.access.AccessDeniedException e) throws IOException {
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        log.warn("User [{}] denied access to {} {}: {}",
+                authentication != null ? authentication.getName() : "anonymous",
+                request.getMethod(), request.getRequestURI(), e.getMessage());
+        write(response, HttpServletResponse.SC_FORBIDDEN, ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "Insufficient privileges.");
+    }
 
-        // 查找用户，如果不存在则创建
-        UserProfileDTO userProfileDTO = userService.findByEmail(email);
-        if ( userProfileDTO == null ) {
-            userService.createUser(new CreateUserDTO((String) attributes.get("preferred_username"),
-                    (String) attributes.get("name"),
-                    email,
-                    null,
-                    AccountTypeConstant.USER.getAccountType()));
+    private static void write(HttpServletResponse response, int status, int code, String msg) throws IOException {
+        if ( response.isCommitted() ) {
+            return;
         }
-
-        List<GrantedAuthority> authorities = AuthorityUtils.createAuthorityList("ROLE_" + AuthUtils.roleIdToRoleName(userProfileDTO.getRole()));
-        return new DefaultOAuth2User(authorities, attributes, "email");
+        response.setStatus(status);
+        response.setContentType(MediaType.APPLICATION_JSON_VALUE);
+        response.setCharacterEncoding("UTF-8");
+        response.getWriter().write(MAPPER.writeValueAsString(new ResultVO<Void>(code, msg)));
     }
-
-    private void successHandler(HttpServletRequest request, HttpServletResponse response, Authentication authentication) throws IOException, ServletException, java.io.IOException {
-
-        OAuth2User oAuth2User = (OAuth2User) authentication.getPrincipal();
-        String email = (String) oAuth2User.getAttributes().get("email");
-
-        // 设置session
-        request.getSession().setAttribute("account", userService.findByEmail(email));
-
-        // 重定向到主页
-        response.sendRedirect("/");
-    }
-
-    @Component
-    static class CustomAuthenticationEntryPoint implements AuthenticationEntryPoint {
-        @Override
-        public void commence(HttpServletRequest request,
-                             HttpServletResponse response,
-                             AuthenticationException authException) throws IOException, java.io.IOException {
-            log.warn("Unauthenticated request URI: {}", request.getRequestURI());
-            response.setContentType("application/json");
-            if ( authException instanceof SessionAuthenticationException) {
-                response.getWriter().write(new ObjectMapper().writeValueAsString(new ResultVO<Void>(ResultStatusCodeConstant.UNAUTHORIZED.getResultCode(), "Exceeds the maximum allowed number of sessions.")));
-            }
-            response.getWriter().write(new ObjectMapper().writeValueAsString(new ResultVO<Void>(ResultStatusCodeConstant.UNAUTHORIZED.getResultCode(), "No valid session found.")));
-        }
-    }
-
-    @Component
-    static class CustomAccessDeniedHandler implements AccessDeniedHandler {
-        @Override
-        public void handle(HttpServletRequest request,
-                           HttpServletResponse response,
-                           AccessDeniedException accessDeniedException) throws java.io.IOException, ServletException {
-            log.warn("User [{}|{}] try to access unauthorized URI: {}",
-                    ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
-                    AuthUtils.roleIdToRoleName(((UserProfileDTO) request.getSession().getAttribute("account")).getRole()),
-                    request.getRequestURI());
-            response.setContentType("application/json");
-            response.getWriter().write(new ObjectMapper().writeValueAsString(new ResultVO<Void>(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "Insufficient privileges.")));
-        }
-    }
-
-    @Bean
-    public GrantedAuthoritiesMapper userAuthoritiesMapper() {
-        return authorities -> {
-            List<GrantedAuthority> mappedAuthorities = new ArrayList<>();
-            authorities.forEach(authority -> {
-                if (authority.getAuthority().startsWith("ROLE_")) {
-                    mappedAuthorities.add(authority);
-                } else {
-                    mappedAuthorities.add(new SimpleGrantedAuthority("ROLE_USER"));
-                }
-            });
-            return mappedAuthorities;
-        };
-    }
-
-    @Bean
-    public SessionRegistry sessionRegistry() {
-        return new SessionRegistryImpl();
-    }
-
 }

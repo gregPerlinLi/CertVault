@@ -7,12 +7,12 @@
   // 配置要使用的功能
   "features": {
     "ghcr.io/devcontainers/features/java:1": {
-      "version": "17",
+      "version": "25",
       "installMaven": "true",
       "mavenVersion": "3.9"
     },
     "ghcr.io/devcontainers/features/node:1": {
-      "version": "22",
+      "version": "26",
       "nodeGypDependencies": true
     },
     "ghcr.io/devcontainers/features/git:1": {
@@ -97,8 +97,7 @@
     1888,  // Backend business port
     1999,  // Backend management port
     5173,  // Frontend dev server
-    5432,  // PostgreSQL
-    6379   // Redis
+    5432   // PostgreSQL
   ],
 
   "portsAttributes": {
@@ -116,10 +115,6 @@
     },
     "5432": {
       "label": "PostgreSQL",
-      "onAutoForward": "silent"
-    },
-    "6379": {
-      "label": "Redis",
       "onAutoForward": "silent"
     }
   },

@@ -1,126 +1,236 @@
 <script setup lang="ts">
+import { updateProfile } from "@api/user/user";
+
 /* Services */
-const { warn } = useNotify();
+const { t } = useI18n();
+const { success, info, warn, error, remove } = useNotify();
 
 /* Stores */
-const { username, displayName, email, displayRole, getRoleClass } =
-  useUserStore();
+const {
+  username,
+  displayName,
+  email,
+  displayRole,
+  getRoleClass,
+  isPasswdInit
+} = useUserStore();
 
 /* Reactive */
-const newPassword = ref("");
-const newPasswordInvalid = ref(false);
+const passwd = reactive({
+  old: "",
+  new: "",
+  oldInvalid: false,
+  newInvalid: false,
+  busy: false
+});
 
 const dialog = reactive({
   editDispName: false,
-  editEmail: false,
-  editPasswd: false
+  editEmail: false
 });
 
+/* Computed */
+const initials = computed(() =>
+  (displayName.value ?? username.value ?? "?").trim().slice(0, 1).toUpperCase()
+);
+
 /* Action */
-const onSubmitNewPassword = () => {
-  if (newPassword.value.length === 0) {
-    newPasswordInvalid.value = true;
-    warn("New password is required");
+const onSubmitNewPassword = async () => {
+  passwd.oldInvalid = isPasswdInit.value === true && passwd.old.length === 0;
+  passwd.newInvalid = passwd.new.length === 0;
+  if (passwd.oldInvalid) {
+    warn(t("profile.oldRequired"));
     return;
   }
-  dialog.editPasswd = true;
+  if (passwd.newInvalid) {
+    warn(t("profile.passwordRequired"));
+    return;
+  }
+
+  passwd.busy = true;
+  const msg = info(t("profile.progress"));
+  try {
+    await updateProfile({ oldPassword: passwd.old, newPassword: passwd.new });
+    passwd.old = "";
+    passwd.new = "";
+    isPasswdInit.value = true;
+    success(t("profile.passwordDone"));
+  } catch (err: unknown) {
+    error((err as Error).message, t("profile.failed"));
+  }
+  remove(msg);
+  passwd.busy = false;
 };
 </script>
 
 <template>
-  <!-- Header -->
-  <Breadcrumb
-    :home="{ icon: 'pi pi-home' }"
-    :model="[
-      {
-        label: 'My Account',
-        icon: 'pi pi-user'
-      },
-      {
-        label: 'Profile',
-        icon: 'pi pi-user-edit'
-      }
-    ]">
-    <template #item="{ item }">
-      <div class="flex gap-2 items-center">
-        <span :class="item.icon"></span>
-        <span>{{ item.label }}</span>
+  <div
+    class="gap-4 grid grid-cols-1 max-w-4xl xl:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+    <!-- Identity -->
+    <Island class="rise" :title="t('profile.identity')">
+      <div class="flex gap-4 items-center mb-5">
+        <span class="avatar" aria-hidden="true">{{ initials }}</span>
+        <div class="flex flex-col min-w-0">
+          <p class="font-semibold text-ink text-xl tracking-tight truncate">
+            {{ displayName }}
+          </p>
+          <p
+            class="font-semibold text-sm"
+            :class="getRoleClass() ?? 'text-ink-muted'">
+            {{ displayRole }}
+          </p>
+        </div>
       </div>
-    </template>
-  </Breadcrumb>
+      <dl class="divide-hairline divide-y">
+        <div class="row">
+          <dt>{{ t("profile.username") }}</dt>
+          <dd class="font-code">{{ username }}</dd>
+        </div>
+        <div class="row">
+          <dt>{{ t("profile.displayName") }}</dt>
+          <dd>
+            <span class="truncate">{{ displayName }}</span>
+            <Button
+              icon="pi pi-pen-to-square"
+              severity="secondary"
+              size="small"
+              variant="text"
+              rounded
+              :aria-label="t('profile.editName')"
+              @click="dialog.editDispName = true"></Button>
+          </dd>
+        </div>
+        <div class="row">
+          <dt>{{ t("profile.email") }}</dt>
+          <dd>
+            <span class="truncate">{{ email }}</span>
+            <Button
+              icon="pi pi-pen-to-square"
+              severity="secondary"
+              size="small"
+              variant="text"
+              rounded
+              :aria-label="t('profile.editEmail')"
+              @click="dialog.editEmail = true"></Button>
+          </dd>
+        </div>
+      </dl>
+    </Island>
 
-  <!-- Main -->
-  <section>
-    <h2>Username</h2>
-    <p>{{ username }}</p>
-  </section>
-  <section>
-    <h2>Display Name</h2>
-    <p>
-      {{ displayName }}
-      <Button
-        icon="pi pi-pen-to-square"
-        severity="help"
-        size="small"
-        type="button"
-        variant="text"
-        @click="dialog.editDispName = true"></Button>
-    </p>
-  </section>
-  <section>
-    <h2>Email</h2>
-    <p>
-      {{ email }}
-      <Button
-        icon="pi pi-pen-to-square"
-        severity="help"
-        size="small"
-        type="button"
-        variant="text"
-        @click="dialog.editEmail = true"></Button>
-    </p>
-  </section>
-  <section>
-    <h2>Role</h2>
-    <p :class="getRoleClass()">{{ displayRole }}</p>
-  </section>
-  <section>
-    <h2>New Password</h2>
-    <form
-      class="flex gap-2 items-center mt-1"
-      @submit.prevent="onSubmitNewPassword">
-      <Password
-        v-model:model-value="newPassword"
-        size="small"
-        :invalid="newPasswordInvalid"
-        @focus="newPasswordInvalid = false" />
-      <Button
-        icon="pi pi-check"
-        severity="help"
-        size="small"
-        type="submit"
-        variant="text"></Button>
-    </form>
-  </section>
+    <!-- Password -->
+    <Island
+      class="rise self-start"
+      style="--i: 1"
+      :description="
+        isPasswdInit === false
+          ? t('profile.passwordInitHint')
+          : t('profile.passwordHint')
+      "
+      :title="t('profile.passwordTitle')">
+      <form class="flex flex-col gap-3" @submit.prevent="onSubmitNewPassword">
+        <!-- Lets password managers pair the credentials with this account -->
+        <input
+          autocomplete="username"
+          class="sr-only"
+          name="username"
+          tabindex="-1"
+          type="text"
+          :value="username ?? ''"
+          aria-hidden="true"
+          readonly />
+        <Field
+          v-if="isPasswdInit !== false"
+          for="profile-old-passwd"
+          required
+          :label="t('profile.oldPassword')">
+          <Password
+            v-model="passwd.old"
+            input-class="w-full"
+            input-id="profile-old-passwd"
+            :disabled="passwd.busy"
+            :feedback="false"
+            :input-props="{ autocomplete: 'current-password' }"
+            :invalid="passwd.oldInvalid"
+            @focus="passwd.oldInvalid = false"
+            toggle-mask />
+        </Field>
+        <Field
+          for="profile-new-passwd"
+          required
+          :label="t('profile.newPassword')">
+          <Password
+            v-model="passwd.new"
+            input-class="w-full"
+            input-id="profile-new-passwd"
+            :disabled="passwd.busy"
+            :input-props="{ autocomplete: 'new-password' }"
+            :invalid="passwd.newInvalid"
+            @focus="passwd.newInvalid = false"
+            toggle-mask />
+        </Field>
+        <Button
+          class="self-end"
+          icon="pi pi-check"
+          type="submit"
+          :label="
+            isPasswdInit === false
+              ? t('profile.confirmInit')
+              : t('profile.setPassword')
+          "
+          :loading="passwd.busy"></Button>
+      </form>
+    </Island>
+  </div>
 
   <!-- Dialogs -->
   <EditDispNameDlg
     v-model:visible="dialog.editDispName"
     :value="displayName ?? ''" />
   <EditEmailDlg v-model:visible="dialog.editEmail" :value="email ?? ''" />
-  <EditPasswdDlg
-    v-model:visible="dialog.editPasswd"
-    v-model:new-password="newPassword" />
 </template>
 
 <style scoped>
-@import "tailwindcss";
-
-section {
-  @apply my-4;
-
-  h2 {
-    @apply font-bold text-xl;
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 20px;
+  font-size: 1.375rem;
+  font-weight: 700;
+  color: #fff;
+  background: linear-gradient(160deg, #6b9ff7, #1a62d1);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.35),
+    0 10px 24px -12px rgba(26, 98, 209, 0.8);
+}
+.row {
+  display: grid;
+  grid-template-columns: 8rem minmax(0, 1fr);
+  gap: 1rem;
+  align-items: center;
+  min-height: 3rem;
+  padding: 0.25rem 0;
+}
+.row dt {
+  font-size: 0.875rem;
+  color: var(--ink-muted);
+}
+.row dd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  min-width: 0;
+  color: var(--ink);
+  font-size: 0.9375rem;
+}
+@media (max-width: 480px) {
+  .row {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 0;
+    padding: 0.5rem 0;
   }
 }
 </style>

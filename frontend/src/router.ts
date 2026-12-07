@@ -3,6 +3,8 @@ import { createRouter, createWebHistory } from "vue-router";
 
 // Sync views
 import NotFound from "@views/NotFound.vue";
+import { UserRole } from "@/stores/user";
+import type { MessageKey } from "@/composables/i18n";
 
 // Create router
 const router = createRouter({
@@ -11,7 +13,7 @@ const router = createRouter({
     {
       path: "/",
       component: () => import("@views/SignIn.vue"),
-      meta: { title: "CertVault" }
+      meta: { title: "auth.signIn" }
     },
     {
       path: "/dashboard",
@@ -20,43 +22,54 @@ const router = createRouter({
         {
           path: "",
           component: () => import("@views/dashboard/Index.vue"),
-          meta: { title: "Dashboard - CertVault" }
+          meta: { title: "nav.dashboard" }
         },
         {
           path: "account/profile",
           component: () => import("@/views/dashboard/account/Profile.vue"),
-          meta: { title: "Profile - My Account - CertVault" }
+          meta: { title: "nav.profile" }
         },
         {
           path: "account/security",
           component: () => import("@/views/dashboard/account/Security.vue"),
-          meta: { title: "Security - My Account - CertVault" }
+          meta: { title: "nav.security" }
         },
         {
           path: "users",
           component: () => import("@views/dashboard/Users.vue"),
-          meta: { title: "Users - CertVault" }
+          meta: { title: "nav.users", minRole: UserRole.Admin }
         },
         {
           path: "certificates/ca",
           component: () => import("@views/dashboard/certificates/CA.vue"),
-          meta: { title: "CA Certificates - Certificates - CertVault" }
+          meta: { title: "nav.caCerts" }
         },
         {
           path: "certificates/ssl",
           component: () => import("@views/dashboard/certificates/SSL.vue"),
-          meta: { title: "SSL Certificates - Certificates - CertVault" }
+          meta: { title: "nav.sslCerts" }
         },
         {
           path: "binding",
           component: () => import("@views/dashboard/Binding.vue"),
-          meta: { title: "CA Binding - CertVault" }
+          meta: { title: "nav.binding", minRole: UserRole.Admin }
+        },
+        {
+          path: "tools",
+          component: () => import("@views/dashboard/Tools.vue"),
+          meta: { title: "nav.tools" }
+        },
+        {
+          path: "audit",
+          component: () => import("@views/dashboard/Audit.vue"),
+          meta: { title: "nav.audit", minRole: UserRole.Superadmin }
         }
       ]
     },
     {
       path: "/:pathMatch(.*)*",
-      component: NotFound
+      component: NotFound,
+      meta: { title: "notFound.title" }
     }
   ]
 });
@@ -77,9 +90,6 @@ router.beforeEach(async (to) => {
   const common = useCommonStore();
   const user = useUserStore();
 
-  // Set title
-  useTitle(to.meta.title as string);
-
   // Initialize
   await common.initialize(to.path === "/" ? undefined : toast);
 
@@ -90,6 +100,24 @@ router.beforeEach(async (to) => {
   if (to.path !== "/" && !user.isSignedIn.value) {
     return "/";
   }
+  const minRole = to.meta.minRole as UserRole | undefined;
+  if (minRole !== undefined && (user.role.value ?? 0) < minRole) {
+    return "/dashboard";
+  }
+});
+
+// Localized document title
+const { t, locale } = useI18n();
+const currentTitleKey = ref<MessageKey | null>(null);
+router.afterEach((to) => {
+  currentTitleKey.value = (to.meta.title as MessageKey | undefined) ?? null;
+});
+watchEffect(() => {
+  void locale.value;
+  document.title =
+    currentTitleKey.value === null
+      ? "CertVault"
+      : `${t(currentTitleKey.value)} · CertVault`;
 });
 
 // Export router

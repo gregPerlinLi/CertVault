@@ -20,12 +20,10 @@ RUN sed -i 's/http:\/\/archive.ubuntu.com/http:\/\/mirrors.aliyun.com/g' /etc/ap
     lsb-release \
     && rm -rf /var/lib/apt/lists/*
 
-# 安装 Java 17
-RUN apt-get update && apt-get install -y \
-    openjdk-17-jdk \
-    && rm -rf /var/lib/apt/lists/*
+# 安装 Java 25
+COPY --from=registry.gdut.edu.cn/docker/library/eclipse-temurin:25-jdk /opt/java/openjdk /opt/java/openjdk
 
-ENV JAVA_HOME=/usr/lib/jvm/java-17-openjdk-amd64
+ENV JAVA_HOME=/opt/java/openjdk
 ENV PATH=$JAVA_HOME/bin:$PATH
 
 # 安装 Maven
@@ -38,8 +36,8 @@ RUN wget https://archive.apache.org/dist/maven/maven-3/${MAVEN_VERSION}/binaries
 ENV MAVEN_HOME=/usr/local/maven
 ENV PATH=$MAVEN_HOME/bin:$PATH
 
-# 安装 Node.js 22
-RUN curl -fsSL https://deb.nodesource.com/setup_22.x | bash - \
+# 安装 Node.js 26
+RUN curl -fsSL https://deb.nodesource.com/setup_26.x | bash - \
     && apt-get install -y nodejs \
     && rm -rf /var/lib/apt/lists/*
 

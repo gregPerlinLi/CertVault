@@ -1,59 +1,63 @@
+{{- $fullName := include "cert-vault.fullname" . -}}
+{{- $secretEnv := include "cert-vault.secretEnv" . | fromYaml -}}
+{{- $generatedKeys := (include "cert-vault.generatedKeys" . | fromYaml).keys -}}
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: {{ include "cert-vault.fullname" . }}
+  name: {{ $fullName }}
   labels:
-    app.kubernetes.io/name: {{ include "cert-vault.name" . }}
-    helm.sh/chart: {{ include "cert-vault.chart" . }}
-    app.kubernetes.io/instance: {{ .Release.Name }}
-    app.kubernetes.io/managed-by: {{ .Release.Service }}
+    {{- include "cert-vault.labels" . | nindent 4 }}
 spec:
   replicas: {{ .Values.replicaCount }}
   selector:
     matchLabels:
-      app.kubernetes.io/name: {{ include "cert-vault.name" . }}
-      app.kubernetes.io/instance: {{ .Release.Name }}
+      {{- include "cert-vault.selectorLabels" . | nindent 6 }}
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: {{ include "cert-vault.name" . }}
-        app.kubernetes.io/instance: {{ .Release.Name }}
-    spec:
-      nodeSelector:
-        {{- if .Values.nodeSelector }}
-        {{ toYaml .Values.nodeSelector | nindent 8 }}
+        {{- include "cert-vault.selectorLabels" . | nindent 8 }}
+      annotations:
+        # Roll the pods whenever the mounted configuration or secrets change
+        checksum/secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
+        {{- if include "cert-vault.geoipConfigMap" . }}
+        checksum/configmap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- end }}
+    spec:
+      {{- with .Values.nodeSelector }}
+      nodeSelector:
+        {{- toYaml . | nindent 8 }}
+      {{- end }}
+      {{- if or .Values.nodeAffinity .Values.podAffinity }}
       affinity:
+        {{- with .Values.nodeAffinity }}
         nodeAffinity:
-          {{- if .Values.nodeAffinity }}
-          {{ toYaml .Values.nodeAffinity | nindent 10 }}
-          {{- end }}
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+        {{- with .Values.podAffinity }}
         podAffinity:
-          {{- if .Values.podAffinity }}
-          {{ toYaml .Values.podAffinity | nindent 10 }}
-          {{- end }}
+          {{- toYaml . | nindent 10 }}
+        {{- end }}
+      {{- end }}
+      {{- if has .Values.database.type (list "mysql" "postgresql") }}
       initContainers:
-        - name: wait-for-redis
-          image: busybox:1.36
-          command: ['sh', '-c', 'until nc -zv {{ ternary .Values.redis.external.host (ternary (printf "%s-redis-master" .Release.Name) "localhost" .Values.redis.internal) (not .Values.redis.internal) }} {{ ternary .Values.redis.external.port "6379" (not .Values.redis.internal) }}; do echo waiting for redis; sleep 2; done;']
         {{- if eq .Values.database.type "mysql" }}
+        {{- $db := ternary (dict "host" (printf "%s-mysql" .Release.Name) "port" 3306 "username" .Values.mysql.auth.username) .Values.mysql.external .Values.mysql.internal }}
         - name: wait-for-mysql
           image: mysql:5.7
-          {{- if .Values.mysql.internal}}
-          command: [ 'sh', '-c', 'until mysqladmin ping -u {{ .Values.mysql.auth.username }} -p{{ .Values.mysql.auth.password }} -h {{ .Release.Name }}-mysql -P 3306 --silent; do echo waiting for mysql; sleep 2; done;' ]
-          {{- else }}
-          command: [ 'sh', '-c', 'until mysqladmin ping -u {{ .Values.mysql.external.username }} -p{{ .Values.mysql.external.password }} -h {{ .Values.mysql.external.host }} -P {{ .Values.mysql.external.port }} --silent; do echo waiting for mysql; sleep 2; done;' ]
-          {{- end }}
-        {{- end }}
-        {{- if eq .Values.database.type "postgresql" }}
+          env:
+            - name: MYSQL_PWD
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}
+                  key: SPRING_DATASOURCE_PASSWORD
+          command: ['sh', '-c', 'until mysqladmin ping -u {{ $db.username }} -h {{ $db.host }} -P {{ $db.port }} --silent; do echo waiting for mysql; sleep 2; done;']
+        {{- else if eq .Values.database.type "postgresql" }}
+        {{- $db := ternary (dict "host" (printf "%s-postgresql" .Release.Name) "port" 5432 "username" .Values.postgresql.auth.username) .Values.postgresql.external .Values.postgresql.internal }}
         - name: wait-for-postgresql
           image: postgres:17
-          {{- if .Values.postgresql.internal}}
-          command: [ 'sh', '-c', 'until pg_isready -h {{ .Release.Name }}-postgresql -p 5432 -U {{ .Values.postgresql.auth.username }}; do echo waiting for postgresql; sleep 2; done;' ]
-          {{- else }}
-          command: [ 'sh', '-c', 'until pg_isready -h {{ .Values.postgresql.external.host }} -p {{ .Values.postgresql.external.port }} -U {{ .Values.postgresql.external.username }}; do echo waiting for postgresql; sleep 2; done;']
-          {{- end }}
+          command: ['sh', '-c', 'until pg_isready -h {{ $db.host }} -p {{ $db.port }} -U {{ $db.username }}; do echo waiting for postgresql; sleep 2; done;']
         {{- end }}
+      {{- end }}
       containers:
         - name: {{ .Chart.Name }}
           image: "{{ .Values.image.registry }}/{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.Version }}"
@@ -64,190 +68,153 @@ spec:
             - name: management
               containerPort: {{ .Values.service.ports.management }}
           env:
-            {{- if .Values.springBoot.profile }}
+            - name: SPRING_CONFIG_ADDITIONAL_LOCATION
+              value: "optional:file:/config/certvault/application.yml"
+            {{- with .Values.springBoot.profile }}
             - name: SPRING_PROFILES_ACTIVE
-              value: "{{ .Values.springBoot.profile }}"
+              value: {{ . | quote }}
             {{- end }}
-            {{- if .Values.service.ports.business }}
             - name: SPRING_SERVER_PORT
-              value: "{{ .Values.service.ports.business }}"
-            {{- end }}
-            {{- if .Values.database.type }}
+              value: {{ .Values.service.ports.business | quote }}
+            - name: SPRING_MANAGEMENT_SERVER_PORT
+              value: {{ .Values.service.ports.management | quote }}
+            {{- with .Values.database.type }}
             - name: DATABASE_TYPE
-              value: "{{ .Values.database.type }}"
+              value: {{ . | quote }}
             {{- end }}
-            {{- if eq .Values.database.type "postgresql"}}
+            {{- if eq .Values.database.type "postgresql" }}
+            {{- $pg := .Values.postgresql }}
+            {{- $db := ternary (dict "host" (printf "%s-postgresql" .Release.Name) "port" 5432 "database" $pg.auth.database "username" $pg.auth.username) $pg.external $pg.internal }}
             - name: SPRING_DATASOURCE_DRIVER
               value: "org.postgresql.Driver"
-            {{- if .Values.postgresql.internal }}
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:postgresql://{{ .Release.Name }}-postgresql:5432/{{ .Values.postgresql.auth.database }}?sslmode=disable"
+              value: "jdbc:postgresql://{{ $db.host }}:{{ $db.port }}/{{ $db.database }}?sslmode=disable"
             - name: SPRING_DATASOURCE_USERNAME
-              value: "{{ .Values.postgresql.auth.username }}"
-            - name: SPRING_DATASOURCE_PASSWORD
-              value: "{{ .Values.postgresql.auth.password }}"
-            {{- else if and .Values.postgresql.external.host .Values.postgresql.external.port .Values.postgresql.external.database }}
-            - name: SPRING_DATASOURCE_URL
-              value: "jdbc:postgresql://{{ .Values.postgresql.external.host }}:{{ .Values.postgresql.external.port }}/{{ .Values.postgresql.external.database }}?sslmode=disable"
-            - name: SPRING_DATASOURCE_USERNAME
-              value: "{{ .Values.postgresql.external.username }}"
-            - name: SPRING_DATASOURCE_PASSWORD
-              value: "{{ .Values.postgresql.external.password }}"
-            {{- end }}
-            {{- else if eq .Values.database.type "mysql"}}
+              value: {{ $db.username | quote }}
+            {{- else if eq .Values.database.type "mysql" }}
+            {{- $my := .Values.mysql }}
+            {{- $db := ternary (dict "host" (printf "%s-mysql" .Release.Name) "port" 3306 "database" $my.auth.database "username" $my.auth.username) $my.external $my.internal }}
             - name: SPRING_DATASOURCE_DRIVER
               value: "com.mysql.cj.jdbc.Driver"
-            {{- if .Values.mysql.internal }}
             - name: SPRING_DATASOURCE_URL
-              value: "jdbc:mysql://{{ .Release.Name }}-mysql:3306/{{ .Values.mysql.auth.database }}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
+              value: "jdbc:mysql://{{ $db.host }}:{{ $db.port }}/{{ $db.database }}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
             - name: SPRING_DATASOURCE_USERNAME
-              value: "{{ .Values.mysql.auth.username }}"
-            - name: SPRING_DATASOURCE_PASSWORD
-              value: "{{ .Values.mysql.auth.password }}"
-            {{- else if and .Values.mysql.external.host .Values.mysql.external.port .Values.mysql.external.database }}
-            - name: SPRING_DATASOURCE_URL
-              value: "jdbc:mysql://{{ .Values.mysql.external.host }}:{{ .Values.mysql.external.port }}/{{ .Values.mysql.external.database }}?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC"
-            - name: SPRING_DATASOURCE_USERNAME
-              value: "{{ .Values.mysql.external.username }}"
-            - name: SPRING_DATASOURCE_PASSWORD
-              value: "{{ .Values.mysql.external.password }}"
+              value: {{ $db.username | quote }}
             {{- end }}
+            {{- range $key, $_ := $secretEnv }}
+            - name: {{ $key }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ $fullName }}
+                  key: {{ $key }}
             {{- end }}
-            {{- if ternary .Values.redis.external.host (ternary (printf "%s-redis-master" .Release.Name) "localhost" .Values.redis.internal) (not .Values.redis.internal) }}
-            - name: SPRING_REDIS_HOST
-              value: {{
-                ternary
-                  (.Values.redis.external.host | quote)
-                  (ternary (printf "%s-redis-master" .Release.Name) "localhost" .Values.redis.internal | quote)
-                  (not .Values.redis.internal)
-              }}
+            {{- range $generatedKeys }}
+            - name: {{ . }}
+              valueFrom:
+                secretKeyRef:
+                  name: {{ include "cert-vault.keysSecretName" $ }}
+                  key: {{ . }}
             {{- end }}
-            {{- if ternary .Values.redis.external.port "6379" (not .Values.redis.internal) }}
-            - name: SPRING_REDIS_PORT
-              value: "{{ ternary .Values.redis.external.port "6379" (not .Values.redis.internal) }}"
-            {{- end }}
-            {{- if ternary .Values.redis.external.database "0" (not .Values.redis.internal) }}
-            - name: SPRING_REDIS_DATABASE
-              value: "{{ ternary .Values.redis.external.database "0" (not .Values.redis.internal) }}"
-            {{- end }}
-            {{- if .Values.redis.internal }}
-            {{- if .Values.redis.auth.enabled }}
-            - name: SPRING_REDIS_PASSWORD
-              value: "{{ .Values.redis.auth.password }}"
-            {{- end }}
-            {{- else }}
-            {{- if .Values.redis.external.auth.enabled }}
-            - name: SPRING_REDIS_PASSWORD
-              value: "{{ .Values.redis.external.auth.password }}"
-            {{- end }}
-            {{- end }}
-            {{- if .Values.server.baseUrl }}
+            {{- with .Values.server.baseUrl }}
             - name: SERVER_BASE_URL
-              value: "{{ .Values.server.baseUrl }}"
+              value: {{ . | quote }}
             {{- end }}
-            {{- if .Values.geoip.type }}
+            {{- with .Values.geoip.type }}
             - name: GEOIP_TYPE
-              value: "{{ .Values.geoip.type }}"
-            {{- end }}
-            {{- if eq .Values.geoip.type "mmdb"}}
-            - name: GEOIP_MMDB_PATH
-              value: "{{ .Values.geoip.mmdb.mountPath }}/{{ .Values.geoip.mmdb.subPath}}"
-            {{- end }}
-            {{- if .Values.springBoot.logging.level.com_gregperlinli_certvault }}
-            - name: SPRING_LOGGING_LEVEL_COM_GREGPERLINLI_CERTVAULT
-              value: "{{ .Values.springBoot.logging.level.com_gregperlinli_certvault | default "debug" }}"
-            {{- end }}
-            {{- if .Values.springBoot.logging.level.org_springframework }}
-            - name: SPRING_LOGGING_LEVEL_ORG_SPRINGFRAMEWORK
-              value: "{{ .Values.springBoot.logging.level.org_springframework | default "warn" }}"
-            {{- end }}
-            {{- if .Values.service.ports.management }}
-            - name: SPRING_MANAGEMENT_SERVER_PORT
-              value: "{{ .Values.service.ports.management }}"
-            {{- end }}
-            {{- if .Values.init.superadmin.username }}
-            - name: SUPERADMIN_USERNAME
-              value: "{{ .Values.init.superadmin.username }}"
-            {{- end }}
-            {{- if .Values.init.superadmin.displayName}}
-            - name: SUPERADMIN_DISPLAY_NAME
-              value: "{{ .Values.init.superadmin.displayName }}"
-            {{- end }}
-            {{- if .Values.init.superadmin.email}}
-            - name: SUPERADMIN_EMAIL
-              value: "{{ .Values.init.superadmin.email }}"
-            {{- end }}
-            {{- if .Values.init.superadmin.password}}
-            - name: SUPERADMIN_PASSWORD
-              value: "{{ .Values.init.superadmin.password }}"
-            {{- end }}
-            {{- if .Values.encrypt.rsa.key.publicKey }}
-            - name: SPRING_RSA_PUBLIC_KEY
-              value: "{{ .Values.encrypt.rsa.key.publicKey }}"
-            {{- end}}
-            {{- if .Values.encrypt.rsa.key.privateKey }}
-            - name: SPRING_RSA_PRIVATE_KEY
-              value: "{{ .Values.encrypt.rsa.key.privateKey }}"
-            {{- end}}
-            {{- if .Values.apiDocs.enabled }}
-            - name: SPRING_API_DOCS_ENABLED
-              value: "{{ .Values.apiDocs.enabled }}"
-            {{- end }}
-            {{- if .Values.springBoot.javaOpts }}
-            - name: JAVA_OPTS
-              value: "{{ join " " .Values.springBoot.javaOpts }}"
-            {{- end }}
-          resources:
-            {{- if .Values.resources.requests }}
-            requests:
-              cpu: {{ .Values.resources.requests.cpu | default "500m" }}
-              memory: {{ .Values.resources.requests.memory | default "512Mi" }}
-            {{- end }}
-            {{- if .Values.resources.limits }}
-            limits:
-              cpu: {{ .Values.resources.limits.cpu | default "1000m" }}
-              memory: {{ .Values.resources.limits.memory | default "1024Mi" }}
-            {{- end }}
-          command: ["sh", "-c"]
-          args:
-            - java $JAVA_OPTS -jar /app.jar
-          {{- if or (eq .Values.geoip.type "mmdb") (.Values.oidc.enabled) }}
-          volumeMounts:
-            {{- if .Values.oidc.enabled }}
-            - name: oidc-volume
-              mountPath: /application.yml
-              subPath: application.yml
-              readOnly: true
+              value: {{ . | quote }}
             {{- end }}
             {{- if eq .Values.geoip.type "mmdb" }}
-            - name: geoip-volume
-              mountPath: {{ .Values.geoip.mmdb.mountPath }}
-              readOnly: {{ .Values.geoip.mmdb.readOnly }}
-              subPath: {{ .Values.geoip.mmdb.subPath }}
+            - name: GEOIP_FILE_PATH
+              value: "{{ .Values.geoip.mmdb.mountPath }}/{{ .Values.geoip.mmdb.subPath }}"
+            {{- end }}
+            {{- with .Values.springBoot.logging.level.com_gregperlinli_certvault }}
+            - name: SPRING_LOGGING_LEVEL_COM_GREGPERLINLI_CERTVAULT
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.springBoot.logging.level.org_springframework }}
+            - name: SPRING_LOGGING_LEVEL_ORG_SPRINGFRAMEWORK
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.init.superadmin.username }}
+            - name: SUPERADMIN_USERNAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.init.superadmin.displayName }}
+            - name: SUPERADMIN_DISPLAY_NAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.init.superadmin.email }}
+            - name: SUPERADMIN_EMAIL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.auth }}
+            {{- with .jwt.accessTokenTtl }}
+            - name: AUTH_ACCESS_TOKEN_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .refreshToken.ttl }}
+            - name: AUTH_REFRESH_TOKEN_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            - name: AUTH_REFRESH_COOKIE_SECURE
+              value: {{ .refreshToken.cookieSecure | toString | quote }}
+            {{- with .cors.allowedOrigins }}
+            - name: AUTH_CORS_ALLOWED_ORIGINS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            - name: SPRING_API_DOCS_ENABLED
+              value: {{ .Values.apiDocs.enabled | toString | quote }}
+            {{- with .Values.springBoot.javaOpts }}
+            - name: JAVA_OPTS
+              value: {{ join " " . | quote }}
+            {{- end }}
+          {{- with .Values.resources }}
+          resources:
+            {{- with .requests }}
+            requests:
+              cpu: {{ .cpu | default "500m" }}
+              memory: {{ .memory | default "512Mi" }}
+            {{- end }}
+            {{- with .limits }}
+            limits:
+              cpu: {{ .cpu | default "1000m" }}
+              memory: {{ .memory | default "1024Mi" }}
             {{- end }}
           {{- end }}
-      {{- if or (eq .Values.geoip.type "mmdb") (.Values.oidc.enabled) }}
+          command: ["sh", "-c"]
+          args:
+            - exec java $JAVA_OPTS -jar /app.jar
+          volumeMounts:
+            - name: config
+              mountPath: /config/certvault
+              readOnly: true
+            {{- if eq .Values.geoip.type "mmdb" }}
+            - name: geoip
+              mountPath: {{ .Values.geoip.mmdb.mountPath }}/{{ .Values.geoip.mmdb.subPath }}
+              {{- if ne .Values.geoip.mmdb.mountType "hostPath" }}
+              subPath: {{ .Values.geoip.mmdb.subPath }}
+              {{- end }}
+              readOnly: {{ .Values.geoip.mmdb.readOnly }}
+            {{- end }}
       volumes:
-        {{- if .Values.oidc.enabled }}
-        - name: oidc-volume
-          configMap:
-            name: {{ include "cert-vault.fullname" . }}
+        - name: config
+          secret:
+            secretName: {{ $fullName }}
             items:
               - key: application.yml
                 path: application.yml
-        {{- end }}
         {{- if eq .Values.geoip.type "mmdb" }}
-        - name: geoip-volume
+        - name: geoip
           {{- if eq .Values.geoip.mmdb.mountType "hostPath" }}
           hostPath:
             path: {{ .Values.geoip.mmdb.existingPath }}
             type: File
           {{- else }}
           configMap:
-            name: {{ include "cert-vault.fullname" . }}
+            name: {{ $fullName }}
             items:
               - key: GeoLite2-City.mmdb
-                path: GeoLite2-City.mmdb
+                path: {{ .Values.geoip.mmdb.subPath }}
           {{- end }}
-        {{- end}}
-      {{- end }}
+        {{- end }}

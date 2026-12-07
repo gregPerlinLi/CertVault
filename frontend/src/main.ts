@@ -8,9 +8,10 @@ import pluginToastService from "primevue/toastservice";
 
 // Vue directive
 import directiveTooltip from "primevue/tooltip";
+import { vAutoHeight } from "@/utils/auto-height";
 
 // Resources
-import Aura from "@primeuix/themes/aura";
+import { CertVaultPreset } from "@/theme";
 
 // Global stylesheets
 import "@/main.css";
@@ -19,19 +20,28 @@ import "primeicons/primeicons.css";
 // Root component
 import App from "@/App.vue";
 
+// Apply theme class before first paint
+useTheme();
+
 // Create application
 createApp(App)
   .use(pluginRouter)
   .use(pluginPrimeVue, {
-    ripple: true,
+    ripple: false,
     theme: {
-      preset: Aura,
+      preset: CertVaultPreset,
       options: {
-        cssLayer: { name: "primevue", order: "theme, base, primevue" }
+        darkModeSelector: ".app-dark",
+        cssLayer: {
+          name: "primevue",
+          order:
+            "theme, base, primevue, primevue-overrides, components, utilities"
+        }
       }
     }
   })
   .use(pluginConfirmationService)
   .use(pluginToastService)
   .directive("tooltip", directiveTooltip)
+  .directive("auto-height", vAutoHeight)
   .mount("#app");

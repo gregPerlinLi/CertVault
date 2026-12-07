@@ -1,5 +1,7 @@
 package com.gregperlinli.certvault.domain.vo;
 
+import com.gregperlinli.certvault.domain.dto.AccessTokenDTO;
+import com.gregperlinli.certvault.domain.dto.CreatedApiTokenDTO;
 import com.gregperlinli.certvault.domain.dto.OidcProviderDTO;
 import com.gregperlinli.certvault.domain.dto.PageDTO;
 import com.gregperlinli.certvault.domain.dto.ResponseCertDTO;
@@ -84,6 +86,10 @@ public class ResultVO<T> {
     public static class OidcProviderListResult extends ResultVO<List<OidcProviderDTO>> {}
 
     public static class NullResult extends ResultVO<Void> {}
+
+    public static class AccessTokenResult extends ResultVO<AccessTokenDTO> {}
+
+    public static class CreatedApiTokenResult extends ResultVO<CreatedApiTokenDTO> {}
 
     public static class NullPageResult extends ResultVO<PageDTO<Void>> {}
 

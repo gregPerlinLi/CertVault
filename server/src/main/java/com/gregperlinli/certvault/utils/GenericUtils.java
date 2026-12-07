@@ -158,7 +158,7 @@ public class GenericUtils {
         T t = entity.getDeclaredConstructor().newInstance();
         for(Field field : entity.getDeclaredFields()) {
             if (map.containsKey(field.getName())) {
-                boolean flag = field.isAccessible();
+                boolean flag = field.canAccess(t);
                 field.setAccessible(true);
                 Object object = map.get(field.getName());
                 if (object!= null && field.getType().isAssignableFrom(object.getClass())) {

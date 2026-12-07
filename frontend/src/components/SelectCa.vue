@@ -9,6 +9,8 @@ const selection = defineModel<CaInfoDTO | null>("selection");
 // Properties
 const props = defineProps<{
   invalid?: boolean;
+  /** Greys out CAs that cannot issue sub-CAs */
+  requireSubCa?: boolean;
   optionLabel?: string;
   showClear?: boolean;
   variant?: "binding";
@@ -19,6 +21,7 @@ const props = defineProps<{
 defineEmits<{ focus: [] }>();
 
 /* Services */
+const { t } = useI18n();
 const { error } = useNotify();
 const { isActive, getSignal, reset, cancel } = useAsyncGuard();
 
@@ -57,7 +60,7 @@ const refresh = async () => {
     }
   } catch (err: unknown) {
     if (isActive.value) {
-      error((err as Error).message, "Fail to Fetch CA List");
+      error((err as Error).message, t("selectCa.failed"));
     }
   }
   caList.loading = false;
@@ -91,6 +94,16 @@ watchDebounced(
   { debounce: 500, maxWait: 1000 }
 );
 
+usePageMotion({
+  // The overlay is teleported to <body>, only one can be open at a time
+  target: () => document.querySelector(".p-select-overlay"),
+  first: () => caList.first,
+  rows: () => 10,
+  data: () => caList.data,
+  loading: () => caList.loading,
+  selector: ".p-select-option"
+});
+
 /* Hooks */
 onBeforeMount(() => refresh());
 </script>
@@ -98,11 +111,14 @@ onBeforeMount(() => refresh());
 <template>
   <Select
     v-model="selection"
-    placeholder="Select a CA"
-    size="small"
+    class="w-full"
+    :placeholder="t('selectCa.placeholder')"
     :invalid="invalid"
     :option-label="optionLabel"
     :options="caList.data"
+    :option-disabled="
+      (ca: CaInfoDTO) => requireSubCa === true && !ca.allowSubCa
+    "
     :pt="{
       virtualScroller: {
         root: { class: 'overflow-x-hidden! [&_.p-select-list]:w-full' }
@@ -110,7 +126,7 @@ onBeforeMount(() => refresh());
     }"
     :show-clear="showClear"
     :virtual-scroller-options="{
-      itemSize: 40,
+      itemSize: 52,
       lazy: true,
       loading: caList.loading,
       showLoader: true
@@ -124,20 +140,37 @@ onBeforeMount(() => refresh());
           <InputText
             v-model.trim="caList.search"
             class="w-full"
-            placeholder="Search"
-            size="small" />
+            size="small"
+            :placeholder="t('common.search')" />
         </IconField>
       </div>
     </template>
+    <template #value="{ value, placeholder }">
+      <span v-if="value" class="flex gap-2 items-baseline min-w-0">
+        <span class="text-ink truncate">{{ value.comment }}</span>
+        <span class="font-code shrink-0 text-ink-faint text-xs">
+          {{ value.algorithm }} · {{ value.uuid.slice(0, 8) }}
+        </span>
+      </span>
+      <span v-else>{{ placeholder }}</span>
+    </template>
     <template #option="{ option }">
-      <p
-        v-tooltip.left="{
-          value: option.comment,
-          class: 'text-sm -translate-x-8'
-        }"
-        class="overflow-hidden text-ellipsis w-full">
-        {{ option.comment }}
-      </p>
+      <span class="flex flex-col min-w-0 w-full">
+        <span class="flex gap-2 items-center min-w-0">
+          <span class="truncate">{{ option.comment }}</span>
+          <i
+            v-if="option.parentCa === null"
+            class="pi pi-star-fill shrink-0 text-[0.6rem] text-accent"></i>
+          <span
+            v-if="requireSubCa && !option.allowSubCa"
+            class="ml-auto no-sub shrink-0">
+            {{ t("selectCa.noSubCa") }}
+          </span>
+        </span>
+        <span class="font-code text-ink-faint text-[0.6875rem] truncate">
+          {{ option.algorithm }} {{ option.keySize }} · {{ option.uuid }}
+        </span>
+      </span>
     </template>
     <template #footer>
       <Paginator
@@ -149,3 +182,14 @@ onBeforeMount(() => refresh());
     </template>
   </Select>
 </template>
+
+<style scoped>
+.no-sub {
+  padding: 0.0625rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  color: var(--ink-muted);
+  background: var(--well);
+  border: 1px solid var(--hairline);
+}
+</style>

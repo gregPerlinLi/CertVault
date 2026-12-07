@@ -2,7 +2,7 @@ package com.gregperlinli.certvault.service.interfaces;
 
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.entities.User;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 import java.util.List;
 import java.util.Map;
@@ -22,29 +22,13 @@ public interface IUserService extends IService<User> {
     //////////////////////////////////////////////////
 
     /**
-     * Login
+     * Verify the password of an account
      *
      * @param account account (can be username or email)
      * @param password password
-     * @param sessionId sessionId
-     * @return login result
+     * @return user, or null when the credentials are invalid
      */
-    UserProfileDTO login(String account, String password, String sessionId);
-
-    /**
-     * Login verify from redis
-     *
-     * @param sessionId login session ID
-     * @return verify result
-     */
-    UserProfileDTO loginVerify(String sessionId);
-
-    /**
-     * Logout
-     *
-     * @param sessionId session ID
-     */
-    void logout(String sessionId);
+    User authenticate(String account, String password);
 
     /**
      * Get user profile
@@ -54,21 +38,18 @@ public interface IUserService extends IService<User> {
     UserProfileDTO getOwnProfile(String username);
 
     /**
-     * Integrate oidc user
+     * Resolve the local user of an external (OIDC / OAuth2) identity, linking or creating it when necessary
      *
-     * @param email email address
-     * @param attributes attributes
-     * @return user profile
+     * @param provider          provider registration ID
+     * @param subject           stable subject of the user at the provider
+     * @param email             email address
+     * @param emailVerified     whether the provider verified the email address
+     * @param preferredUsername preferred username
+     * @param displayName       display name
+     * @return user
      */
-    UserProfileDTO integrateOidcUser(String email, Map<String, Object> attributes);
-
-    /**
-     * Integrate GitHub user
-     *
-     * @param userInfo user info
-     * @return user profile
-     */
-    UserProfileDTO integrateGitHubUser(Map<String, Object> userInfo);
+    User resolveExternalUser(String provider, String subject, String email, boolean emailVerified,
+                             String preferredUsername, String displayName);
 
     /**
      * Find user by email

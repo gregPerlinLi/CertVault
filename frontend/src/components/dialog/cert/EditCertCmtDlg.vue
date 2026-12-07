@@ -16,11 +16,13 @@ const { variant, data } = defineProps<{
 }>();
 
 /* Services */
+const { t } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
 
 /* Reactive */
 const busy = ref(false);
 const invalid = ref(false);
+const comment = ref("");
 
 /* Computed */
 const updCertCmtFn = computed(() =>
@@ -28,34 +30,31 @@ const updCertCmtFn = computed(() =>
 );
 
 /* Actions */
-const onSubmit = async (ev: Event) => {
+const onSubmit = async () => {
   invalid.value = false;
-  const formData = new FormData(ev.target as HTMLFormElement);
+  const value = comment.value.trim();
 
-  // Validate data
-  const comment = formData.get("comment")?.toString().trim() ?? "";
-  if (comment === data!.comment) {
+  if (value === data!.comment) {
     invalid.value = true;
-    warn("No changes found");
+    warn(t("common.noChanges"));
     return;
   }
-  if (comment.length === 0) {
+  if (value.length === 0) {
     invalid.value = true;
-    warn("Comment is required");
+    warn(t("comment.required"));
     return;
   }
 
-  // Try to update
   busy.value = true;
-  const msg = info("Updating");
+  const msg = info(t("comment.progress"));
 
   try {
-    await updCertCmtFn.value({ uuid: data!.uuid, comment });
+    await updCertCmtFn.value({ uuid: data!.uuid, comment: value });
     emits("success");
     visible.value = false;
-    success("Successfully updated comment");
+    success(t("comment.done"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Update Comment");
+    error((err as Error).message, t("comment.failed"));
   }
 
   remove(msg);
@@ -63,8 +62,10 @@ const onSubmit = async (ev: Event) => {
 };
 
 /* Watch */
-watch(visible, () => {
-  if (!visible.value) {
+watch(visible, (v) => {
+  if (v) {
+    comment.value = data?.comment ?? "";
+  } else {
     busy.value = false;
     invalid.value = false;
   }
@@ -72,40 +73,35 @@ watch(visible, () => {
 </script>
 
 <template>
-  <Dialog
+  <GlassDialog
     v-model:visible="visible"
-    :closable="false"
-    :header="
-      variant === 'ca'
-        ? 'Edit CA Certificate Comment'
-        : 'Edit SSL Certificate Comment'
-    "
-    modal>
-    <form @submit.prevent="onSubmit">
-      <section class="flex flex-col gap-1 my-2">
-        <label for="comment" required>New Comment</label>
+    icon="pi-pen-to-square"
+    width="30rem"
+    :closable="!busy"
+    :subtitle="data?.uuid"
+    :title="variant === 'ca' ? t('comment.titleCa') : t('comment.titleSsl')">
+    <form id="comment-form" @submit.prevent="onSubmit">
+      <Field for="cert-comment" required :label="t('comment.label')">
         <InputText
-          id="comment"
-          name="comment"
-          size="small"
-          :default-value="data?.comment"
-          :invalid="invalid" />
-      </section>
-      <div class="flex justify-end gap-2 mt-4">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          type="button"
-          :disabled="busy"
-          @click="visible = false"></Button>
-        <Button
-          label="Update"
-          size="small"
-          type="submit"
-          :disabled="busy"
-          :loading="busy"></Button>
-      </div>
+          id="cert-comment"
+          v-model="comment"
+          :invalid="invalid"
+          autofocus
+          @input="invalid = false" />
+      </Field>
     </form>
-  </Dialog>
+    <template #footer>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busy"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        form="comment-form"
+        type="submit"
+        :label="t('common.save')"
+        :loading="busy"></Button>
+    </template>
+  </GlassDialog>
 </template>

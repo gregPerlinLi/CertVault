@@ -2,7 +2,12 @@
 import type { CaInfoDTO } from "@api/types";
 import { requestCaCert } from "@api/admin/cert/ca";
 import { requestSslCert } from "@api/user/cert/ssl";
-import { reqNewCertSchema } from "@utils/schema";
+import {
+  isValidSan,
+  reqNewCertSchema,
+  sanTypes,
+  type SanType
+} from "@utils/schema";
 
 /* Models */
 const visible = defineModel<boolean>("visible");
@@ -14,6 +19,7 @@ const { variant } = defineProps<{ variant: "ca" | "ssl" }>();
 const emits = defineEmits<{ success: [] }>();
 
 /* Services */
+const { t } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
 const { isInvalid, setInvalid, clearInvalid, validate } =
   useFormValidator(reqNewCertSchema);
@@ -26,6 +32,9 @@ const allowSubCa = ref(true);
 const algorithm = ref<string | null>(null);
 const keySize = ref<number | null>(null);
 const expiry = ref(30);
+const sans = ref<{ id: number; type: SanType; value: string }[]>([]);
+const sanInvalid = reactive(new Set<number>());
+let sanSeq = 0;
 
 /* Computed */
 const reqNewCertFn = computed(() =>
@@ -46,24 +55,54 @@ const keySizeOptions = computed(() => {
       return [];
   }
 });
+const presets = computed(() =>
+  variant === "ca" ? [365, 1825, 3650] : [30, 90, 365]
+);
+const sanTypeOptions = computed(() =>
+  sanTypes.map((value) => ({ value, label: t(`request.sanTypes.${value}`) }))
+);
+
+/* SAN rows */
+const addSan = () => {
+  // New rows default to the previous row's type, DNS for the first
+  const type = sans.value.at(-1)?.type ?? "DNS_NAME";
+  sans.value.push({ id: ++sanSeq, type, value: "" });
+};
+const removeSan = (i: number) => {
+  sanInvalid.delete(sans.value[i].id);
+  sans.value.splice(i, 1);
+};
 
 /* Actions */
 const onSubmit = async (ev: Event) => {
   // Validate form
   const result = validate(ev.target as HTMLFormElement);
   if (!result.success) {
-    warn(result.issues![0].message, "Validation Error");
+    warn(result.issues![0].message, t("common.validationError"));
     return;
   }
   if (variant === "ssl" && caSelection.value === null) {
     setInvalid("ca-uuid");
-    warn("CA is required", "Validation Error");
+    warn(t("request.caRequired"), t("common.validationError"));
+    return;
+  }
+  const filledSans = sans.value.filter((s) => s.value.trim() !== "");
+  const badSan = filledSans.find((s) => !isValidSan(s.type, s.value));
+  if (badSan !== undefined) {
+    sanInvalid.add(badSan.id);
+    warn(
+      t("request.sanInvalid", {
+        type: t(`request.sanTypes.${badSan.type}`),
+        value: badSan.value.trim()
+      }),
+      t("common.validationError")
+    );
     return;
   }
 
-  // Try to require
+  // Try to request
   busy.value = true;
-  const msg = info("Requesting");
+  const msg = info(t("request.progress"));
 
   try {
     await reqNewCertFn.value({
@@ -73,14 +112,18 @@ const onSubmit = async (ev: Event) => {
       algorithm: algorithm.value,
       keySize: keySize.value,
       expiry: expiry.value,
+      subjectAltNames: filledSans.map(({ type, value }) => ({
+        type,
+        value: value.trim()
+      })),
       abort: { timeout: -1 }
     });
 
     emits("success");
     visible.value = false;
-    success("Successfully requested");
+    success(t("request.done"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Request");
+    error((err as Error).message, t("request.failed"));
   }
 
   remove(msg);
@@ -95,17 +138,11 @@ watch(visible, (newValue) => {
     algorithm.value = null;
     keySize.value = null;
     expiry.value = 30;
+    sans.value = [];
+    sanInvalid.clear();
   }
 });
 watch(caSelection, (newValue) => {
-  if (variant === "ca" && newValue !== null && !newValue.allowSubCa) {
-    queueMicrotask(() => {
-      caSelection.value = null;
-      warn(`"${newValue.comment}" is not allowed to have sub-CA`);
-    });
-    return;
-  }
-
   allowSubCa.value = newValue === null;
   algorithm.value = null;
   switch (newValue?.algorithm) {
@@ -132,197 +169,222 @@ watch(algorithm, (newValue) => {
 </script>
 
 <template>
-  <Dialog
+  <GlassDialog
     v-model:visible="visible"
-    :closable="false"
-    :header="
-      variant === 'ca'
-        ? 'Request New CA Certificate'
-        : 'Request New SSL Certificate'
+    width="44rem"
+    :closable="!busy"
+    :icon="variant === 'ca' ? 'pi-building-columns' : 'pi-verified'"
+    :subtitle="
+      variant === 'ca' ? t('request.subtitleCa') : t('request.subtitleSsl')
     "
-    modal>
-    <form @submit.prevent="onSubmit">
-      <div class="flex gap-8">
-        <section :class="variant === 'ca' ? 'w-3/4' : 'w-full'">
-          <label :required="variant === 'ssl'">CA for Issuance</label>
-          <SelectCa
-            v-model:selection="caSelection"
-            option-label="uuid"
-            :invalid="isInvalid('ca-uuid')"
-            :show-clear="variant === 'ca'"
-            :visible="visible ?? false"
-            @focus="clearInvalid('ca-uuid')" />
-        </section>
-        <section v-if="variant === 'ca'" class="w-1/4">
-          <label>Allow Sub CA</label>
-          <ToggleButton
-            v-model="allowSubCa"
-            size="small"
-            :disabled="caSelection === null" />
-        </section>
-      </div>
+    :title="variant === 'ca' ? t('request.titleCa') : t('request.titleSsl')">
+    <form
+      id="req-cert-form"
+      class="flex flex-col gap-6"
+      novalidate
+      @submit.prevent="onSubmit">
+      <!-- Issuer and key -->
+      <fieldset class="form-section">
+        <legend>{{ t("request.secIssuer") }}</legend>
+        <div class="gap-4 grid grid-cols-1 sm:grid-cols-[minmax(0,1fr)_auto]">
+          <Field
+            :hint="variant === 'ca' ? t('request.caHintCa') : undefined"
+            :label="t('request.ca')"
+            :required="variant === 'ssl'">
+            <SelectCa
+              v-model:selection="caSelection"
+              option-label="uuid"
+              :invalid="isInvalid('ca-uuid')"
+              :require-sub-ca="variant === 'ca'"
+              :show-clear="variant === 'ca'"
+              :visible="visible ?? false"
+              @focus="clearInvalid('ca-uuid')" />
+          </Field>
+          <Field v-if="variant === 'ca'" :label="t('request.allowSubCa')">
+            <div class="flex h-10 items-center">
+              <ToggleSwitch
+                v-model="allowSubCa"
+                :aria-label="t('request.allowSubCa')"
+                :disabled="caSelection === null" />
+            </div>
+          </Field>
+        </div>
+        <div class="gap-4 grid grid-cols-2">
+          <Field :label="t('request.algorithm')" :required="variant === 'ca'">
+            <InputText
+              v-if="variant === 'ssl' || caSelection !== null"
+              :aria-label="t('request.algorithm')"
+              :model-value="caSelection?.algorithm"
+              disabled />
+            <Select
+              v-else
+              v-model="algorithm"
+              :aria-label="t('request.algorithm')"
+              :options="['RSA', 'EC', 'Ed25519']"></Select>
+          </Field>
+          <Field :label="t('request.keySize')" :required="isKeySizeRequired">
+            <Select
+              v-model="keySize"
+              :aria-label="t('request.keySize')"
+              :disabled="
+                caSelection?.algorithm === undefined && algorithm === null
+              "
+              :options="keySizeOptions"></Select>
+          </Field>
+        </div>
+      </fieldset>
 
-      <div class="flex gap-8">
-        <section class="w-1/2">
-          <label :required="variant === 'ca'">Algorithm</label>
-          <InputText
-            v-if="variant === 'ssl' || caSelection !== null"
-            size="small"
-            :model-value="caSelection?.algorithm"
-            disabled />
-          <Select
-            v-else
-            v-model:model-value="algorithm"
-            size="small"
-            :options="['RSA', 'EC', 'Ed25519']"></Select>
-        </section>
-        <section class="w-1/2">
-          <label :required="isKeySizeRequired">Key Size</label>
-          <Select
-            v-model:model-value="keySize"
-            size="small"
-            :disabled="
-              caSelection?.algorithm === undefined && algorithm === null
-            "
-            :options="keySizeOptions"></Select>
-        </section>
-      </div>
-
-      <div class="flex gap-8">
-        <section class="w-1/3">
-          <label for="country" required>Country</label>
-          <InputText
-            id="country"
-            name="country"
-            placeholder="e.g. CN"
-            size="small"
-            :invalid="isInvalid('country')"
-            @focus="clearInvalid('country')"
-            required />
-        </section>
-        <section class="w-1/3">
-          <label for="province" required>Province</label>
-          <InputText
-            id="province"
-            name="province"
-            placeholder="e.g. Guangdong"
-            size="small"
-            :invalid="isInvalid('province')"
-            @focus="clearInvalid('province')"
-            required />
-        </section>
-        <section class="w-1/3">
-          <label for="city" required>City</label>
-          <InputText
-            id="city"
-            name="city"
-            placeholder="e.g. Guangzhou"
-            size="small"
-            :invalid="isInvalid('city')"
-            @focus="clearInvalid('city')"
-            required />
-        </section>
-      </div>
-
-      <div class="flex gap-8">
-        <section class="w-1/2">
-          <label for="organization" required>Organization</label>
-          <InputText
-            id="organization"
-            name="organization"
-            size="small"
-            :invalid="isInvalid('organization')"
-            @focus="clearInvalid('organization')"
-            required />
-        </section>
-        <section class="w-1/2">
-          <label for="organizational-unit" required>Organizational Unit</label>
-          <InputText
-            id="organizational-unit"
-            name="organizational-unit"
-            size="small"
-            :invalid="isInvalid('organizational-unit')"
-            @focus="clearInvalid('organizational-unit')"
-            required />
-        </section>
-      </div>
-
-      <div class="flex gap-8">
-        <section class="w-2/3">
-          <label for="common-name" required>Common Name</label>
+      <!-- Subject -->
+      <fieldset class="form-section">
+        <legend>{{ t("request.secSubject") }}</legend>
+        <div class="gap-4 grid grid-cols-1 sm:grid-cols-3">
+          <Field for="country" required :label="t('request.country')">
+            <InputText
+              id="country"
+              name="country"
+              :placeholder="t('request.egCountry')"
+              :invalid="isInvalid('country')"
+              @focus="clearInvalid('country')" />
+          </Field>
+          <Field for="province" required :label="t('request.province')">
+            <InputText
+              id="province"
+              name="province"
+              :placeholder="t('request.egProvince')"
+              :invalid="isInvalid('province')"
+              @focus="clearInvalid('province')" />
+          </Field>
+          <Field for="city" required :label="t('request.city')">
+            <InputText
+              id="city"
+              name="city"
+              :placeholder="t('request.egCity')"
+              :invalid="isInvalid('city')"
+              @focus="clearInvalid('city')" />
+          </Field>
+        </div>
+        <div class="gap-4 grid grid-cols-1 sm:grid-cols-2">
+          <Field for="organization" required :label="t('request.organization')">
+            <InputText
+              id="organization"
+              name="organization"
+              :invalid="isInvalid('organization')"
+              @focus="clearInvalid('organization')" />
+          </Field>
+          <Field
+            for="organizational-unit"
+            required
+            :label="t('request.orgUnit')">
+            <InputText
+              id="organizational-unit"
+              name="organizational-unit"
+              :invalid="isInvalid('organizational-unit')"
+              @focus="clearInvalid('organizational-unit')" />
+          </Field>
+        </div>
+        <Field for="common-name" required :label="t('request.commonName')">
           <InputText
             id="common-name"
+            class="font-code"
             name="common-name"
-            size="small"
             :invalid="isInvalid('common-name')"
-            @focus="clearInvalid('common-name')"
-            required />
-        </section>
-        <section class="w-1/3">
-          <label for="expiry" required>Expiry</label>
-          <InputNumber
-            v-model="expiry"
-            input-id="expiry"
-            name="expiry"
-            size="small"
-            suffix=" day(s)"
-            :default-value="30"
-            :invalid="isInvalid('expiry')"
-            :max="variant === 'ca' ? 7300 : 365"
-            :min="1"
-            @focus="clearInvalid('expiry')"
-            required
-            show-buttons />
-        </section>
-      </div>
+            @focus="clearInvalid('common-name')" />
+        </Field>
+      </fieldset>
 
-      <section>
-        <label for="subject-alt-names">Subject Alternative Names</label>
-        <Textarea
-          class="min-h-24"
-          id="subject-alt-names"
-          name="subject-alt-names"
-          :placeholder="'Each line is a key-value pair seperated by a \'=\'\ne.g. \'IP_ADDRESS=1.1.1.1\''"
-          :invalid="isInvalid('subject-alt-names')"
-          @focus="clearInvalid('subject-alt-names')"
-          size="small"></Textarea>
-      </section>
-
-      <section>
-        <label for="comment" required>Certificate Comment</label>
-        <InputText
-          id="comment"
-          name="comment"
-          size="small"
-          :invalid="isInvalid('comment')"
-          @focus="clearInvalid('comment')"
-          required />
-      </section>
-
-      <!-- Buttons -->
-      <div class="flex justify-end gap-2 mt-4">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          type="button"
-          :disabled="busy"
-          @click="visible = false"></Button>
-        <Button
-          label="Request"
-          size="small"
-          type="submit"
-          :disabled="busy"
-          :loading="busy"></Button>
-      </div>
+      <!-- Validity and names -->
+      <fieldset class="form-section">
+        <legend>{{ t("request.secValidity") }}</legend>
+        <Field for="expiry" required :label="t('request.expiry')">
+          <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+            <InputNumber
+              v-model="expiry"
+              class="sm:w-44"
+              input-id="expiry"
+              name="expiry"
+              :invalid="isInvalid('expiry')"
+              :max="variant === 'ca' ? 7300 : 365"
+              :min="1"
+              :suffix="t('common.daysSuffix')"
+              @focus="clearInvalid('expiry')"
+              show-buttons />
+            <div class="flex flex-wrap gap-2">
+              <Button
+                v-for="p in presets"
+                :key="p"
+                size="small"
+                :label="t('common.days', { n: p })"
+                :severity="expiry === p ? 'primary' : 'secondary'"
+                :variant="expiry === p ? undefined : 'outlined'"
+                rounded
+                @click="expiry = p"></Button>
+            </div>
+          </div>
+        </Field>
+        <Field :label="t('request.san')">
+          <div class="flex flex-col gap-2">
+            <div
+              v-for="(row, i) in sans"
+              :key="row.id"
+              class="flex gap-2 items-start">
+              <Select
+                v-model="row.type"
+                class="shrink-0 w-32 sm:w-44"
+                :aria-label="t('request.sanType')"
+                :options="sanTypeOptions"
+                option-label="label"
+                option-value="value"
+                @change="sanInvalid.delete(row.id)"></Select>
+              <InputText
+                v-model="row.value"
+                class="font-code grow min-w-0 text-sm"
+                :aria-label="t('request.sanValue')"
+                :invalid="sanInvalid.has(row.id)"
+                :placeholder="t(`request.sanEg.${row.type}`)"
+                @focus="sanInvalid.delete(row.id)" />
+              <Button
+                icon="pi pi-trash"
+                severity="secondary"
+                variant="text"
+                rounded
+                :aria-label="t('request.sanRemove')"
+                @click="removeSan(i)"></Button>
+            </div>
+            <Button
+              class="self-start"
+              icon="pi pi-plus"
+              size="small"
+              severity="secondary"
+              variant="outlined"
+              :label="t('request.sanAdd')"
+              rounded
+              @click="addSan()"></Button>
+          </div>
+        </Field>
+        <Field for="comment" required :label="t('request.comment')">
+          <InputText
+            id="comment"
+            name="comment"
+            :invalid="isInvalid('comment')"
+            :placeholder="t('request.commentPlaceholder')"
+            @focus="clearInvalid('comment')" />
+        </Field>
+      </fieldset>
     </form>
-  </Dialog>
+
+    <template #footer>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busy"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        form="req-cert-form"
+        icon="pi pi-check"
+        type="submit"
+        :label="t('request.submit')"
+        :loading="busy"></Button>
+    </template>
+  </GlassDialog>
 </template>
-
-<style scoped>
-@import "tailwindcss";
-
-section {
-  @apply flex flex-col gap-1 my-2;
-}
-</style>

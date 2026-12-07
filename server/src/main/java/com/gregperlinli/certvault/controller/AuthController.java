@@ -1,17 +1,16 @@
 package com.gregperlinli.certvault.controller;
 
-import cn.hutool.http.useragent.UserAgent;
-import cn.hutool.http.useragent.UserAgentUtil;
-import com.gregperlinli.certvault.annotation.NoValidSessionApiResponse;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
+import com.gregperlinli.certvault.domain.dto.AccessTokenDTO;
 import com.gregperlinli.certvault.domain.dto.LoginDTO;
-import com.gregperlinli.certvault.domain.dto.LoginRecordDTO;
 import com.gregperlinli.certvault.domain.dto.UserProfileDTO;
+import com.gregperlinli.certvault.domain.entities.User;
+import com.gregperlinli.certvault.domain.exception.LoginException;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
-import com.gregperlinli.certvault.service.interfaces.ILoginRecordService;
+import com.gregperlinli.certvault.security.AccessTokenService;
+import com.gregperlinli.certvault.security.AuthSessionService;
+import com.gregperlinli.certvault.security.CertVaultPrincipal;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
-import com.gregperlinli.certvault.utils.AuthUtils;
-import com.gregperlinli.certvault.utils.IpUtils;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.media.ExampleObject;
@@ -20,27 +19,25 @@ import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
-import org.springframework.security.core.authority.AuthorityUtils;
+import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 
-import java.time.LocalDateTime;
-import java.util.Map;
-import java.util.UUID;
-
 /**
  * Authentication Controller
+ * <p>
+ * Login issues a short-lived JWT access token (response body) and a rotating refresh token
+ * (HttpOnly cookie). Use {@code /refresh} to obtain a new access token.
  *
  * @author gregPerlinLi
- * @version 1.0.0
+ * @version 3.0.0
  * @className {@code AuthController}
  * @date 2025/3/3 20:37
  */
 @Tag(name = "Authentication", description = "Authentication API")
 @RequestMapping("/api/v1/auth")
-@CrossOrigin
 @RestController
 @Slf4j
 public class AuthController {
@@ -49,18 +46,22 @@ public class AuthController {
     IUserService userService;
 
     @Resource
-    ILoginRecordService loginRecordService;
+    AuthSessionService authSessionService;
+
+    @Resource
+    AccessTokenService accessTokenService;
 
     /**
      * Login
      *
      * @param loginDTO {@link LoginDTO}
-     * @param request {@link HttpServletRequest}
+     * @param request  {@link HttpServletRequest}
+     * @param response {@link HttpServletResponse}
      * @return {@link ResultVO}
      */
     @Operation(
             summary = "Login",
-            description = "User login",
+            description = "Login with username (or email) and password. Returns an access token and sets the refresh token cookie.",
             responses = {
                     @ApiResponse(
                             responseCode = "444",
@@ -78,93 +79,79 @@ public class AuthController {
                                             """)}
                             )
                     ),
-                    @ApiResponse(responseCode = "200", description = "Login Success")
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "Login Success",
+                            content = @Content(schema = @Schema(implementation = ResultVO.AccessTokenResult.class))
+                    )
             }
     )
-    @PostMapping(value =  "/login")
-    public ResultVO<UserProfileDTO> login(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Login entity")
-                                              @RequestBody LoginDTO loginDTO,
-                                          HttpServletRequest request) {
-        UserProfileDTO loginResult = userService.login(loginDTO.getUsername(),
-                loginDTO.getPassword(),
-                request.getSession().getId());
-        if ( loginResult != null ) {
-            // request.getSession().setAttribute("username", loginDTO.getUsername());
-            // request.getSession().setAttribute("account_type", loginResult.getRole());
-            request.getSession().setAttribute("account", loginResult);
-            SecurityContextHolder.getContext().setAuthentication(
-                    new UsernamePasswordAuthenticationToken(
-                            loginResult.getUsername(),
-                            null,
-                            AuthorityUtils.createAuthorityList(
-                                    "ROLE_" +
-                                            AuthUtils.roleIdToRoleName(loginResult.getRole())
-                            )
-                    )
-            );
-            String userAgent = request.getHeader("User-Agent");
-            UserAgent ua = UserAgentUtil.parse(userAgent);
-            log.info("User-Agent: {}", userAgent);
-            log.info("User: [{}|{}], Session ID: {} login with IP: {}, Browser: {}, OS: {}, Platform: {}",
-                    loginResult.getUsername(),
-                    AuthUtils.roleIdToRoleName(loginResult.getRole()),
-                    request.getSession().getId(),
-                    IpUtils.getIpAddress(),
-                    ua.getBrowser().getName(),
-                    ua.getOs().getName(),
-                    ua.getPlatform().getName());
-            Map<String, String> location = IpUtils.getLocation(IpUtils.getIpAddress());
-            loginRecordService.addLoginRecord(
-                    new LoginRecordDTO(
-                            UUID.randomUUID().toString(),
-                            loginResult.getUsername(),
-                            IpUtils.getIpAddress(),
-                            location.get("region"),
-                            location.get("province"),
-                            location.get("city"),
-                            ua.getBrowser().getName(),
-                            ua.getOs().getName(),
-                            ua.getPlatform().getName(),
-                            LocalDateTime.now(),
-                            true
-                    ),
-                    request.getSession().getId()
-            );
-            return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
-                    "Login Success!",
-                    loginResult);
+    @PostMapping(value = "/login")
+    public ResultVO<AccessTokenDTO> login(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Login entity")
+                                          @RequestBody LoginDTO loginDTO,
+                                          HttpServletRequest request,
+                                          HttpServletResponse response) {
+        User user = userService.authenticate(loginDTO.getUsername(), loginDTO.getPassword());
+        if ( user == null ) {
+            log.warn("Login failed for account: {}", loginDTO.getUsername());
+            return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(),
+                    "Login failed, username or password error");
         }
-        return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(),
-                "Login failed, username or password error");
+        AuthSessionService.IssuedTokens tokens = authSessionService.createSession(user, request);
+        authSessionService.writeRefreshCookie(response, tokens.refreshToken());
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Login Success",
+                toDto(tokens));
+    }
+
+    /**
+     * Refresh the access token
+     *
+     * @param request  {@link HttpServletRequest}
+     * @param response {@link HttpServletResponse}
+     * @return {@link ResultVO}
+     */
+    @Operation(
+            summary = "Refresh",
+            description = "Exchange the refresh token cookie for a new access token. The refresh token is rotated.",
+            responses = {
+                    @ApiResponse(
+                            responseCode = "200",
+                            description = "Refresh Success",
+                            content = @Content(schema = @Schema(implementation = ResultVO.AccessTokenResult.class))
+                    ),
+                    @ApiResponse(
+                            responseCode = "401",
+                            description = "No valid refresh token",
+                            content = @Content(schema = @Schema(implementation = ResultVO.NullResult.class))
+                    )
+            }
+    )
+    @PostMapping(value = "/refresh")
+    public ResultVO<AccessTokenDTO> refresh(HttpServletRequest request, HttpServletResponse response) {
+        AuthSessionService.IssuedTokens tokens;
+        try {
+            tokens = authSessionService.refresh(authSessionService.readRefreshCookie(request));
+        } catch ( LoginException e ) {
+            authSessionService.clearRefreshCookie(response);
+            throw e;
+        }
+        if ( tokens.refreshToken() != null ) {
+            authSessionService.writeRefreshCookie(response, tokens.refreshToken());
+        }
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Refresh Success", toDto(tokens));
     }
 
     /**
      * Logout
      *
-     * @param request {@link HttpServletRequest}
+     * @param request  {@link HttpServletRequest}
+     * @param response {@link HttpServletResponse}
      * @return {@link ResultVO}
      */
     @Operation(
             summary = "Logout",
-            description = "User logout",
+            description = "End the current session. Accepts either the access token or the refresh token cookie.",
             responses = {
-                    @ApiResponse(
-                            responseCode = "444",
-                            description = "Logout Failed",
-                            content = @Content(
-                                    schema = @Schema(implementation = ResultVO.NullResult.class),
-                                    examples = {@ExampleObject(value =
-                                            """
-                                            {
-                                                "code": 444,
-                                                "msg": "Logout failed, please login first!",
-                                                "data": null,
-                                                "timestamp": "2025-04-04T09:45:34+08:00"
-                                            }
-                                            """
-                                    )}
-                            )
-                    ),
                     @ApiResponse(
                             responseCode = "200",
                             description = "Logout Success",
@@ -184,25 +171,27 @@ public class AuthController {
                     )
             }
     )
-    @NoValidSessionApiResponse
     @DeleteMapping(value = "/logout")
-    public ResultVO<Void> logout(HttpServletRequest request) {
-        if ( request.getSession().getAttribute("account") != null ) {
-            UserProfileDTO account = (UserProfileDTO) request.getSession().getAttribute("account");
-            log.info("User: [{}|{}], Session ID: {} logout",
-                    account.getUsername(),
-                    AuthUtils.roleIdToRoleName(account.getRole()),
-                    request.getSession().getId());
-            userService.logout(request.getSession().getId());
-            loginRecordService.setRecordOffline(request.getSession().getId());
-            request.getSession().invalidate();
-            SecurityContextHolder.clearContext();
-            return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
-                    "Logout Success!");
+    public ResultVO<Void> logout(HttpServletRequest request, HttpServletResponse response) {
+        String sessionId = null;
+        Authentication authentication = SecurityContextHolder.getContext().getAuthentication();
+        if ( authentication != null && authentication.getPrincipal() instanceof CertVaultPrincipal principal ) {
+            sessionId = principal.sessionId();
         }
-        log.warn("User logout failed, please login first!");
-        return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(),
-                "Logout failed, please login first!");
+        if ( sessionId == null ) {
+            sessionId = authSessionService.findSession(authSessionService.readRefreshCookie(request));
+        }
+        if ( sessionId != null ) {
+            authSessionService.revokeSession(sessionId);
+            log.info("Session logout: {}", sessionId);
+        }
+        authSessionService.clearRefreshCookie(response);
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Logout Success");
+    }
+
+    private AccessTokenDTO toDto(AuthSessionService.IssuedTokens tokens) {
+        return new AccessTokenDTO(tokens.accessToken(), accessTokenService.expiresInSeconds(),
+                new UserProfileDTO(tokens.user()));
     }
 
 }

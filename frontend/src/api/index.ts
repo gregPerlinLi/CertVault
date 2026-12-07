@@ -1,6 +1,12 @@
 import type { RestfulApiOption, ResultVO } from "@api/types";
 import { useUserStore } from "@/stores/user";
 import router from "@/router";
+import {
+  getAccessToken,
+  isAccessTokenExpiring,
+  refreshAccessToken,
+  setAccessToken
+} from "@api/auth-token";
 
 /* Utilities */
 const createURLFromTemplate = (baseUrl: string, params: Record<string, any>) =>
@@ -26,35 +32,62 @@ export const callRestfulApi = async <U = null>(
   const params = createURLSearchParams(opts.searchParams ?? {});
   const uri = params.size > 0 ? `${pathname}?${params}` : pathname;
 
-  const req = {
-    method: opts.method,
-    headers:
-      opts.method !== "GET" && opts.method !== "DELETE"
-        ? { "Content-Type": "application/json" }
-        : undefined,
-    body: opts.payload !== undefined ? JSON.stringify(opts.payload) : undefined,
-    signal: AbortSignal.any(
-      [
-        typeof opts.abort?.timeout === "number"
-          ? opts.abort.timeout < 0
-            ? null
-            : AbortSignal.timeout(opts.abort.timeout)
-          : AbortSignal.timeout(10000),
-        opts.abort?.signal ?? null
-      ].filter((s) => s !== null)
-    )
-  } satisfies RequestInit;
+  const signal = AbortSignal.any(
+    [
+      typeof opts.abort?.timeout === "number"
+        ? opts.abort.timeout < 0
+          ? null
+          : AbortSignal.timeout(opts.abort.timeout)
+        : AbortSignal.timeout(10000),
+      opts.abort?.signal ?? null
+    ].filter((s) => s !== null)
+  );
 
-  const resp = await fetch(uri, req);
-  if (!resp.ok) {
-    throw Error(`HTTP: ${resp.statusText} (${resp.status})`);
+  const send = () => {
+    const headers: Record<string, string> = {};
+    if (opts.method !== "GET" && opts.method !== "DELETE") {
+      headers["Content-Type"] = "application/json";
+    }
+    const token = getAccessToken();
+    if (token !== null) {
+      headers["Authorization"] = `Bearer ${token}`;
+    }
+    return fetch(uri, {
+      method: opts.method,
+      headers,
+      body:
+        opts.payload !== undefined ? JSON.stringify(opts.payload) : undefined,
+      signal
+    } satisfies RequestInit);
+  };
+
+  // Refresh ahead of expiry to avoid a failed round trip
+  if (isAccessTokenExpiring()) {
+    await refreshAccessToken().catch(() => undefined);
   }
 
-  const json: ResultVO<U> = await resp.json();
+  let resp = await send();
+  if (resp.status === 401 && getAccessToken() !== null) {
+    // The access token expired or the session ended: refresh once and retry
+    try {
+      await refreshAccessToken();
+      resp = await send();
+    } catch {
+      // Fall through and report the original 401
+    }
+  }
+
+  let json: ResultVO<U>;
+  try {
+    json = await resp.json();
+  } catch {
+    throw Error(`HTTP: ${resp.statusText} (${resp.status})`);
+  }
   if (json.code < 200 || json.code >= 300) {
     const user = useUserStore();
     if (json.code === 401 && user.isSignedIn.value) {
       setTimeout(() => {
+        setAccessToken(null);
         user.clear();
         router.push("/");
       });

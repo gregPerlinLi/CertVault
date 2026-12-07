@@ -1,13 +1,573 @@
+@layer theme, base, primevue, primevue-overrides, components, utilities;
+
 @import "tailwindcss";
 @import "tailwindcss-primeui";
 
 @custom-variant hover (&:hover);
+@custom-variant dark (&:where(.app-dark, .app-dark *));
 
-label {
-  @apply font-bold;
+@theme inline {
+  --font-sans: var(--font-ui);
+  --font-mono: var(--font-code);
+  --color-ink: var(--ink);
+  --color-ink-muted: var(--ink-muted);
+  --color-ink-faint: var(--ink-faint);
+  --color-accent: var(--accent);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-hairline: var(--hairline);
+  --color-well: var(--well);
+}
 
-  &[required]:not([required="false"])::after {
-    @apply text-red-500;
-    content: "*";
+/* ───────────── Tokens ───────────── */
+:root {
+  --font-ui:
+    ui-sans-serif, system-ui, -apple-system, "Segoe UI", "PingFang SC",
+    "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
+  --font-code:
+    ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas,
+    monospace;
+
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1.08, 0.36, 1);
+  --dur-fast: 160ms;
+  --dur: 280ms;
+  --dur-slow: 520ms;
+
+  --island-radius: 24px;
+  --island-radius-sm: 18px;
+  --blur: 22px;
+
+  /* Dawn sky (light) */
+  --sky-base: #e8edf7;
+  --sky-pool-a: rgba(66, 133, 244, 0.22);
+  --sky-pool-b: rgba(132, 175, 248, 0.32);
+  --sky-pool-c: rgba(255, 255, 255, 0.9);
+  --star-opacity: 0;
+
+  --glass-bg: rgba(255, 255, 255, 0.56);
+  --glass-bg-strong: rgba(250, 252, 255, 0.82);
+  --glass-tint: rgba(255, 255, 255, 0.42);
+  --glass-border: rgba(255, 255, 255, 0.78);
+  --glass-edge: rgba(52, 66, 104, 0.1);
+  --glass-highlight: rgba(255, 255, 255, 0.95);
+  --glass-shadow: rgba(30, 45, 90, 0.16);
+  --hairline: rgba(52, 66, 104, 0.12);
+  --well: rgba(33, 42, 64, 0.045);
+
+  --ink: #1b2338;
+  --ink-muted: #46526f;
+  --ink-faint: #5a6787;
+  --accent: #1a62d1;
+  --accent-soft: rgba(26, 98, 209, 0.1);
+  --accent-ink: #ffffff;
+  --warn: #b5410b;
+  --warn-soft: rgba(234, 88, 12, 0.12);
+  --danger: #c81e1e;
+  --danger-soft: rgba(220, 38, 38, 0.1);
+  --success: #15803d;
+  --success-soft: rgba(22, 163, 74, 0.12);
+
+  --role-admin: #1a62d1;
+  --role-superadmin: #c81e1e;
+
+  --star-live: #1a62d1;
+  --star-warn: #ea580c;
+  --star-dead: #8592b0;
+  --star-link: rgba(26, 98, 209, 0.28);
+  --star-halo: rgba(66, 133, 244, 0.35);
+
+  color-scheme: light;
+}
+
+.app-dark {
+  --sky-base: #060a17;
+  --sky-pool-a: rgba(40, 121, 234, 0.3);
+  --sky-pool-b: rgba(66, 133, 244, 0.14);
+  --sky-pool-c: rgba(20, 53, 107, 0.55);
+  --star-opacity: 1;
+
+  --glass-bg: rgba(20, 28, 50, 0.5);
+  --glass-bg-strong: rgba(16, 22, 40, 0.86);
+  --glass-tint: rgba(255, 255, 255, 0.035);
+  --glass-border: rgba(190, 205, 240, 0.13);
+  --glass-edge: rgba(0, 0, 0, 0.35);
+  --glass-highlight: rgba(255, 255, 255, 0.12);
+  --glass-shadow: rgba(0, 0, 0, 0.55);
+  --hairline: rgba(168, 179, 204, 0.12);
+  --well: rgba(0, 0, 0, 0.22);
+
+  --ink: #f2f5fc;
+  --ink-muted: #c3cce0;
+  --ink-faint: #9aa6c2;
+  --accent: #6b9ff7;
+  --accent-soft: rgba(66, 133, 244, 0.16);
+  --accent-ink: #06122b;
+  --warn: #fb9a4f;
+  --warn-soft: rgba(251, 146, 60, 0.15);
+  --danger: #f87171;
+  --danger-soft: rgba(248, 113, 113, 0.14);
+  --success: #4ade80;
+  --success-soft: rgba(74, 222, 128, 0.13);
+
+  --role-admin: #6b9ff7;
+  --role-superadmin: #f87171;
+
+  --star-live: #cfe0ff;
+  --star-warn: #fb9a4f;
+  --star-dead: #5f6c8c;
+  --star-link: rgba(132, 175, 248, 0.22);
+  --star-halo: rgba(66, 133, 244, 0.55);
+
+  color-scheme: dark;
+}
+
+@layer base {
+  /* ───────────── Base ───────────── */
+  html {
+    font-family: var(--font-ui);
+    color: var(--ink);
+    background: var(--sky-base);
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  body {
+    min-height: 100dvh;
+    caret-color: var(--accent);
+  }
+
+  ::selection {
+    background: color-mix(in srgb, var(--accent), transparent 70%);
+    color: var(--ink);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  a {
+    text-underline-offset: 3px;
+  }
+
+  code,
+  kbd,
+  .font-code {
+    font-family: var(--font-code);
+    font-size: 0.92em;
+  }
+
+  .num {
+    font-variant-numeric: tabular-nums;
+  }
+
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: color-mix(in srgb, var(--ink-faint), transparent 55%)
+      transparent;
+  }
+
+  label {
+    @apply font-semibold text-sm;
+    color: var(--ink-muted);
+
+    &[required]:not([required="false"])::after {
+      content: " *";
+      color: var(--danger);
+    }
+  }
+}
+
+/* ───────────── Sky backdrop ───────────── */
+.sky {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(60vw 50vh at 8% 0%, var(--sky-pool-a), transparent 70%),
+    radial-gradient(55vw 55vh at 100% 100%, var(--sky-pool-b), transparent 70%),
+    radial-gradient(80vw 60vh at 60% 40%, var(--sky-pool-c), transparent 75%),
+    var(--sky-base);
+}
+
+.sky::before,
+.sky::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: var(--star-opacity);
+  transition: opacity var(--dur-slow) var(--ease-out);
+}
+
+.sky::before {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='260' height='260'%3E%3Cg fill='%23dfe8ff'%3E%3Ccircle cx='23' cy='41' r='0.9' opacity='.7'/%3E%3Ccircle cx='131' cy='17' r='0.6' opacity='.5'/%3E%3Ccircle cx='211' cy='83' r='1.1' opacity='.8'/%3E%3Ccircle cx='77' cy='139' r='0.7' opacity='.45'/%3E%3Ccircle cx='181' cy='191' r='0.8' opacity='.6'/%3E%3Ccircle cx='43' cy='227' r='0.6' opacity='.4'/%3E%3Ccircle cx='247' cy='241' r='0.7' opacity='.5'/%3E%3Ccircle cx='117' cy='97' r='0.5' opacity='.35'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 260px 260px;
+}
+
+.sky::after {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='410' height='410'%3E%3Cg fill='%23ffffff'%3E%3Ccircle cx='61' cy='311' r='1.3' opacity='.55'/%3E%3Ccircle cx='307' cy='59' r='1.2' opacity='.6'/%3E%3Ccircle cx='199' cy='241' r='0.9' opacity='.4'/%3E%3Ccircle cx='373' cy='359' r='1' opacity='.5'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 410px 410px;
+  mask-image: radial-gradient(ellipse at 50% 30%, #000 30%, transparent 85%);
+}
+
+@layer components {
+  /* ───────────── Glass islands ───────────── */
+  .glass {
+    position: relative;
+    background:
+      linear-gradient(180deg, var(--glass-tint), transparent 40%),
+      var(--glass-bg);
+    -webkit-backdrop-filter: blur(var(--blur)) saturate(170%);
+    backdrop-filter: blur(var(--blur)) saturate(170%);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--island-radius);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 0 0 0.5px var(--glass-edge),
+      0 18px 40px -22px var(--glass-shadow);
+  }
+
+  /* Island without its own blur: sits inside a blurred island or over plain sky */
+  .glass-flat {
+    background: var(--glass-bg);
+    border: 1px solid var(--glass-border);
+    border-radius: var(--island-radius);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 0 0 0.5px var(--glass-edge),
+      0 18px 40px -22px var(--glass-shadow);
+  }
+
+  .well {
+    background: var(--well);
+    border: 1px solid var(--hairline);
+    border-radius: var(--island-radius-sm);
+  }
+
+  /* Sectioned dialog form */
+  .form-section {
+    display: flex;
+    flex-direction: column;
+    gap: 1rem;
+    min-width: 0;
+    & > legend {
+      padding: 0;
+      margin-bottom: 0.75rem;
+      font-size: 0.6875rem;
+      font-weight: 650;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--ink-faint);
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .glass,
+    .glass-flat {
+      background: var(--glass-bg-strong);
+      -webkit-backdrop-filter: none;
+      backdrop-filter: none;
+    }
+  }
+
+  .role-2 {
+    color: var(--role-admin);
+    font-weight: 650;
+  }
+  .role-3 {
+    color: var(--role-superadmin);
+    font-weight: 700;
+  }
+}
+
+/* ───────────── Motion ───────────── */
+@keyframes rise {
+  from {
+    opacity: 0.35;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+.rise {
+  animation: rise var(--dur-slow) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 55ms);
+}
+
+.page-enter-active {
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out);
+}
+.page-leave-active {
+  transition: opacity 120ms ease-in;
+}
+.page-enter-from {
+  opacity: 0;
+  transform: translateY(8px);
+}
+.page-leave-to {
+  opacity: 0;
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity var(--dur) var(--ease-out);
+}
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}
+
+/* Theme switch: the new theme is revealed by a clip-path circle (see composables/theme.ts) */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+/* ───────────── PrimeVue overrides ───────────── */
+@layer primevue-overrides {
+  /* Let the number input shrink to its wrapper instead of its default 20-char width */
+  .p-inputnumber .p-inputnumber-input {
+    min-width: 0;
+  }
+
+  /* Dialog: liquid glass sheet with a spring entrance */
+  .p-dialog.glass-dialog {
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    backdrop-filter: blur(28px) saturate(180%);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 0 0 0.5px var(--glass-edge),
+      0 40px 80px -24px var(--glass-shadow);
+    max-height: min(88dvh, 60rem);
+  }
+  .p-dialog.glass-dialog .p-dialog-header {
+    padding: 1.25rem 1.5rem 0.75rem;
+  }
+  .p-dialog.glass-dialog .p-dialog-content {
+    padding: 0.5rem 1.5rem 1rem;
+  }
+  .p-dialog.glass-dialog .p-dialog-footer {
+    padding: 1rem 1.5rem 1.25rem;
+    border-top: 1px solid var(--hairline);
+  }
+  .p-dialog-mask .p-dialog.glass-dialog {
+    transition:
+      transform 340ms var(--ease-spring),
+      opacity 220ms var(--ease-out) !important;
+  }
+  .p-dialog-enter-from.glass-dialog,
+  .p-dialog-leave-to.glass-dialog {
+    opacity: 0;
+    transform: translateY(14px) scale(0.955) !important;
+  }
+  .p-dialog-bottom .p-dialog-enter-from.glass-dialog,
+  .p-dialog-bottom .p-dialog-leave-to.glass-dialog {
+    transform: translateY(100%) !important;
+  }
+  .p-dialog-bottom .p-dialog.glass-dialog {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    margin: 0;
+    max-height: 92dvh;
+  }
+
+  .p-dialog-mask.p-overlay-mask {
+    transition: background-color var(--dur) var(--ease-out);
+  }
+
+  /* Overlays get a frosted finish */
+  .p-select-overlay,
+  .p-multiselect-overlay,
+  .p-popover,
+  .p-menu-overlay,
+  .p-tieredmenu-overlay,
+  .p-password-overlay {
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(20px) saturate(170%);
+  }
+
+  /* Toast */
+  .p-toast .p-toast-message {
+    border-radius: 18px;
+    -webkit-backdrop-filter: blur(20px) saturate(170%);
+    backdrop-filter: blur(20px) saturate(170%);
+    background: var(--glass-bg-strong);
+    border: 1px solid var(--glass-border);
+    color: var(--ink);
+    box-shadow:
+      inset 0 1px 0 var(--glass-highlight),
+      0 20px 40px -20px var(--glass-shadow);
+  }
+  .p-toast .p-toast-message .p-toast-detail {
+    color: var(--ink-muted);
+  }
+  .p-toast .p-toast-message-success .p-toast-message-icon,
+  .p-toast .p-toast-message-success .p-toast-summary {
+    color: var(--success);
+  }
+  .p-toast .p-toast-message-info .p-toast-message-icon,
+  .p-toast .p-toast-message-info .p-toast-summary {
+    color: var(--accent);
+  }
+  .p-toast .p-toast-message-warn .p-toast-message-icon,
+  .p-toast .p-toast-message-warn .p-toast-summary {
+    color: var(--warn);
+  }
+  .p-toast .p-toast-message-error .p-toast-message-icon,
+  .p-toast .p-toast-message-error .p-toast-summary {
+    color: var(--danger);
+  }
+  .p-toast-message-enter-from {
+    opacity: 0;
+    transform: translateY(12px) scale(0.97) !important;
+  }
+  .p-toast-message-enter-active {
+    transition:
+      transform 360ms var(--ease-spring),
+      opacity 220ms var(--ease-out) !important;
+  }
+
+  /* Tables sit inside islands */
+  .p-datatable .p-datatable-thead > tr > th {
+    font-size: 0.75rem;
+    font-weight: 600;
+    letter-spacing: 0.02em;
+    border-bottom: 1px solid var(--hairline);
+    white-space: nowrap;
+  }
+  .p-datatable .p-datatable-tbody > tr {
+    transition: background-color var(--dur-fast) ease;
+  }
+  .p-datatable .p-datatable-tbody > tr > td {
+    border-color: var(--hairline);
+  }
+  .p-datatable .p-datatable-tbody > tr:last-child > td {
+    border-bottom: 0;
+  }
+  .glass .p-datatable,
+  .glass .p-datatable .p-datatable-table-container,
+  .glass .p-datatable .p-datatable-header,
+  .glass .p-datatable .p-datatable-thead > tr > th,
+  .glass .p-datatable .p-datatable-tbody > tr,
+  .glass .p-datatable .p-paginator,
+  .glass-dialog .p-datatable,
+  .glass-dialog .p-datatable .p-datatable-thead > tr > th,
+  .glass-dialog .p-datatable .p-datatable-tbody > tr,
+  .glass-dialog .p-datatable .p-paginator {
+    background: transparent;
+  }
+  .p-datatable .p-datatable-tbody > tr.p-datatable-row-selected {
+    background: var(--accent-soft);
+    color: var(--ink);
+  }
+  .p-datatable .p-datatable-thead > tr > th:first-child,
+  .p-datatable .p-datatable-tbody > tr > td:first-child {
+    padding-left: 1.25rem;
+  }
+  .p-datatable .p-datatable-thead > tr > th:last-child,
+  .p-datatable .p-datatable-tbody > tr > td:last-child {
+    padding-right: 1.25rem;
+  }
+  @media (width < 40rem) {
+    .p-datatable .p-datatable-thead > tr > th,
+    .p-datatable .p-datatable-tbody > tr > td {
+      padding-inline: 0.5rem;
+    }
+    .p-datatable .p-datatable-thead > tr > th:first-child,
+    .p-datatable .p-datatable-tbody > tr > td:first-child {
+      padding-left: 1rem;
+    }
+    .p-datatable .p-datatable-thead > tr > th:last-child,
+    .p-datatable .p-datatable-tbody > tr > td:last-child {
+      padding-right: 0.75rem;
+    }
+  }
+  .p-datatable .sr-only-header .p-datatable-column-title {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+  }
+  .p-datatable-mask.p-overlay-mask {
+    background: color-mix(in srgb, var(--sky-base), transparent 45%);
+    border-radius: inherit;
+  }
+  .p-paginator {
+    border-top: 1px solid var(--hairline);
+    border-radius: 0;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .p-tag {
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+
+  .p-button {
+    transition:
+      background-color var(--dur-fast) ease,
+      color var(--dur-fast) ease,
+      border-color var(--dur-fast) ease,
+      transform var(--dur-fast) var(--ease-out),
+      box-shadow var(--dur-fast) ease;
+  }
+  .p-button:not(:disabled):active {
+    transform: scale(0.97);
+  }
+  .p-button.p-button-rounded {
+    border-radius: 999px;
+  }
+
+  /* Switch: the handle glides with a spring and stretches while pressed */
+  .p-toggleswitch .p-toggleswitch-slider {
+    transition:
+      background-color var(--dur) var(--ease-out),
+      border-color var(--dur) var(--ease-out),
+      box-shadow var(--dur-fast) ease;
+  }
+  .p-toggleswitch .p-toggleswitch-handle {
+    transition:
+      inset-inline-start 360ms var(--ease-spring),
+      width 200ms var(--ease-out),
+      background-color var(--dur) var(--ease-out);
+  }
+  .p-toggleswitch:not(.p-disabled):active .p-toggleswitch-handle {
+    width: calc(var(--p-toggleswitch-handle-size) * 1.3);
+  }
+  .p-toggleswitch.p-toggleswitch-checked:not(.p-disabled):active
+    .p-toggleswitch-handle {
+    inset-inline-start: calc(
+      var(--p-toggleswitch-width) - var(--p-toggleswitch-handle-size) * 1.3 -
+        var(--p-toggleswitch-gap)
+    );
+  }
+
+  .p-tooltip .p-tooltip-text {
+    font-size: 0.8125rem;
   }
 }

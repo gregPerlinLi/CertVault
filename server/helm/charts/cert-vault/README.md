@@ -51,6 +51,7 @@ The following table lists the configurable parameters of the CertVault chart and
 | `geoip.mmdb`                                | GeoIP database file configuration                                     | See `values.yaml`          |
 | `init.superadmin`                           | Superadmin account configuration                                      | See `values.yaml`          |
 | `encrypt.rsa.key`                           | RSA encryption configuration                                          | See `values.yaml`          |
+| `auth.jwt`                                  | Access token signing key and lifetime                                 | See `values.yaml`          |
 | `apiDocs.enabled`                           | Enable Swagger UI                                                     | `true`                     |
 | `service.ports.management`                  | Management port for the application                                   | `1999`                     |
 | `serviceMonitor.enabled`                    | Enable Prometheus service monitor                                     | `true`                     |
@@ -60,17 +61,6 @@ The following table lists the configurable parameters of the CertVault chart and
 | `resources.requests.memory`                 | Memory request for the application container                          | `512Mi`                    |
 | `resources.limits.cpu`                      | CPU limit for the application container                               | `1000m`                    |
 | `resources.limits.memory`                   | Memory limit for the application container                            | `1024Mi`                   |
-| `redis.internal`                            | Use internal Redis instance                                           | `true`                     |
-| `redis.auth.enabled`                        | Whether authentication is enabled for Redis                           | `true`                     |
-| `redis.auth.password`                       | Password used for Redis authentication                                | `your-redis-password`      |
-| `redis.architecture`                        | Redis architecture (standalone or cluster)                            | `standalone`               |
-| `redis.metrics.enabled`                     | Enable metrics for Redis                                              | `true`                     |
-| `redis.metrics.serviceMonitor.enabled`      | Enable Prometheus service monitor for Redis metrics                   | `true`                     |
-| `redis.external.host`                       | Hostname or IP address of the external Redis instance                 | `redis-master.example.com` |
-| `redis.external.port`                       | Port number of the external Redis instance                            | `6379`                     |
-| `redis.external.database`                   | Database index to use                                                 | `0`                        |
-| `redis.external.auth.enabled`               | Whether authentication is enabled for external Redis                  | `true`                     |
-| `redis.external.auth.password`              | Password for the external Redis instance                              | `your-redis-password`      |
 | `database.type`                             | Database type (mysql or postgresql)                                   | `postgresql`               |
 | `mysql.internal`                            | Use internal MySQL instance                                           | `false`                    |
 | `mysql.auth.rootPassword`                   | Root user password for internal MySQL deployment                      | `your-mysql-root-password` |
@@ -105,9 +95,22 @@ The following table lists the configurable parameters of the CertVault chart and
 | `nodeAffinity`                              | Node Affinity configuration                                           | See `values.yaml`          |
 | `podAffinity`                               | Pod Affinity configuration                                            | See `values.yaml`          |
 
+### OIDC providers
+
+Only providers with `enabled: true` are rendered; removing or disabling a provider removes it on the next `helm upgrade`. The OIDC configuration and all passwords/keys are stored in a Secret, and the Deployment carries a checksum of it, so pods restart automatically whenever they change.
+
+### Encryption and JWT keys
+
+Leave `encrypt.rsa.key.privateKey` and/or `auth.jwt.privateKey` empty and the chart generates the missing RSA private key on `helm install`. Generated keys are stored in the Secret `<fullname>-keys`, reused on every `helm upgrade`, and kept on `helm uninstall` (`helm.sh/resource-policy: keep`). The public keys are derived from the private keys by the server, so `publicKey` can always be left empty.
+
+Back up the `<fullname>-keys` Secret: the stored certificate private keys cannot be decrypted without the encryption key.
+
+```shell
+kubectl get secret <fullname>-keys -o jsonpath='{.data.SPRING_RSA_PRIVATE_KEY}' | base64 -d > certvault-encrypt.key
+```
+
 ## Dependencies
 
-- **Redis**: Version `20.11.3` from [Bitnami Charts](https://charts.bitnami.com/bitnami).
 - **MySQL**: Version `8.0.28` from [Bitnami Charts](https://charts.bitnami.com/bitnami).
 - **PostgreSQL**: Version `14.5` from [Bitnami Charts](https://charts.bitnami.com/bitnami).
 

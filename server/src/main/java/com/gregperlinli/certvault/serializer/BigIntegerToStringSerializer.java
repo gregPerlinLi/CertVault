@@ -1,10 +1,9 @@
 package com.gregperlinli.certvault.serializer;
 
-import com.fasterxml.jackson.core.JsonGenerator;
-import com.fasterxml.jackson.databind.JsonSerializer;
-import com.fasterxml.jackson.databind.SerializerProvider;
+import tools.jackson.core.JsonGenerator;
+import tools.jackson.databind.ValueSerializer;
+import tools.jackson.databind.SerializationContext;
 
-import java.io.IOException;
 import java.math.BigInteger;
 
 /**
@@ -15,10 +14,10 @@ import java.math.BigInteger;
  * @className {@code BigIntegerAsStringSerializer}
  * @date 2025/3/25 16:43
  */
-public class BigIntegerToStringSerializer extends JsonSerializer<BigInteger> {
+public class BigIntegerToStringSerializer extends ValueSerializer<BigInteger> {
 
     @Override
-    public void serialize(BigInteger value, JsonGenerator generator, SerializerProvider provider) throws IOException {
+    public void serialize(BigInteger value, JsonGenerator generator, SerializationContext provider) {
         generator.writeString(value == null ? null : value.toString());
     }
 }

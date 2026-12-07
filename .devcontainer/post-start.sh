@@ -12,14 +12,6 @@ done
 
 echo "✅ PostgreSQL is ready!"
 
-# 等待 Redis 启动
-echo "⏳ Waiting for Redis to be ready..."
-until redis-cli -h localhost ping > /dev/null 2>&1; do
-  sleep 1
-done
-
-echo "✅ Redis is ready!"
-
 echo "🎉 Development environment is ready!"
 echo ""
 echo "📝 Quick start commands:"

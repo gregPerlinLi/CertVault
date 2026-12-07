@@ -1,12 +1,13 @@
 package com.gregperlinli.certvault.controller;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.gregperlinli.certvault.annotation.*;
 import com.gregperlinli.certvault.certificate.CertAnalyzer;
 import com.gregperlinli.certvault.certificate.CertConverter;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
+import com.gregperlinli.certvault.security.SecurityUtils;
 import com.gregperlinli.certvault.service.interfaces.*;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
@@ -32,7 +33,6 @@ import org.springframework.web.bind.annotation.*;
 @NoValidSessionApiResponse
 @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
 @RequestMapping("/api/v1/user")
-@CrossOrigin
 @RestController
 public class UserController {
 
@@ -68,7 +68,7 @@ public class UserController {
     public ResultVO<UserProfileDTO> getProfile(HttpServletRequest request) {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                userService.getOwnProfile(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername()));
+                userService.getOwnProfile(SecurityUtils.currentUsername()));
     }
 
     /**
@@ -102,9 +102,9 @@ public class UserController {
                                                                  @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                              HttpServletRequest request) {
         PageDTO<LoginRecordDTO> result = loginRecordService.getUserLoginRecords(
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
+                SecurityUtils.currentUsername(),
                 status,
-                request.getSession().getId(),
+                SecurityUtils.currentSessionId(),
                 page,
                 limit,
                 isAsc,
@@ -153,7 +153,7 @@ public class UserController {
                                             @RequestBody UpdateUserProfileDTO updateUserProfileDTO,
                                         HttpServletRequest request) {
         if (
-                userService.updateUserProfile(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
+                userService.updateUserProfile(SecurityUtils.currentUsername(),
                         updateUserProfileDTO,
                         false)
         ) {
@@ -181,7 +181,7 @@ public class UserController {
     public ResultVO<Void> forceLogoutSession(@Parameter(name = "uuid", description = "Login record UUID", example = "ce9aa242-796e-4baa-9f59-c82a918a9380")
                                                  @PathVariable("uuid") String uuid,
                                              HttpServletRequest request) {
-        if ( loginRecordService.sessionForceLogout(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), uuid) ) {
+        if ( loginRecordService.sessionForceLogout(SecurityUtils.currentUsername(), uuid) ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
         return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "Failed");
@@ -202,7 +202,7 @@ public class UserController {
     @FailedApiResponse
     @DeleteMapping(value = "/logout")
     public ResultVO<Void> forceLogoutUser(HttpServletRequest request) {
-        if ( loginRecordService.userForceLogout(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername()) ) {
+        if ( loginRecordService.userForceLogout(SecurityUtils.currentUsername()) ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
         return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "Failed");
@@ -239,7 +239,7 @@ public class UserController {
                                                    @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                HttpServletRequest request) {
         PageDTO<CaInfoDTO> result = caService.getBoundCas(keyword,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
+                SecurityUtils.currentUsername(),
                 page,
                 limit,
                 isAsc,
@@ -277,10 +277,10 @@ public class UserController {
         String result = null;
         if ( isChain ) {
             result = caService.getCaCertChain(uuid,
-                    ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), needRootCa);
+                    SecurityUtils.currentUsername(), needRootCa);
         } else {
             result = caService.getCaCert(uuid,
-                    ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                    SecurityUtils.currentUsername());
         }
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
@@ -338,7 +338,7 @@ public class UserController {
                                                        @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                    HttpServletRequest request) {
         PageDTO<CertInfoDTO> result = certificateService.getCertificates(keyword,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(),
+                SecurityUtils.currentUsername(),
                 page,
                 limit,
                 isAsc,
@@ -376,10 +376,10 @@ public class UserController {
         String result = null;
         if ( isChain ) {
             result = certificateService.getCertificateCertChain(uuid,
-                    ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername(), needRootCa);
+                    SecurityUtils.currentUsername(), needRootCa);
         } else {
             result = certificateService.getCertificateCert(uuid,
-                    ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                    SecurityUtils.currentUsername());
         }
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
@@ -422,8 +422,8 @@ public class UserController {
                                                       @RequestBody JsonNode confirmPassword,
                                                   HttpServletRequest request) throws Exception {
         String result = certificateService.getCertificatePrivkey(uuid,
-                confirmPassword.path("password").asText(),
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                confirmPassword.path("password").asString(),
+                SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -464,8 +464,7 @@ public class UserController {
                                                 @RequestBody JsonNode updateComment,
                                             HttpServletRequest request) {
         Boolean result = certificateService.updateCertComment(uuid,
-                updateComment.get("comment").asText(), ((UserProfileDTO)
-                        request.getSession().getAttribute("account")).getUsername());
+                updateComment.get("comment").asString(), SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -520,7 +519,7 @@ public class UserController {
                                                      @RequestBody RequestCertDTO requestCertDTO,
                                                  HttpServletRequest request) throws Exception {
         ResponseCertDTO result = certificateService.requestCert(requestCertDTO,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -590,7 +589,7 @@ public class UserController {
                                                HttpServletRequest request) throws Exception {
         ResponseCertDTO result = certificateService.renewCert(oldCertUuid,
                 expiry.get("expiry").asInt(),
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -617,7 +616,7 @@ public class UserController {
                                          @PathVariable("uuid") String uuid,
                                      HttpServletRequest request) {
         Boolean result = certificateService.deleteCert(uuid,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -652,7 +651,7 @@ public class UserController {
                                                                      @RequestBody JsonNode certBase64) throws Exception {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                new CertificateDetailsDTO(CertAnalyzer.analyzeCertificate(certBase64.get("cert").asText())));
+                new CertificateDetailsDTO(CertAnalyzer.analyzeCertificate(certBase64.get("cert").asString())));
     }
 
     @Operation(
@@ -676,7 +675,7 @@ public class UserController {
                                                              @RequestBody JsonNode privkeyBase64) throws Exception {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                new PrivkeyDetailsDTO(CertAnalyzer.analyzePrivkey(privkeyBase64.get("privkey").asText())));
+                new PrivkeyDetailsDTO(CertAnalyzer.analyzePrivkey(privkeyBase64.get("privkey").asString())));
     }
 
     /**
@@ -711,9 +710,9 @@ public class UserController {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "Success",
                 CertConverter.convertFromPemToPfx(
-                        pemCertPrivkeyPassword.get("cert").asText(),
-                        ( pemCertPrivkeyPassword.get("privkey") != null ) ? pemCertPrivkeyPassword.get("privkey").asText() : null,
-                        ( pemCertPrivkeyPassword.get("password") != null) ? pemCertPrivkeyPassword.get("password").asText() : null
+                        pemCertPrivkeyPassword.get("cert").asString(),
+                        ( pemCertPrivkeyPassword.get("privkey") != null ) ? pemCertPrivkeyPassword.get("privkey").asString() : null,
+                        ( pemCertPrivkeyPassword.get("password") != null) ? pemCertPrivkeyPassword.get("password").asString() : null
                 )
         );
     }
@@ -787,7 +786,7 @@ public class UserController {
     public ResultVO<Long> countBoundCa(HttpServletRequest request) {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "Success",
-                caBindingService.countBoundCa(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername()));
+                caBindingService.countBoundCa(SecurityUtils.currentUsername()));
     }
 
     /**
@@ -805,7 +804,7 @@ public class UserController {
     public ResultVO<Long> countRequestedCertificates(HttpServletRequest request) {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "Success",
-                certificateService.countCertificates(((UserProfileDTO) request.getSession().getAttribute("account")).getUsername()));
+                certificateService.countCertificates(SecurityUtils.currentUsername()));
     }
 
 }

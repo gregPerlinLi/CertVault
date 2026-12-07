@@ -3,7 +3,7 @@ package com.gregperlinli.certvault.service.interfaces;
 import com.gregperlinli.certvault.domain.dto.LoginRecordDTO;
 import com.gregperlinli.certvault.domain.dto.PageDTO;
 import com.gregperlinli.certvault.domain.entities.LoginRecord;
-import com.baomidou.mybatisplus.extension.service.IService;
+import com.baomidou.mybatisplus.spring.service.IService;
 
 /**
  * User Login Record Service
@@ -18,43 +18,28 @@ public interface ILoginRecordService extends IService<LoginRecord> {
      *
      * @param keyword   keyword(also username)
      * @param status    online status (-1: all, 0: offline, 1:online)
-     * @param sessionId current session ID
+     * @param currentSessionId current session (login record) UUID
      * @param page      page
      * @param limit     limit
      * @param isAsc     ascending or descending
      * @param orderBy   the order by field
      * @return user login records
      */
-    PageDTO<LoginRecordDTO> getLoginRecords(String keyword, Integer status, String sessionId, Integer page, Integer limit, Boolean isAsc, String orderBy);
+    PageDTO<LoginRecordDTO> getLoginRecords(String keyword, Integer status, String currentSessionId, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Get user login records
      *
      * @param username  username
      * @param status    online status (-1: all, 0: offline, 1:online)
-     * @param sessionId current session ID
+     * @param currentSessionId current session (login record) UUID
      * @param page      page
      * @param limit     limit
      * @param isAsc     ascending or descending
      * @param orderBy   the order by field
      * @return user login records
      */
-    PageDTO<LoginRecordDTO> getUserLoginRecords(String username, Integer status, String sessionId, Integer page, Integer limit, Boolean isAsc, String orderBy);
-
-    /**
-     * Add user login record
-     *
-     * @param loginRecordDTO login record
-     * @param sessionId      session id
-     */
-    void addLoginRecord(LoginRecordDTO loginRecordDTO, String sessionId);
-
-    /**
-     * Set user login record offline
-     *
-     * @param sessionId session id
-     */
-    void setRecordOffline(String sessionId);
+    PageDTO<LoginRecordDTO> getUserLoginRecords(String username, Integer status, String currentSessionId, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Force logout session

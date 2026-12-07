@@ -3,10 +3,11 @@ import { useToast } from "primevue/usetoast";
 
 export const useNotify = () => {
   const toast = useToast();
+  const { t } = useI18n();
 
   const success = (
     detail: string,
-    summary: string = "Success",
+    summary: string = t("notify.success"),
     life: number = 2500
   ) => {
     const msg = {
@@ -18,7 +19,11 @@ export const useNotify = () => {
     toast.add(msg);
     return msg;
   };
-  const info = (detail: string, summary: string = "Info", life?: number) => {
+  const info = (
+    detail: string,
+    summary: string = t("notify.info"),
+    life?: number
+  ) => {
     const msg = {
       severity: "info",
       summary,
@@ -30,7 +35,7 @@ export const useNotify = () => {
   };
   const warn = (
     detail: string,
-    summary: string = "Warn",
+    summary: string = t("notify.warn"),
     life: number = 4000
   ) => {
     const msg = {
@@ -44,7 +49,7 @@ export const useNotify = () => {
   };
   const error = (
     detail: string,
-    summary: string = "Error",
+    summary: string = t("notify.error"),
     life: number = 5000
   ) => {
     const msg = {
@@ -58,7 +63,7 @@ export const useNotify = () => {
   };
   const secondary = (
     detail: string,
-    summary: string = "Secondary",
+    summary: string = t("notify.info"),
     life: number = 2000
   ) => {
     const msg = {
@@ -72,7 +77,7 @@ export const useNotify = () => {
   };
   const contrast = (
     detail: string,
-    summary: string = "Contrast",
+    summary: string = t("notify.info"),
     life: number = 3000
   ) => {
     const msg = {

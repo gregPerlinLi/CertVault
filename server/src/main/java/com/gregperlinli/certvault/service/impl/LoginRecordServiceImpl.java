@@ -1,9 +1,8 @@
 package com.gregperlinli.certvault.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
-import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
-import com.baomidou.mybatisplus.extension.service.impl.ServiceImpl;
+import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.gregperlinli.certvault.constant.AccountTypeConstant;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.LoginRecordDTO;
@@ -16,7 +15,8 @@ import com.gregperlinli.certvault.service.interfaces.ILoginRecordService;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
-import org.springframework.security.core.session.SessionRegistry;
+import com.gregperlinli.certvault.security.AuthSessionService;
+import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
@@ -39,10 +39,11 @@ public class LoginRecordServiceImpl extends ServiceImpl<LoginRecordMapper, Login
     IUserService userService;
 
     @Resource
-    SessionRegistry sessionRegistry;
+    @Lazy
+    AuthSessionService authSessionService;
 
     @Override
-    public PageDTO<LoginRecordDTO> getLoginRecords(String keyword, Integer status, String sessionId, Integer page, Integer limit, Boolean isAsc, String orderBy) {
+    public PageDTO<LoginRecordDTO> getLoginRecords(String keyword, Integer status, String currentSessionId, Integer page, Integer limit, Boolean isAsc, String orderBy) {
         if ( status == null ) {
             status = -1;
         }
@@ -99,7 +100,7 @@ public class LoginRecordServiceImpl extends ServiceImpl<LoginRecordMapper, Login
                     dto.setPlatform(loginRecord.getPlatform());
                     dto.setLoginTime(loginRecord.getLoginTime());
                     dto.setIsOnline(loginRecord.getOnline());
-                    if ( Objects.equals(loginRecord.getSessionId(), sessionId) ) {
+                    if ( Objects.equals(loginRecord.getUuid(), currentSessionId) ) {
                         dto.setIsCurrentSession(true);
                     }
                     return dto;
@@ -107,7 +108,7 @@ public class LoginRecordServiceImpl extends ServiceImpl<LoginRecordMapper, Login
     }
 
     @Override
-    public PageDTO<LoginRecordDTO> getUserLoginRecords(String username, Integer status, String sessionId, Integer page, Integer limit, Boolean isAsc, String orderBy) {
+    public PageDTO<LoginRecordDTO> getUserLoginRecords(String username, Integer status, String currentSessionId, Integer page, Integer limit, Boolean isAsc, String orderBy) {
         if ( status == null ) {
             status = -1;
         }
@@ -160,44 +161,11 @@ public class LoginRecordServiceImpl extends ServiceImpl<LoginRecordMapper, Login
             dto.setPlatform(loginRecord.getPlatform());
             dto.setLoginTime(loginRecord.getLoginTime());
             dto.setIsOnline(loginRecord.getOnline());
-            if ( Objects.equals(loginRecord.getSessionId(), sessionId) ) {
+            if ( Objects.equals(loginRecord.getUuid(), currentSessionId) ) {
                 dto.setIsCurrentSession(true);
             }
             return dto;
         }).toList());
-    }
-
-    @Override
-    public void addLoginRecord(LoginRecordDTO loginRecordDTO, String sessionId) {
-        QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
-        userQueryWrapper.eq("username", loginRecordDTO.getUsername())
-                .eq("deleted", false);
-        User user = userService.getOne(userQueryWrapper);
-        if ( user == null ) {
-            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
-        }
-        LoginRecord loginRecord = new LoginRecord();
-        loginRecord.setUuid(loginRecordDTO.getUuid());
-        loginRecord.setUid(user.getId());
-        loginRecord.setSessionId(sessionId);
-        loginRecord.setIp(loginRecordDTO.getIpAddress());
-        loginRecord.setRegion(loginRecordDTO.getRegion());
-        loginRecord.setProvince(loginRecordDTO.getProvince());
-        loginRecord.setCity(loginRecordDTO.getCity());
-        loginRecord.setBrowser(loginRecordDTO.getBrowser());
-        loginRecord.setOs(loginRecordDTO.getOs());
-        loginRecord.setPlatform(loginRecordDTO.getPlatform());
-        loginRecord.setLoginTime(loginRecordDTO.getLoginTime());
-        loginRecord.setOnline(loginRecordDTO.getIsOnline());
-        this.save(loginRecord);
-    }
-
-    @Override
-    public void setRecordOffline(String sessionId) {
-        UpdateWrapper<LoginRecord> loginRecordUpdateWrapper = new UpdateWrapper<>();
-        loginRecordUpdateWrapper.eq("session_id", sessionId)
-                .set("online", false);
-        this.update(loginRecordUpdateWrapper);
     }
 
     @Override
@@ -221,14 +189,9 @@ public class LoginRecordServiceImpl extends ServiceImpl<LoginRecordMapper, Login
         ) {
             throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The login record is not yours.");
         }
-        loginRecord.setOnline(false);
-        boolean result = this.updateById(loginRecord);
-        if ( result ) {
-            log.info("Session force logout: {}", loginRecord.getSessionId());
-            userService.logout(loginRecord.getSessionId());
-            return true;
-        }
-        return false;
+        authSessionService.revokeSession(loginRecord.getUuid());
+        log.info("Session force logout: {}", loginRecord.getUuid());
+        return true;
     }
 
     @Override
@@ -240,21 +203,8 @@ public class LoginRecordServiceImpl extends ServiceImpl<LoginRecordMapper, Login
         if ( user == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
         }
-        QueryWrapper<LoginRecord> loginRecordQueryWrapper = new QueryWrapper<>();
-        loginRecordQueryWrapper.eq("uid", user.getId())
-                .eq("online", true);
-        List<LoginRecord> loginRecords = this.list(loginRecordQueryWrapper);
-        UpdateWrapper<LoginRecord> loginRecordUpdateWrapper = new UpdateWrapper<>();
-        loginRecordUpdateWrapper.eq("uid", user.getId())
-                .eq("online", true)
-                .set("online", false);
-        if ( this.update(loginRecordUpdateWrapper) ) {
-            log.info("User force logout: {}", username);
-            for ( LoginRecord loginRecord : loginRecords ) {
-                userService.logout(loginRecord.getSessionId());
-            }
-            return true;
-        }
-        return false;
+        int count = authSessionService.revokeUserSessions(user.getId());
+        log.info("User force logout: {}, {} session(s) ended", username, count);
+        return count > 0;
     }
 }

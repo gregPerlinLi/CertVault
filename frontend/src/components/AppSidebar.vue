@@ -1,91 +1,202 @@
 <script setup lang="ts">
-import type { MenuItem } from "primevue/menuitem";
+import type { MessageKey } from "@/composables/i18n";
+
+// Emits
+const emit = defineEmits<{ navigate: [] }>();
 
 /* Services */
-const router = useRouter();
+const route = useRoute();
+const { t } = useI18n();
 
 /* Stores */
 const { displayRole, isAdmin, isSuperadmin } = useUserStore();
 
+/* Types */
+interface NavItem {
+  to: string;
+  label: MessageKey;
+  icon: string;
+}
+interface NavGroup {
+  label: MessageKey;
+  items: NavItem[];
+}
+
 /* Computed */
-const menuModel = computed(() =>
-  (
-    [
+const groups = computed<NavGroup[]>(() => {
+  const ret: NavGroup[] = [
+    {
+      label: "nav.overview",
+      items: [{ to: "/dashboard", label: "nav.dashboard", icon: "pi-gauge" }]
+    },
+    {
+      label: "nav.certificates",
+      items: [
+        {
+          to: "/dashboard/certificates/ca",
+          label: "nav.caCerts",
+          icon: "pi-building-columns"
+        },
+        {
+          to: "/dashboard/certificates/ssl",
+          label: "nav.sslCerts",
+          icon: "pi-verified"
+        },
+        { to: "/dashboard/tools", label: "nav.tools", icon: "pi-wrench" }
+      ]
+    }
+  ];
+  if (isAdmin.value || isSuperadmin.value) {
+    ret.push({
+      label: "nav.administration",
+      items: [
+        { to: "/dashboard/users", label: "nav.users", icon: "pi-users" },
+        { to: "/dashboard/binding", label: "nav.binding", icon: "pi-link" },
+        ...(isSuperadmin.value
+          ? [
+              {
+                to: "/dashboard/audit",
+                label: "nav.audit" as MessageKey,
+                icon: "pi-eye"
+              }
+            ]
+          : [])
+      ]
+    });
+  }
+  ret.push({
+    label: "nav.account",
+    items: [
       {
-        label: "Dashboard",
-        icon: "pi pi-gauge",
-        command: () => router.push("/dashboard")
+        to: "/dashboard/account/profile",
+        label: "nav.profile",
+        icon: "pi-user"
       },
       {
-        label: "My Account",
-        icon: "pi pi-user",
-        items: [
-          {
-            label: "Profile",
-            icon: "pi pi-user-edit",
-            command: () => router.push("/dashboard/account/profile")
-          },
-          {
-            label: "Security",
-            icon: "pi pi-shield",
-            command: () => router.push("/dashboard/account/security")
-          }
-        ]
-      },
-      {
-        label: "Users",
-        icon: "pi pi-users",
-        show: isAdmin.value || isSuperadmin.value,
-        command: () => router.push("/dashboard/users")
-      },
-      {
-        label: "Certificates",
-        icon: "pi pi-verified",
-        items: [
-          {
-            label: "CA Certificates",
-            icon: "pi pi-building-columns",
-            command: () => router.push("/dashboard/certificates/ca")
-          },
-          {
-            label: "SSL Certificates",
-            icon: "pi pi-receipt",
-            command: () => router.push("/dashboard/certificates/ssl")
-          }
-        ]
-      },
-      {
-        label: "CA Binding",
-        icon: "pi pi-link",
-        show: isAdmin.value || isSuperadmin.value,
-        command: () => router.push("/dashboard/binding")
+        to: "/dashboard/account/security",
+        label: "nav.security",
+        icon: "pi-shield"
       }
-    ] satisfies MenuItem[]
-  ).filter((itm: MenuItem & { only?: string[] }): boolean => itm?.show ?? true)
+    ]
+  });
+  return ret;
+});
+
+/* Liquid pill: follows the active link with a transform */
+const listEl = useTemplateRef<HTMLElement>("list");
+const pill = reactive({ y: 0, h: 0, visible: false });
+const syncPill = () => {
+  const el = listEl.value?.querySelector<HTMLElement>("[data-active='true']");
+  if (!el) {
+    pill.visible = false;
+    return;
+  }
+  pill.y = el.offsetTop;
+  pill.h = el.offsetHeight;
+  pill.visible = true;
+};
+watch(
+  () => [route.path, groups.value.length],
+  () => nextTick(syncPill)
 );
+onMounted(() => nextTick(syncPill));
+useResizeObserver(listEl, syncPill);
 </script>
 
 <template>
-  <aside>
-    <div class="flex flex-col gap-4 p-4 sticky top-[73px]">
-      <PanelMenu
-        class="w-60"
-        :model="menuModel"
-        :pt="{ submenuIcon: { class: 'hidden!' } }"
-        multiple />
-      <hr class="border-neutral-200 border-t-2 dark:border-neutral-500" />
-      <p class="leading-none select-none text-center text-neutral-400 text-sm">
-        {{ displayRole }} View
-      </p>
-      <p class="leading-none select-none text-center text-neutral-400 text-sm">
-        <a
-          class="hover:text-blue-500"
-          href="/swagger-ui/index.html"
-          rel="noopener noreferer"
-          target="_blank"
-          >API Doc</a
-        >
-      </p>
+  <nav class="flex flex-col h-full" :aria-label="t('nav.label')">
+    <div ref="list" class="relative flex flex-col gap-5">
+      <!-- Sliding pill -->
+      <span
+        class="nav-pill"
+        aria-hidden="true"
+        :style="{
+          transform: `translateY(${pill.y}px)`,
+          height: `${pill.h}px`,
+          opacity: pill.visible ? 1 : 0
+        }"></span>
+
+      <div v-for="group in groups" :key="group.label" class="flex flex-col">
+        <p
+          class="font-semibold mb-1.5 px-3 text-[0.6875rem] text-ink-faint tracking-[0.08em] uppercase">
+          {{ t(group.label) }}
+        </p>
+        <RouterLink
+          v-for="item in group.items"
+          :key="item.to"
+          class="nav-link"
+          :data-active="route.path === item.to"
+          :to="item.to"
+          @click="emit('navigate')">
+          <i class="pi text-[0.95rem]" :class="item.icon"></i>
+          <span>{{ t(item.label) }}</span>
+        </RouterLink>
+      </div>
     </div>
-  </aside>
+
+    <div class="border-hairline border-t flex flex-col gap-1 mt-auto pt-4 px-3">
+      <p class="text-ink-faint text-xs">
+        {{ t("nav.viewAs", { role: displayRole ?? "" }) }}
+      </p>
+      <a
+        class="hover:text-accent inline-flex items-center gap-1.5 text-ink-muted text-xs"
+        href="/swagger-ui/index.html"
+        rel="noopener noreferrer"
+        target="_blank">
+        {{ t("nav.apiDocs") }}
+        <i class="pi pi-arrow-up-right text-[0.6rem]"></i>
+      </a>
+    </div>
+  </nav>
 </template>
+
+<style scoped>
+.nav-link {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.55rem 0.75rem;
+  border-radius: 14px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  transition: color var(--dur-fast) ease;
+}
+.nav-link:hover {
+  color: var(--ink);
+}
+.nav-link[data-active="true"] {
+  color: var(--accent);
+  font-weight: 600;
+}
+.app-dark .nav-link[data-active="true"] {
+  color: var(--ink);
+}
+
+.nav-pill {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 0;
+  border-radius: 14px;
+  background:
+    linear-gradient(
+      180deg,
+      color-mix(in srgb, var(--accent), transparent 78%),
+      color-mix(in srgb, var(--accent), transparent 88%)
+    ),
+    var(--glass-tint);
+  box-shadow:
+    inset 0 1px 0 var(--glass-highlight),
+    inset 0 0 0 1px color-mix(in srgb, var(--accent), transparent 75%),
+    0 6px 16px -8px color-mix(in srgb, var(--accent), transparent 40%);
+  transition:
+    transform 420ms var(--ease-spring),
+    height 300ms var(--ease-out),
+    opacity var(--dur) ease;
+  will-change: transform;
+}
+</style>

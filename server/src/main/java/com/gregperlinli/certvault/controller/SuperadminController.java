@@ -4,6 +4,7 @@ import com.gregperlinli.certvault.annotation.*;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
+import com.gregperlinli.certvault.security.SecurityUtils;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
 import com.gregperlinli.certvault.service.interfaces.ICertificateService;
 import com.gregperlinli.certvault.service.interfaces.ILoginRecordService;
@@ -35,7 +36,6 @@ import java.util.List;
 @NoValidSessionApiResponse
 @PreAuthorize("hasRole('SUPERADMIN')")
 @RequestMapping("/api/v1/superadmin")
-@CrossOrigin
 @RestController
 public class SuperadminController {
 
@@ -81,7 +81,7 @@ public class SuperadminController {
                                                              @Parameter(name = "isAsc", description = "Ascending or descending", example = "true")
                                                                  @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                              HttpServletRequest request) {
-        PageDTO<LoginRecordDTO> result = loginRecordService.getLoginRecords(keyword, status, request.getSession().getId(), page, limit, isAsc, orderBy);
+        PageDTO<LoginRecordDTO> result = loginRecordService.getLoginRecords(keyword, status, SecurityUtils.currentSessionId(), page, limit, isAsc, orderBy);
         if ( result != null && result.getList() != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -118,7 +118,7 @@ public class SuperadminController {
                                                                  @Parameter(name = "isAsc", description = "Ascending or descending", example = "true")
                                                                     @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                                  HttpServletRequest request) {
-        PageDTO<LoginRecordDTO> result = loginRecordService.getUserLoginRecords(username, status, request.getSession().getId(), page, limit, isAsc, orderBy);
+        PageDTO<LoginRecordDTO> result = loginRecordService.getUserLoginRecords(username, status, SecurityUtils.currentSessionId(), page, limit, isAsc, orderBy);
         if ( result != null && result.getList() != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -264,7 +264,7 @@ public class SuperadminController {
                                              @RequestBody UpdateRoleDTO updateRoleDTO,
                                          HttpServletRequest request) throws Exception {
         Boolean result = userService.updateUserRole(updateRoleDTO,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "update success");
         }
@@ -311,7 +311,7 @@ public class SuperadminController {
                                               @RequestBody List<UpdateRoleDTO> updateRoleDTOs,
                                           HttpServletRequest request) throws Exception {
         Boolean result = userService.updateUsersRole(updateRoleDTOs,
-                ((UserProfileDTO) request.getSession().getAttribute("account")).getUsername());
+                SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "update success");
         }
@@ -356,8 +356,7 @@ public class SuperadminController {
     public ResultVO<Void> deleteUser(@Parameter(name = "username", description = "Username of the user to be deleted", example = "user")
                                          @PathVariable("username") String username,
                                      HttpServletRequest request) {
-        Boolean result = userService.deleteUser(username, ((UserProfileDTO)
-                request.getSession().getAttribute("account")).getUsername());
+        Boolean result = userService.deleteUser(username, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "delete success");
         }
@@ -402,8 +401,7 @@ public class SuperadminController {
     public ResultVO<Void> deleteUsers(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Username list of the users to be deleted")
                                           @RequestBody List<String> usernames,
                                       HttpServletRequest request) {
-        Boolean result = userService.deleteUsers(usernames, ((UserProfileDTO)
-                request.getSession().getAttribute("account")).getUsername());
+        Boolean result = userService.deleteUsers(usernames, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "delete success");
         }

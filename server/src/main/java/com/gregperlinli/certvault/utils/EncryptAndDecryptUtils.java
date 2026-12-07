@@ -10,12 +10,10 @@ import org.springframework.stereotype.Component;
 
 import javax.crypto.Cipher;
 import java.io.ByteArrayOutputStream;
-import java.security.KeyFactory;
+import java.security.GeneralSecurityException;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Security;
-import java.security.spec.PKCS8EncodedKeySpec;
-import java.security.spec.X509EncodedKeySpec;
 import java.util.Base64;
 
 /**
@@ -30,15 +28,23 @@ import java.util.Base64;
 @Slf4j
 public class EncryptAndDecryptUtils {
 
-    @Value("${encrypt.rsa.key.public-key}")
+    @Value("${encrypt.rsa.key.public-key:}")
     private String injectPublicKeyString;
 
     @Value("${encrypt.rsa.key.private-key}")
     private String injectPrivateKeyString;
 
-    private static String publicKeyString;
+    private static PublicKey publicKey;
 
-    private static String privateKeyString;
+    private static PrivateKey privateKey;
+
+    private static boolean usingLegacyKey;
+
+    /**
+     * Built-in default key used by versions before 3.0.0 when no key was configured.
+     * Only used to read data encrypted with it; see {@code LegacyPrivkeyMigrator}.
+     */
+    private static final String LEGACY_PRIVATE_KEY = "MIICdwIBADANBgkqhkiG9w0BAQEFAASCAmEwggJdAgEAAoGBAKeP/gLKO8k1+q0Hkmw+c5Zv/KUb8EvnyF2x8pabDNQSZrViJtHUljMuck8hICKZ44GbuwZJpK7h7nzarN661Jm3NNQ0Yj2TyB8ci1hnILDK95ioEbpzd0bhc5Br8Z7ylSjbN/X1m+CEEvciO+FHMu59+Y9n06TxSeEGU8ZHKvWdAgMBAAECgYAZLyEkVjTqJvzIKM0vC6vfvnEgd7SEFBAfVPF7BU7GSQW62UewXd09UAvKLNZhnPN+tWNErKjdyANKLKuyxi3Rtexf9CCrp7JWo7poYpOPfZ80e1UINU3HlIfWDQxD12ppy7VobblepA2tFjx12QrAs+42ygqt78khDa15sc3nWQJBAOmJlITXuqwoXX/8QXXhdEvgyVTg2tk4ySWS5/0Jtn2JFFZ0o2Q8oe2yc1TPsmzQOPImxVXbMiBDTLasB0Ivh2sCQQC3recmttsNhHVNuwJv0alPqmClb3gM3BITbTIoDKJy6M5yYgNSRiD5Vo6d0io9ZCvVjwqEtBiEBB1PBIvWkyEXAkEA4bc1sseHBsnkxMScyEBl1MioDr9dBkIaN5SrYCe5F9Abtgv5t/HaWBD342ry+rSttW2/oOHAquohBRVz1oZ1jQJAdtbbMV8phytmQe52+yXpp5OSiDcAs0FHqK4Dv4m9KR+bQsJLZ9Xby7bG+zFZBvNisP+lTIrBOdj3pYJJf4Ed7QJBAL+LiUx9TE9+M2H0PjxDPtIhIsQfz91VB8VbAtS+p5i2abfTKwv4Aq5ClcinRyQE0OkUzUvju7nsfCqHy32GNtw=";
 
     static {
         Security.addProvider(new BouncyCastleProvider());
@@ -46,8 +52,15 @@ public class EncryptAndDecryptUtils {
 
     @PostConstruct
     public void init() {
-        publicKeyString = injectPublicKeyString;
-        privateKeyString = injectPrivateKeyString;
+        try {
+            privateKey = RsaKeyUtils.parsePrivateKey(injectPrivateKeyString);
+            publicKey = RsaKeyUtils.publicKeyOrDerive(injectPublicKeyString, privateKey);
+            usingLegacyKey = privateKey.equals(RsaKeyUtils.parsePrivateKey(LEGACY_PRIVATE_KEY));
+        } catch (Exception e) {
+            throw new IllegalStateException("Invalid encryption key configuration (encrypt.rsa.key.*). "
+                    + "Please provide a valid RSA private key (PEM or BASE64) via SPRING_RSA_PRIVATE_KEY; "
+                    + "SPRING_RSA_PUBLIC_KEY is optional and derived from the private key when omitted.", e);
+        }
     }
 
     /**
@@ -59,7 +72,6 @@ public class EncryptAndDecryptUtils {
      */
     public static String encrypt(String plainText) throws Exception {
         try {
-            PublicKey publicKey = getPublicKeyFromBase64(publicKeyString);
             Cipher cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding", "BC");
             cipher.init(Cipher.ENCRYPT_MODE, publicKey);
             byte[] plainBytes = plainText.getBytes();
@@ -96,7 +108,44 @@ public class EncryptAndDecryptUtils {
      * @throws Exception if there is an error
      */
     public static String decrypt(String encryptedText) throws Exception {
-        PrivateKey privateKey = getPrivateKeyFromBase64(privateKeyString);
+        try {
+            return decrypt(encryptedText, privateKey);
+        } catch (GeneralSecurityException | RuntimeException e) {
+            if ( usingLegacyKey ) {
+                throw e;
+            }
+            try {
+                return decrypt(encryptedText, RsaKeyUtils.parsePrivateKey(LEGACY_PRIVATE_KEY));
+            } catch (Exception ignored) {
+                throw e;
+            }
+        }
+    }
+
+    /**
+     * Whether the text can only be decrypted with the pre-3.0.0 built-in key
+     *
+     * @param encryptedText encrypted text
+     * @return true if the configured key fails and the legacy key works
+     */
+    public static boolean isLegacyEncrypted(String encryptedText) {
+        if ( usingLegacyKey ) {
+            return false;
+        }
+        try {
+            decrypt(encryptedText, privateKey);
+            return false;
+        } catch (Exception e) {
+            try {
+                decrypt(encryptedText, RsaKeyUtils.parsePrivateKey(LEGACY_PRIVATE_KEY));
+                return true;
+            } catch (Exception ignored) {
+                return false;
+            }
+        }
+    }
+
+    private static String decrypt(String encryptedText, PrivateKey privateKey) throws Exception {
         Cipher cipher = Cipher.getInstance("RSA/ECB/PKCS1Padding", "BC");
         cipher.init(Cipher.DECRYPT_MODE, privateKey);
         byte[] encryptedBytes = Base64.getDecoder().decode(encryptedText);
@@ -119,33 +168,5 @@ public class EncryptAndDecryptUtils {
         byte[] decryptedData = out.toByteArray();
         out.close();
         return new String(decryptedData);
-    }
-
-    /**
-     * Get public key from base64
-     *
-     * @param base64PublicKey public key in base64
-     * @return public key
-     * @throws Exception if there is an error
-     */
-    private static PublicKey getPublicKeyFromBase64(String base64PublicKey) throws Exception {
-        byte[] decodedKey = Base64.getDecoder().decode(base64PublicKey);
-        X509EncodedKeySpec keySpec = new X509EncodedKeySpec(decodedKey);
-        KeyFactory keyFactory = KeyFactory.getInstance("RSA", "BC");
-        return keyFactory.generatePublic(keySpec);
-    }
-
-    /**
-     * Get private key from base64
-     *
-     * @param base64PrivateKey private key in base64
-     * @return private key
-     * @throws Exception if there is an error
-     */
-    private static PrivateKey getPrivateKeyFromBase64(String base64PrivateKey) throws Exception {
-        byte[] decodedKey = Base64.getDecoder().decode(base64PrivateKey);
-        PKCS8EncodedKeySpec keySpec = new PKCS8EncodedKeySpec(decodedKey);
-        KeyFactory keyFactory = KeyFactory.getInstance("RSA", "BC");
-        return keyFactory.generatePrivate(keySpec);
     }
 }

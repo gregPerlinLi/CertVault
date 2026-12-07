@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { FileUploadSelectEvent } from "primevue";
 import { importCa } from "@api/admin/cert/ca";
 
 /* Models */
@@ -9,70 +8,66 @@ const visible = defineModel<boolean>("visible");
 const emits = defineEmits<{ success: [] }>();
 
 /* Services */
+const { t } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
 
 /* Reactive */
 const busy = ref(false);
 const invalid = ref(false);
-const certData = ref<string>();
-const keyData = ref<string>();
+const comment = ref("");
+const files = reactive({
+  cert: { name: null as string | null, data: undefined as string | undefined },
+  key: { name: null as string | null, data: undefined as string | undefined }
+});
 
 /* Actions */
-const onCertSelected = (ev: FileUploadSelectEvent) => {
-  const file = ev.files[0];
+const readFile = (slot: "cert" | "key", ev: Event) => {
+  const input = ev.target as HTMLInputElement;
+  const file = input.files?.[0];
+  if (!file) {
+    return;
+  }
   const reader = new FileReader();
   reader.onload = () => {
-    certData.value = window.btoa(reader.result as string);
+    files[slot].data = window.btoa(reader.result as string);
+    files[slot].name = file.name;
   };
   reader.readAsText(file);
+  input.value = "";
 };
 
-const onPrivKeySelected = (ev: FileUploadSelectEvent) => {
-  const file = ev.files[0];
-  const reader = new FileReader();
-  reader.onload = () => {
-    keyData.value = window.btoa(reader.result as string);
-  };
-  reader.readAsText(file);
-};
-
-const onSubmit = async (ev: Event) => {
+const onSubmit = async () => {
   invalid.value = false;
-  const formData = new FormData(ev.target as HTMLFormElement);
 
-  // Validate data
-  if (certData.value === undefined) {
-    warn("Certificate not selected");
+  if (files.cert.data === undefined) {
+    warn(t("importCa.certMissing"));
     return;
   }
-
-  if (keyData.value === undefined) {
-    warn("Private key not selected");
+  if (files.key.data === undefined) {
+    warn(t("importCa.keyMissing"));
     return;
   }
-
-  const comment = formData.get("comment")?.toString().trim() ?? "";
-  if (comment.length === 0) {
+  const value = comment.value.trim();
+  if (value.length === 0) {
     invalid.value = true;
-    warn("Comment is required");
+    warn(t("importCa.commentRequired"));
     return;
   }
 
-  // Try to import
   busy.value = true;
-  const msg = info("Importing");
+  const msg = info(t("importCa.progress"));
 
   try {
     await importCa({
-      certificate: certData.value,
-      privkey: keyData.value,
-      comment
+      certificate: files.cert.data,
+      privkey: files.key.data,
+      comment: value
     });
     emits("success");
     visible.value = false;
-    success("Successfully imported");
+    success(t("importCa.done"));
   } catch (err: unknown) {
-    error((err as Error).message, "Fail to Import");
+    error((err as Error).message, t("importCa.failed"));
   }
 
   remove(msg);
@@ -84,74 +79,120 @@ watch(visible, () => {
   if (!visible.value) {
     busy.value = false;
     invalid.value = false;
-    certData.value = undefined;
-    keyData.value = undefined;
+    comment.value = "";
+    files.cert = { name: null, data: undefined };
+    files.key = { name: null, data: undefined };
   }
 });
 </script>
 
 <template>
-  <Dialog
+  <GlassDialog
     v-model:visible="visible"
-    header="Import New CA Certificate"
-    :closable="false"
-    modal>
-    <form @submit.prevent="onSubmit">
-      <section class="flex flex-col gap-1 my-2">
-        <label required>Certificate File</label>
-        <div class="flex items-center justify-between">
-          <FileUpload
-            accept=".pem"
-            class="text-sm"
-            mode="basic"
-            @select="onCertSelected"
-            auto
-            custom-upload />
-          <span
-            v-if="certData !== undefined"
-            class="pi pi-check text-green-500"></span>
-          <span v-else class="pi pi-times text-red-500"></span>
-        </div>
-      </section>
-      <section class="flex flex-col gap-1 my-2">
-        <label required>Private Key File</label>
-        <div class="flex items-center justify-between">
-          <FileUpload
-            accept=".pem"
-            class="text-sm"
-            mode="basic"
-            @select="onPrivKeySelected"
-            auto
-            custom-upload />
-          <span
-            v-if="keyData !== undefined"
-            class="pi pi-check text-green-500"></span>
-          <span v-else class="pi pi-times text-red-500"></span>
-        </div>
-      </section>
-      <section class="flex flex-col gap-1 my-2">
-        <label for="comment" required>Comment</label>
-        <InputText
-          id="comment"
-          name="comment"
-          size="small"
-          :invalid="invalid" />
-      </section>
-      <div class="flex justify-end gap-2 mt-4">
-        <Button
-          label="Cancel"
-          severity="secondary"
-          size="small"
-          type="button"
-          :disabled="busy"
-          @click="visible = false"></Button>
-        <Button
-          label="Upload"
-          size="small"
-          type="submit"
-          :disabled="busy"
-          :loading="busy"></Button>
+    icon="pi-upload"
+    width="30rem"
+    :closable="!busy"
+    :subtitle="t('importCa.subtitle')"
+    :title="t('importCa.title')">
+    <form
+      id="import-ca-form"
+      class="flex flex-col gap-4"
+      @submit.prevent="onSubmit">
+      <div class="gap-3 grid grid-cols-1 sm:grid-cols-2">
+        <label
+          v-for="slot in ['cert', 'key'] as const"
+          :key="slot"
+          class="drop"
+          :data-filled="files[slot].data !== undefined || undefined">
+          <input
+            accept=".pem,.crt,.key"
+            class="sr-only"
+            type="file"
+            :disabled="busy"
+            @change="readFile(slot, $event)" />
+          <span class="drop-icon">
+            <i
+              class="pi"
+              :class="
+                files[slot].data !== undefined
+                  ? 'pi-check'
+                  : slot === 'cert'
+                    ? 'pi-file'
+                    : 'pi-key'
+              "></i>
+          </span>
+          <span class="font-semibold text-ink text-sm" required>
+            {{ slot === "cert" ? t("importCa.cert") : t("importCa.key") }}
+          </span>
+          <span class="max-w-full text-ink-faint text-xs truncate">
+            {{ files[slot].name ?? t("importCa.choose") }}
+          </span>
+        </label>
       </div>
+      <Field for="import-comment" required :label="t('importCa.comment')">
+        <InputText
+          id="import-comment"
+          v-model="comment"
+          :invalid="invalid"
+          @input="invalid = false" />
+      </Field>
     </form>
-  </Dialog>
+    <template #footer>
+      <Button
+        severity="secondary"
+        variant="text"
+        :disabled="busy"
+        :label="t('common.cancel')"
+        @click="visible = false"></Button>
+      <Button
+        form="import-ca-form"
+        icon="pi pi-upload"
+        type="submit"
+        :label="t('importCa.submit')"
+        :loading="busy"></Button>
+    </template>
+  </GlassDialog>
 </template>
+
+<style scoped>
+.drop {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.375rem;
+  padding: 1rem;
+  border-radius: 18px;
+  border: 1.5px dashed color-mix(in srgb, var(--ink-faint), transparent 50%);
+  background: var(--well);
+  cursor: pointer;
+  transition:
+    border-color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+.drop:hover,
+.drop:focus-within {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+.drop[data-filled] {
+  border-style: solid;
+  border-color: color-mix(in srgb, var(--success), transparent 50%);
+}
+.drop-icon {
+  display: grid;
+  place-items: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 11px;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
+.drop[data-filled] .drop-icon {
+  color: var(--success);
+  background: var(--success-soft);
+}
+.drop:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+</style>

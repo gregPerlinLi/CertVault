@@ -24,7 +24,7 @@ public class InitSuperAdminProperties {
     /**
      * Super Admin password
      */
-    private String password = "CertVault@2025";
+    private String password;
 
     /**
      * Super Admin email

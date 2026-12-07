@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from "vue";
 import type { AbortOption, PageVO, UserProfileDTO } from "@api/types";
 import type { DataTableCellEditCompleteEvent } from "primevue/datatable";
 
 /* Async components */
 const AsyncDataTable = useAsyncDataTable();
+const refTable = useTemplateRef<ComponentPublicInstance>("table");
 
 /* Models */
 const first = defineModel<number>("first", { default: 0 });
@@ -32,7 +34,9 @@ defineEmits<{
 }>();
 
 /* Services */
+const { t, fmtNumber } = useI18n();
 const { error } = useNotify();
+const { roleName } = useUserStore();
 const { isActive, getSignal, reset, cancel } = useAsyncGuard();
 
 /* Actions */
@@ -66,7 +70,7 @@ const refresh = async () => {
     }
   } catch (err: unknown) {
     if (isActive.value) {
-      error((err as Error).message, "Fail to Fetch User List");
+      error((err as Error).message, t("users.fetchFailed"));
     }
   }
   loading.value = false;
@@ -75,6 +79,13 @@ const refresh = async () => {
 /* Watches */
 watch([first, rows], () => refresh());
 watchDebounced(search, () => refresh(), { debounce: 500 });
+usePageMotion({
+  target: () => refTable.value?.$el,
+  first: () => first.value,
+  rows: () => rows.value,
+  data: () => data.value,
+  loading: () => loading.value
+});
 
 /* Exposes */
 defineExpose({
@@ -88,13 +99,12 @@ defineExpose({
 <template>
   <AsyncDataTable
     v-model:first="first"
+    ref="table"
     v-model:rows="rows"
     v-model:selection="selection"
     data-key="username"
-    size="small"
     :edit-mode="editable ? 'cell' : undefined"
     :loading="loading"
-    :pt="{ pcPaginator: { root: { class: 'rounded-none' } } }"
     :row-class="() => 'group'"
     :row-hover="data.length > 0"
     :rows-per-page-options="[10, 20, 50]"
@@ -102,16 +112,39 @@ defineExpose({
     :value="data"
     @cell-edit-complete="$emit('cellEditComplete', $event)"
     lazy
-    paginator>
+    paginator
+    scrollable>
     <!-- Header -->
     <template #header>
-      <div class="flex items-end justify-between">
-        <p class="text-sm">Found {{ totalRecords }} User(s) in total</p>
-        <IconField>
+      <div class="flex flex-wrap gap-3 items-center">
+        <p class="mr-auto text-ink-muted text-sm">
+          {{ t("users.total", { n: fmtNumber(totalRecords) }) }}
+          <span
+            v-if="selection.length > 0"
+            class="font-semibold ml-2 text-accent">
+            · {{ t("common.selected", { n: selection.length }) }}
+          </span>
+        </p>
+        <slot name="actions"></slot>
+        <IconField class="w-full sm:w-60">
           <InputIcon class="pi pi-search" />
-          <InputText v-model.trim="search" placeholder="Search" size="small" />
+          <InputText
+            v-model.trim="search"
+            class="w-full"
+            size="small"
+            :aria-label="t('common.search')"
+            :placeholder="t('users.searchPlaceholder')" />
         </IconField>
       </div>
+      <p v-if="editable" class="mt-1.5 text-ink-faint text-xs">
+        {{ t("users.editHint") }}
+      </p>
+    </template>
+
+    <template #empty>
+      <p class="py-10 text-center text-ink-muted text-sm">
+        {{ t("users.empty") }}
+      </p>
     </template>
 
     <!-- Selector -->
@@ -121,56 +154,108 @@ defineExpose({
       selection-mode="multiple"></Column>
 
     <!-- Info columns -->
-    <Column class="w-60" header="Username">
+    <Column :header="t('users.col.username')">
       <template #body="{ data }: { data: UserProfileDTO }">
-        <div class="flex w-60">
-          <p
-            v-tooltip.bottom="{ value: data.username, class: 'text-sm' }"
-            class="overflow-x-hidden text-ellipsis whitespace-nowrap"
-            :class="
-              data.role === 3
-                ? 'font-bold text-red-500'
-                : data.role === 2
-                  ? 'text-blue-500'
-                  : ''
-            ">
-            {{ data.username }}
-          </p>
+        <div class="flex gap-2.5 items-center md:min-w-40">
+          <span class="avatar" :data-role="data.role" aria-hidden="true">
+            {{ (data.displayName || data.username).slice(0, 1).toUpperCase() }}
+          </span>
+          <div class="min-w-0">
+            <div class="flex gap-2 items-center">
+              <p
+                class="font-code max-w-52 text-sm truncate"
+                :class="
+                  data.role === 3
+                    ? 'role-3'
+                    : data.role === 2
+                      ? 'role-2'
+                      : 'text-ink'
+                "
+                :title="data.username">
+                {{ data.username }}
+              </p>
+              <StatusPill
+                class="md:hidden"
+                :label="roleName(data.role) ?? ''"
+                :tone="
+                  data.role === 3
+                    ? 'danger'
+                    : data.role === 2
+                      ? 'accent'
+                      : 'muted'
+                " />
+            </div>
+            <p class="max-w-44 md:hidden text-ink-muted text-xs truncate">
+              {{ data.displayName }} · {{ data.email }}
+            </p>
+          </div>
         </div>
       </template>
     </Column>
-    <Column class="w-60" field="displayName" header="Display Name">
+    <Column
+      field="displayName"
+      :header="t('users.col.displayName')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
       <template #body="{ data }: { data: UserProfileDTO }">
-        <div class="flex items-baseline w-60">
-          <p
-            v-tooltip.bottom="{ value: data.displayName, class: 'text-sm' }"
-            class="overflow-x-hidden text-ellipsis whitespace-nowrap">
+        <div class="flex gap-2 items-center min-w-36">
+          <p class="max-w-56 text-ink truncate" :title="data.displayName">
             {{ data.displayName }}
           </p>
           <i
             v-if="editable ?? false"
-            class="pi pi-pencil hidden! ml-2 opacity-50 text-xs group-hover:inline-block!"></i>
+            class="edit-hint pi pi-pencil text-ink-faint text-xs"></i>
         </div>
       </template>
       <template #editor="{ data }: { data: UserProfileDTO }">
-        <InputText v-model="data.displayName" size="small" autofocus />
+        <InputText
+          v-model="data.displayName"
+          size="small"
+          :aria-label="t('users.col.displayName')"
+          autofocus />
       </template>
     </Column>
-    <Column class="w-0" field="email" header="Email">
+    <Column
+      field="email"
+      :header="t('users.col.email')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
       <template #body="{ data }: { data: UserProfileDTO }">
-        <div class="flex items-baseline w-80">
+        <div class="flex gap-2 items-center min-w-48">
           <p
-            v-tooltip.bottom="{ value: data.email, class: 'text-sm' }"
-            class="overflow-x-hidden text-ellipsis whitespace-nowrap">
+            class="max-w-72 text-ink-muted text-sm truncate"
+            :title="data.email">
             {{ data.email }}
           </p>
           <i
             v-if="editable ?? false"
-            class="pi pi-pencil hidden! ml-2 opacity-50 text-xs group-hover:inline-block!"></i>
+            class="edit-hint pi pi-pencil text-ink-faint text-xs"></i>
         </div>
       </template>
       <template #editor="{ data }: { data: UserProfileDTO }">
-        <InputText v-model="data.email" size="small" autofocus />
+        <InputText
+          v-model="data.email"
+          size="small"
+          :aria-label="t('users.col.email')"
+          autofocus />
+      </template>
+    </Column>
+    <Column
+      :header="t('users.col.role')"
+      :pt="{
+        headerCell: { class: 'hidden md:table-cell' },
+        bodyCell: { class: 'hidden md:table-cell' }
+      }">
+      <template #body="{ data }: { data: UserProfileDTO }">
+        <StatusPill
+          :label="roleName(data.role) ?? ''"
+          :tone="
+            data.role === 3 ? 'danger' : data.role === 2 ? 'accent' : 'muted'
+          " />
       </template>
     </Column>
 
@@ -178,3 +263,34 @@ defineExpose({
     <slot name="operations"></slot>
   </AsyncDataTable>
 </template>
+
+<style scoped>
+.avatar {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--ink-muted);
+  background: var(--well);
+  border: 1px solid var(--hairline);
+}
+.avatar[data-role="2"] {
+  color: var(--role-admin);
+  background: var(--accent-soft);
+}
+.avatar[data-role="3"] {
+  color: var(--role-superadmin);
+  background: var(--danger-soft);
+}
+.edit-hint {
+  opacity: 0;
+  transition: opacity var(--dur-fast) ease;
+}
+:deep(tr:hover) .edit-hint {
+  opacity: 1;
+}
+</style>

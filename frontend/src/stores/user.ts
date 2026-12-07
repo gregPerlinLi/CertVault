@@ -17,18 +17,20 @@ export const useUserStore = createGlobalState(() => {
   const isPasswdInit = ref<boolean | null>(null);
 
   /* Getters */
-  const displayRole = computed(() => {
-    switch (role.value) {
+  const { t } = useI18n();
+  const roleName = (r: UserRole | null | undefined) => {
+    switch (r) {
       case UserRole.User:
-        return "User";
+        return t("role.user");
       case UserRole.Admin:
-        return "Admin";
+        return t("role.admin");
       case UserRole.Superadmin:
-        return "Superadmin";
+        return t("role.superadmin");
       default:
         return null;
     }
-  });
+  };
+  const displayRole = computed(() => roleName(role.value));
   const isUser = computed(() => role.value === UserRole.User);
   const isAdmin = computed(() => role.value === UserRole.Admin);
   const isSuperadmin = computed(() => role.value === UserRole.Superadmin);
@@ -36,9 +38,9 @@ export const useUserStore = createGlobalState(() => {
   const getRoleClass = computed(() => (r?: UserRole) => {
     switch (r ?? role.value) {
       case UserRole.Admin:
-        return "text-blue-500";
+        return "role-2";
       case UserRole.Superadmin:
-        return "font-bold text-red-500";
+        return "role-3";
       default:
         return null;
     }
@@ -73,6 +75,7 @@ export const useUserStore = createGlobalState(() => {
     isSuperadmin,
     isSignedIn,
     getRoleClass,
+    roleName,
 
     clear,
     update
