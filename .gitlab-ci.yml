@@ -76,7 +76,7 @@ sonarqube-check-backend:
   allow_failure: true
   <<: *src-changes
 
-# Mirror dev/main and tags to GitHub. Skipped when GITHUB_TOKEN is not set.
+# Mirror the dev branch to GitHub on push; main and tags are merged on GitHub separately. Skipped when GITHUB_TOKEN is not set.
 github-mirror:
   stage: check
   image:
@@ -99,15 +99,10 @@ github-mirror:
       REPO="${GITHUB_REPO:-github.com/gregPerlinLi/CertVault.git}"
       git remote remove github 2>/dev/null || true
       git remote add github "https://x-access-token:${GITHUB_TOKEN}@${REPO#https://}"
-      if [ -n "${CI_COMMIT_TAG:-}" ]; then
-        git push github "refs/tags/${CI_COMMIT_TAG}:refs/tags/${CI_COMMIT_TAG}" --force
-      else
-        git push github "${CI_COMMIT_SHA}:refs/heads/${CI_COMMIT_BRANCH}" --force
-      fi
+      git push github "${CI_COMMIT_SHA}:refs/heads/dev" --force
   allow_failure: true
   rules:
-    - if: '$CI_COMMIT_TAG'
-    - if: '$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main")'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"'
 
 package-build:dev:
   image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
