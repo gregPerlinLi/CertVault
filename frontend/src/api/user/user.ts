@@ -15,7 +15,8 @@ export const getProfile = (params: BaseParams = {}) =>
   });
 
 export interface GetUsrLoginRecsParams
-  extends BaseParams,
+  extends
+    BaseParams,
     Omit<
       PageParams<
         | "loginTime"

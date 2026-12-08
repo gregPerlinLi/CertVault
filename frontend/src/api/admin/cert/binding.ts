@@ -7,7 +7,8 @@ import type {
 import { callRestfulApi } from "@api/index";
 
 export interface GetAllCaBindedUsrsParams
-  extends BaseParams,
+  extends
+    BaseParams,
     PageParams<"username" | "displayName" | "email" | "role"> {
   uuid: string;
 }
@@ -21,7 +22,8 @@ export const getAllCaBindedUsrs = (params: GetAllCaBindedUsrsParams) =>
   });
 
 export interface GetAllCaNotBindedUsrsParams
-  extends BaseParams,
+  extends
+    BaseParams,
     PageParams<"username" | "displayName" | "email" | "role"> {
   uuid: string;
 }

@@ -8,9 +8,11 @@ import { useConfirm } from "primevue/useconfirm";
 const AsyncDataTable = useAsyncDataTable();
 
 /* Models */
-const data = defineModel("data", { default: [] as LoginRecordDTO[] });
-const selection = defineModel("selection", { default: [] as LoginRecordDTO[] });
-const loading = defineModel("loading", { default: false });
+const data = defineModel<LoginRecordDTO[]>("data", { default: () => [] });
+const selection = defineModel<LoginRecordDTO[]>("selection", {
+  default: () => []
+});
+const loading = defineModel<boolean>("loading", { default: false });
 
 // Properties
 const props = defineProps<{
