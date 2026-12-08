@@ -67,7 +67,7 @@ declare module 'vue' {
     UsrTbl: typeof import('./src/components/table/UsrTbl.vue')['default']
     X509Details: typeof import('./src/components/cert/X509Details.vue')['default']
   }
-  export interface ComponentCustomProperties {
+  export interface GlobalDirectives {
     Tooltip: typeof import('primevue/tooltip')['default']
   }
 }

@@ -6,8 +6,8 @@ import { parseIpRegion } from "@/utils";
 const AsyncDataTable = useAsyncDataTable();
 
 /* Models */
-const data = defineModel("data", { default: [] as LoginRecordDTO[] });
-const loading = defineModel("loading", { default: false });
+const data = defineModel<LoginRecordDTO[]>("data", { default: () => [] });
+const loading = defineModel<boolean>("loading", { default: false });
 
 // Properties
 const props = defineProps<{

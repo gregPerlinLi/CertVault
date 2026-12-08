@@ -29,7 +29,7 @@ const onFileSelected = (ev: Event) => {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const data = parse(reader.result as string, {
+      const data: Record<string, string>[] = parse(reader.result as string, {
         bom: true,
         columns: ["username", "displayName", "email", "password", "role"],
         skip_empty_lines: true
@@ -38,7 +38,10 @@ const onFileSelected = (ev: Event) => {
         .uniqBy(({ username }: any) => username)
         .uniqBy(({ email }: any) => email)
         .filter(({ role }: any) => ["admin", "user"].includes(role))
-        .map((row) => ({ ...row, role: row.role === "user" ? 1 : 2 }))
+        .map((row: Record<string, string>) => ({
+          ...row,
+          role: row.role === "user" ? 1 : 2
+        }))
         .value();
       success(t("createUsers.loaded", { n: uniqData.length }));
 
@@ -124,8 +127,7 @@ watch(visible, () => {
             <li>{{ t("createUsers.tip4") }}</li>
           </ul>
           <pre class="font-code mt-2 overflow-x-auto text-ink-faint text-xs">
-alice,Alice Chen,alice@example.com,S3cret!,user</pre
-          >
+alice,Alice Chen,alice@example.com,S3cret!,user</pre>
         </div>
 
         <!-- Upload -->

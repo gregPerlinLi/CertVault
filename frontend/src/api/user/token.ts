@@ -9,8 +9,7 @@ import type {
 import { callRestfulApi } from "@api/index";
 
 export interface GetApiTokensParams
-  extends BaseParams,
-    Omit<PageParams, "keyword" | "isAsc" | "orderBy"> {}
+  extends BaseParams, Omit<PageParams, "keyword" | "isAsc" | "orderBy"> {}
 export const getApiTokens = (params: GetApiTokensParams = {}) =>
   callRestfulApi<PageVO<ApiTokenDTO>>({
     method: "GET",

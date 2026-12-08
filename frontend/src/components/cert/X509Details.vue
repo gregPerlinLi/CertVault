@@ -308,8 +308,7 @@ const copy = async (v: string) => {
               :class="block.hex ? 'break-words' : 'break-all'"
               tabindex="0"
               :aria-label="block.label"
-              >{{ block.value }}</pre
-            >
+              >{{ block.value }}</pre>
           </dd>
         </div>
       </dl>

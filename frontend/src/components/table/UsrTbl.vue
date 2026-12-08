@@ -12,8 +12,10 @@ const first = defineModel<number>("first", { default: 0 });
 const totalRecords = defineModel<number>("total-records", { default: 0 });
 const rows = defineModel<number>("rows", { default: 10 });
 const search = defineModel<string>("search", { default: "" });
-const data = defineModel<UserProfileDTO[]>("data", { default: [] });
-const selection = defineModel<UserProfileDTO[]>("selection", { default: [] });
+const data = defineModel<UserProfileDTO[]>("data", { default: () => [] });
+const selection = defineModel<UserProfileDTO[]>("selection", {
+  default: () => []
+});
 const loading = defineModel<boolean>("loading", { default: false });
 
 // Properties

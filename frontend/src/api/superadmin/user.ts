@@ -7,7 +7,8 @@ import type {
 import { callRestfulApi } from "@api/index";
 
 export interface GetAllLoginRecsParams
-  extends BaseParams,
+  extends
+    BaseParams,
     Omit<
       PageParams<
         | "user"
@@ -104,7 +105,8 @@ export const forceLogoutUsr = (params: ForceLogoutUsrParams) =>
   });
 
 export interface GetAllUsrsLoginRecsParams
-  extends BaseParams,
+  extends
+    BaseParams,
     PageParams<
       | "loginTime"
       | "ip"
