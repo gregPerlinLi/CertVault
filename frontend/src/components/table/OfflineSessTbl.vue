@@ -6,8 +6,8 @@ import { parseIpRegion } from "@/utils";
 const AsyncDataTable = useAsyncDataTable();
 
 /* Models */
-const data = defineModel("data", { default: [] as LoginRecordDTO[] });
-const loading = defineModel("loading", { default: false });
+const data = defineModel<LoginRecordDTO[]>("data", { default: () => [] });
+const loading = defineModel<boolean>("loading", { default: false });
 
 // Properties
 const props = defineProps<{
@@ -60,6 +60,7 @@ defineExpose({
     :loading="loading"
     :row-hover="data.length > 0"
     :value="data"
+    removable-sort
     scrollable>
     <template #header>
       <div class="flex justify-start">
@@ -80,7 +81,7 @@ defineExpose({
         {{ t("sessions.empty") }}
       </p>
     </template>
-    <Column :header="t('sessions.loginTime')">
+    <Column field="loginTime" :header="t('sessions.loginTime')" sortable>
       <template #body="{ data }">
         <span class="num text-ink text-sm whitespace-nowrap">
           {{ fmtDateTime(data.loginTime) }}
@@ -92,7 +93,9 @@ defineExpose({
       </template>
     </Column>
     <Column
+      field="ipAddress"
       :header="t('sessions.ip')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -109,7 +112,9 @@ defineExpose({
       </template>
     </Column>
     <Column
+      field="platform"
       :header="t('sessions.platform')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -120,7 +125,9 @@ defineExpose({
       </template>
     </Column>
     <Column
+      field="browser"
       :header="t('sessions.browser')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }

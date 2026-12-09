@@ -301,8 +301,7 @@ watch(
                 :class="
                   row.long ? 'max-h-48 overflow-y-auto px-3 py-2 well' : ''
                 "
-                >{{ row.value }}</pre
-              >
+                >{{ row.value }}</pre>
             </dd>
           </div>
         </dl>

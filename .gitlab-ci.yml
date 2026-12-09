@@ -76,7 +76,7 @@ sonarqube-check-backend:
   allow_failure: true
   <<: *src-changes
 
-# Mirror dev/main and tags to GitHub. Skipped when GITHUB_TOKEN is not set.
+# Mirror the dev branch to GitHub on push; main and tags are merged on GitHub separately. Skipped when GITHUB_TOKEN is not set.
 github-mirror:
   stage: check
   image:
@@ -99,15 +99,10 @@ github-mirror:
       REPO="${GITHUB_REPO:-github.com/gregPerlinLi/CertVault.git}"
       git remote remove github 2>/dev/null || true
       git remote add github "https://x-access-token:${GITHUB_TOKEN}@${REPO#https://}"
-      if [ -n "${CI_COMMIT_TAG:-}" ]; then
-        git push github "refs/tags/${CI_COMMIT_TAG}:refs/tags/${CI_COMMIT_TAG}" --force
-      else
-        git push github "${CI_COMMIT_SHA}:refs/heads/${CI_COMMIT_BRANCH}" --force
-      fi
+      git push github "${CI_COMMIT_SHA}:refs/heads/dev" --force
   allow_failure: true
   rules:
-    - if: '$CI_COMMIT_TAG'
-    - if: '$CI_PIPELINE_SOURCE == "push" && ($CI_COMMIT_BRANCH == "dev" || $CI_COMMIT_BRANCH == "main")'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"'
 
 package-build:dev:
   image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
@@ -387,22 +382,29 @@ release-new-version:
   needs:
     - job: package-build:main
       artifacts: true
+  before_script:
+    # release-cli is Alpine based and ships without curl/jq
+    - sed -i 's#https\?://dl-cdn.alpinelinux.org/alpine#https://mirrors.aliyun.com/alpine#g' /etc/apk/repositories
+    - apk add --no-cache curl jq
   script:
-    - echo "================================= LOAD ENV ================================="
-    - env
-    - echo "Getting Release info from GitHub ..."
+    - echo "Getting release notes from GitHub ..."
     - |
-      comments=$(curl -s \
+      # The release step runs separately from script, so hand the notes over as a file.
+      curl -fsS --max-time 30 \
         -H "Authorization: Bearer ${GITHUB_TOKEN}" \
         -H "Accept: application/vnd.github+json" \
-        "https://api.github.com/repos/gregPerlinLi/CertVault/releases/latest" | jq '.body')
-    - formatted_comments=$(echo -e $comments | sed 's/^"//; s/"$//')
-    - echo "Creating release for $VERSION"
-    - echo "Comments:\n $formatted_comments"
+        "https://api.github.com/repos/gregPerlinLi/CertVault/releases/latest" \
+        | jq -r '.body // empty' > release-notes.md \
+        || echo "Failed to fetch GitHub release notes, using default description."
+      if [ ! -s release-notes.md ]; then
+        echo "CertVault v${VERSION}" > release-notes.md
+      fi
+    - echo "Creating release for v${VERSION}"
+    - cat release-notes.md
     - echo "Linking asset $PACKAGE_NAME -> $PACKAGE_URL"
   release:
     tag_name: "v${VERSION}"
-    description: "$formatted_comments"
+    description: "./release-notes.md"
     assets:
       links:
         - name: "${PACKAGE_NAME}"

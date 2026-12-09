@@ -29,7 +29,7 @@ const onFileSelected = (ev: Event) => {
   const reader = new FileReader();
   reader.onload = () => {
     try {
-      const data = parse(reader.result as string, {
+      const data: Record<string, string>[] = parse(reader.result as string, {
         bom: true,
         columns: ["username", "displayName", "email", "password", "role"],
         skip_empty_lines: true
@@ -38,7 +38,10 @@ const onFileSelected = (ev: Event) => {
         .uniqBy(({ username }: any) => username)
         .uniqBy(({ email }: any) => email)
         .filter(({ role }: any) => ["admin", "user"].includes(role))
-        .map((row) => ({ ...row, role: row.role === "user" ? 1 : 2 }))
+        .map((row: Record<string, string>) => ({
+          ...row,
+          role: row.role === "user" ? 1 : 2
+        }))
         .value();
       success(t("createUsers.loaded", { n: uniqData.length }));
 
@@ -63,19 +66,38 @@ const removeUser = (username: string) => {
   users.value = users.value.filter((row: any) => row.username !== username);
   refUsrTbl.value?.refresh();
 };
-const fetchUsers = (page: number, limit: number, keyword?: string) =>
-  ({
-    total: users.value.length,
-    list:
-      _.chunk(users.value, limit)[page - 1]?.filter((row) => {
-        keyword = keyword ?? "";
-        return (
-          row.username.includes(keyword) ||
-          row.displayName.includes(keyword) ||
-          row.email.includes(keyword)
-        );
-      }) ?? null
-  }) satisfies PageVO<UserProfileDTO>;
+const fetchUsers = ({
+  page,
+  limit,
+  keyword = "",
+  role,
+  orderBy,
+  isAsc
+}: {
+  page: number;
+  limit: number;
+  keyword?: string;
+  role?: number;
+  orderBy: keyof UserProfileDTO;
+  isAsc: boolean;
+}) => {
+  const kw = keyword.toLowerCase();
+  const rows = _.orderBy(
+    users.value.filter(
+      (row) =>
+        (role === undefined || row.role === role) &&
+        (row.username.toLowerCase().includes(kw) ||
+          row.displayName.toLowerCase().includes(kw) ||
+          row.email.toLowerCase().includes(kw))
+    ),
+    [orderBy, "username"],
+    [isAsc ? "asc" : "desc", "asc"]
+  );
+  return {
+    total: rows.length,
+    list: _.chunk(rows, limit)[page - 1] ?? null
+  } satisfies PageVO<UserProfileDTO>;
+};
 const submit = async () => {
   busy.value = true;
   const msg = info(t("createUsers.progress"));
@@ -124,8 +146,7 @@ watch(visible, () => {
             <li>{{ t("createUsers.tip4") }}</li>
           </ul>
           <pre class="font-code mt-2 overflow-x-auto text-ink-faint text-xs">
-alice,Alice Chen,alice@example.com,S3cret!,user</pre
-          >
+alice,Alice Chen,alice@example.com,S3cret!,user</pre>
         </div>
 
         <!-- Upload -->

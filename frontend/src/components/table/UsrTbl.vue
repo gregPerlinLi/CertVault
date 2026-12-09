@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from "vue";
-import type { AbortOption, PageVO, UserProfileDTO } from "@api/types";
+import type {
+  AbortOption,
+  PageVO,
+  UserProfileDTO,
+  UsrFilterParams,
+  UsrOrderBy
+} from "@api/types";
 import type { DataTableCellEditCompleteEvent } from "primevue/datatable";
 
 /* Async components */
@@ -12,18 +18,24 @@ const first = defineModel<number>("first", { default: 0 });
 const totalRecords = defineModel<number>("total-records", { default: 0 });
 const rows = defineModel<number>("rows", { default: 10 });
 const search = defineModel<string>("search", { default: "" });
-const data = defineModel<UserProfileDTO[]>("data", { default: [] });
-const selection = defineModel<UserProfileDTO[]>("selection", { default: [] });
+const data = defineModel<UserProfileDTO[]>("data", { default: () => [] });
+const selection = defineModel<UserProfileDTO[]>("selection", {
+  default: () => []
+});
 const loading = defineModel<boolean>("loading", { default: false });
 
 // Properties
 const props = defineProps<{
   editable?: boolean;
   refreshFn: (
-    page: number,
-    limit: number,
-    keyword?: string,
-    abort?: AbortOption
+    params: {
+      page: number;
+      limit: number;
+      keyword?: string;
+      orderBy: UsrOrderBy;
+      isAsc: boolean;
+      abort?: AbortOption;
+    } & UsrFilterParams
   ) => PageVO<UserProfileDTO> | Promise<PageVO<UserProfileDTO>>;
   selectable?: boolean;
 }>();
@@ -39,12 +51,30 @@ const { error } = useNotify();
 const { roleName } = useUserStore();
 const { isActive, getSignal, reset, cancel } = useAsyncGuard();
 
+/* Reactive */
+const role = ref<NonNullable<UsrFilterParams["role"]> | null>(null);
+const { sortField, sortOrder, sortParams } = useTableSort<UsrOrderBy>({
+  orderBy: "role",
+  isAsc: false
+});
+
+/* Computed */
+const roleOptions = computed(() =>
+  ([3, 2, 1] as const).map((value) => ({
+    value,
+    label: roleName(value) ?? String(value)
+  }))
+);
+
 /* Actions */
 const resetStates = () => {
   first.value = 0;
   totalRecords.value = 0;
   rows.value = 10;
   search.value = "";
+  role.value = null;
+  sortField.value = undefined;
+  sortOrder.value = undefined;
   data.value = [];
   selection.value = [];
   loading.value = false;
@@ -57,12 +87,14 @@ const refresh = async () => {
   loading.value = true;
   selection.value = [];
   try {
-    const page = await props.refreshFn(
-      Math.floor(first.value / rows.value) + 1,
-      rows.value,
-      search.value,
-      { signal: getSignal() }
-    );
+    const page = await props.refreshFn({
+      page: Math.floor(first.value / rows.value) + 1,
+      limit: rows.value,
+      keyword: search.value || undefined,
+      role: role.value ?? undefined,
+      ...sortParams.value,
+      abort: { signal: getSignal() }
+    });
 
     if (isActive.value) {
       totalRecords.value = page.total;
@@ -77,8 +109,10 @@ const refresh = async () => {
 };
 
 /* Watches */
+const toFirstPage = () => (first.value === 0 ? refresh() : (first.value = 0));
 watch([first, rows], () => refresh());
-watchDebounced(search, () => refresh(), { debounce: 500 });
+watch([sortParams, role], toFirstPage);
+watchDebounced(search, toFirstPage, { debounce: 500 });
 usePageMotion({
   target: () => refTable.value?.$el,
   first: () => first.value,
@@ -102,6 +136,8 @@ defineExpose({
     ref="table"
     v-model:rows="rows"
     v-model:selection="selection"
+    v-model:sort-field="sortField"
+    v-model:sort-order="sortOrder"
     data-key="username"
     :edit-mode="editable ? 'cell' : undefined"
     :loading="loading"
@@ -113,6 +149,7 @@ defineExpose({
     @cell-edit-complete="$emit('cellEditComplete', $event)"
     lazy
     paginator
+    removable-sort
     scrollable>
     <!-- Header -->
     <template #header>
@@ -126,6 +163,11 @@ defineExpose({
           </span>
         </p>
         <slot name="actions"></slot>
+        <FilterSelect
+          v-model="role"
+          :label="t('filter.role')"
+          :options="roleOptions"
+          :placeholder="t('filter.anyRole')" />
         <IconField class="w-full sm:w-60">
           <InputIcon class="pi pi-search" />
           <InputText
@@ -154,7 +196,7 @@ defineExpose({
       selection-mode="multiple"></Column>
 
     <!-- Info columns -->
-    <Column :header="t('users.col.username')">
+    <Column sort-field="username" :header="t('users.col.username')" sortable>
       <template #body="{ data }: { data: UserProfileDTO }">
         <div class="flex gap-2.5 items-center md:min-w-40">
           <span class="avatar" :data-role="data.role" aria-hidden="true">
@@ -194,7 +236,9 @@ defineExpose({
     </Column>
     <Column
       field="displayName"
+      sort-field="displayName"
       :header="t('users.col.displayName')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -219,7 +263,9 @@ defineExpose({
     </Column>
     <Column
       field="email"
+      sort-field="email"
       :header="t('users.col.email')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -245,7 +291,9 @@ defineExpose({
       </template>
     </Column>
     <Column
+      sort-field="role"
       :header="t('users.col.role')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }

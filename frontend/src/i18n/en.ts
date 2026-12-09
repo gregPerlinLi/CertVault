@@ -1,4 +1,27 @@
 const en = {
+  filter: {
+    label: "Filters",
+    clear: "Clear filters",
+    status: "Status",
+    algorithm: "Algorithm",
+    caType: "CA type",
+    availability: "Availability",
+    role: "Role",
+    anyStatus: "Any status",
+    anyAlgorithm: "Any algorithm",
+    anyType: "Any type",
+    anyAvailability: "Enabled or not",
+    anyRole: "Any role",
+    pending: "Not yet valid",
+    active: "Valid",
+    expiring: "Expiring",
+    expired: "Expired",
+    root: "Root CA",
+    intermediate: "Intermediate CA",
+    enabled: "Enabled",
+    disabled: "Disabled",
+    revoked: "Revoked"
+  },
   common: {
     cancel: "Cancel",
     confirm: "Confirm",
@@ -157,7 +180,7 @@ const en = {
     total: "{n} certificates",
     requestNew: "Request certificate",
     uploadNew: "Import CA",
-    searchPlaceholder: "Search comments, owners…",
+    searchPlaceholder: "Search comment, owner or UUID…",
     fetchFailed: "Failed to load certificates",
     empty: "No certificates match.",
     col: {
@@ -490,7 +513,7 @@ const en = {
     create: "Create users",
     deleteSelected: "Delete",
     updateRoles: "Change role",
-    searchPlaceholder: "Search users…",
+    searchPlaceholder: "Search username, name or email…",
     fetchFailed: "Failed to load users",
     empty: "No users match.",
     col: {
@@ -715,19 +738,24 @@ const en = {
   audit: {
     sessionsTitle: "Sign-in records",
     sessionsDesc:
-      "Sign-ins of every user. Sign a user out to end all of their sessions.",
+      "Sign-ins of every user. End a single session, or sign a user out everywhere.",
     tokensTitle: "API tokens",
     tokensDesc:
       "Tokens of every user. Revoke a token to cut off its access at once.",
     user: "User",
-    searchUser: "Filter by username…",
-    exactUser: "Exact username, press Enter",
+    searchUser: "Search user, IP or region…",
+    searchToken: "Search name, prefix or owner…",
     statusAll: "All",
     statusOnline: "Online",
     statusOffline: "Offline",
     online: "Online",
     offline: "Signed out",
     signOut: "Sign out user",
+    endSession: "End session",
+    endSessionHeader: "End session",
+    endSessionMessage:
+      "End this session of {name}? Other sessions of the user stay signed in.",
+    endSessionDone: "Session ended",
     signOutHeader: "Sign out user",
     signOutMessage: "Sign out every session of {name}?",
     signOutProgress: "Signing out",

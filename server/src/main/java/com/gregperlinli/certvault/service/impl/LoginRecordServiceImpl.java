@@ -13,6 +13,7 @@ import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.LoginRecordMapper;
 import com.gregperlinli.certvault.service.interfaces.ILoginRecordService;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
+import com.gregperlinli.certvault.utils.QueryUtils;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import com.gregperlinli.certvault.security.AuthSessionService;
@@ -55,29 +56,32 @@ public class LoginRecordServiceImpl extends ServiceImpl<LoginRecordMapper, Login
         } else if ( status == 1 ) {
             loginRecordQueryWrapper.eq("online", true);
         }
-        if ( keyword != null && !keyword.isEmpty() ) {
-            List<User> users = userService.list(new QueryWrapper<User>().like("username", keyword).eq("deleted", false));
-            if ( users == null || users.isEmpty() ) {
-                return new PageDTO<>(0L, null);
-            }
-            Set<Integer> uids = users.stream().map(User::getId).collect(Collectors.toSet());
-            loginRecordQueryWrapper.in("uid", uids);
+        if ( QueryUtils.hasText(keyword) ) {
+            List<Integer> uids = userService.list(new QueryWrapper<User>()
+                            .select("id")
+                            .eq("deleted", false)
+                            .and(w -> w.like("username", keyword.trim()).or().like("display_name", keyword.trim())))
+                    .stream().map(User::getId).toList();
+            QueryUtils.search(loginRecordQueryWrapper, keyword, "uid", uids, "ip", "region", "province", "city");
         }
-        if ( orderBy != null && !orderBy.isEmpty() ) {
-            if ( isAsc == null ) {
-                isAsc = true;
-            }
+        boolean asc = isAsc == null || isAsc;
+        if ( orderBy != null ) {
             switch (orderBy) {
-                case "loginTime" -> loginRecordQueryWrapper.orderBy(true, isAsc,"login_time");
-                case "ip" -> loginRecordQueryWrapper.orderBy(true, isAsc,"ip");
-                case "region" -> loginRecordQueryWrapper.orderBy(true, isAsc,"region");
-                case "province" -> loginRecordQueryWrapper.orderBy(true, isAsc,"province");
-                case "city" -> loginRecordQueryWrapper.orderBy(true, isAsc,"city");
-                case "platform" -> loginRecordQueryWrapper.orderBy(true, isAsc,"platform");
-                case "os" -> loginRecordQueryWrapper.orderBy(true, isAsc,"os");
-                case "browser" -> loginRecordQueryWrapper.orderBy(true, isAsc,"browser");
+                case "user" -> loginRecordQueryWrapper.orderBy(true, asc, QueryUtils.usernameOf(LoginRecord.class, "uid"));
+                case "status" -> loginRecordQueryWrapper.orderBy(true, asc, "online");
+                case "loginTime" -> loginRecordQueryWrapper.orderBy(true, asc, "login_time");
+                case "ip" -> loginRecordQueryWrapper.orderBy(true, asc, "ip");
+                case "region" -> loginRecordQueryWrapper.orderBy(true, asc, "region", "province", "city");
+                case "province" -> loginRecordQueryWrapper.orderBy(true, asc, "province");
+                case "city" -> loginRecordQueryWrapper.orderBy(true, asc, "city");
+                case "platform" -> loginRecordQueryWrapper.orderBy(true, asc, "platform");
+                case "os" -> loginRecordQueryWrapper.orderBy(true, asc, "os");
+                case "browser" -> loginRecordQueryWrapper.orderBy(true, asc, "browser");
+                default -> {
+                }
             }
         }
+        loginRecordQueryWrapper.orderByDesc("login_time");
         resultPage = this.page(loginRecordPage, loginRecordQueryWrapper);
         if ( resultPage.getSize() == 0 || resultPage.getRecords() == null || resultPage.getRecords().isEmpty() ) {
             return new PageDTO<>(resultPage.getTotal(), null);
@@ -128,22 +132,24 @@ public class LoginRecordServiceImpl extends ServiceImpl<LoginRecordMapper, Login
         } else if ( status == 1 ) {
             loginRecordQueryWrapper.eq("online", true);
         }
-        if ( orderBy != null && !orderBy.isEmpty() ) {
-            if ( isAsc == null ) {
-                isAsc = true;
-            }
+        boolean asc = isAsc == null || isAsc;
+        if ( orderBy != null ) {
             switch (orderBy) {
-                case "user" -> loginRecordQueryWrapper.orderBy(true, isAsc,"uid");
-                case "loginTime" -> loginRecordQueryWrapper.orderBy(true, isAsc,"login_time");
-                case "ip" -> loginRecordQueryWrapper.orderBy(true, isAsc,"ip");
-                case "region" -> loginRecordQueryWrapper.orderBy(true, isAsc,"region");
-                case "province" -> loginRecordQueryWrapper.orderBy(true, isAsc,"province");
-                case "city" -> loginRecordQueryWrapper.orderBy(true, isAsc,"city");
-                case "platform" -> loginRecordQueryWrapper.orderBy(true, isAsc,"platform");
-                case "os" -> loginRecordQueryWrapper.orderBy(true, isAsc,"os");
-                case "browser" -> loginRecordQueryWrapper.orderBy(true, isAsc,"browser");
+                case "user" -> loginRecordQueryWrapper.orderBy(true, asc, QueryUtils.usernameOf(LoginRecord.class, "uid"));
+                case "status" -> loginRecordQueryWrapper.orderBy(true, asc, "online");
+                case "loginTime" -> loginRecordQueryWrapper.orderBy(true, asc, "login_time");
+                case "ip" -> loginRecordQueryWrapper.orderBy(true, asc, "ip");
+                case "region" -> loginRecordQueryWrapper.orderBy(true, asc, "region", "province", "city");
+                case "province" -> loginRecordQueryWrapper.orderBy(true, asc, "province");
+                case "city" -> loginRecordQueryWrapper.orderBy(true, asc, "city");
+                case "platform" -> loginRecordQueryWrapper.orderBy(true, asc, "platform");
+                case "os" -> loginRecordQueryWrapper.orderBy(true, asc, "os");
+                case "browser" -> loginRecordQueryWrapper.orderBy(true, asc, "browser");
+                default -> {
+                }
             }
         }
+        loginRecordQueryWrapper.orderByDesc("login_time");
         resultPage = this.page(loginRecordPage, loginRecordQueryWrapper);
         if ( resultPage.getSize() == 0 || resultPage.getRecords() == null || resultPage.getRecords().isEmpty() ) {
             return new PageDTO<>(resultPage.getTotal(), null);

@@ -1,7 +1,18 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from "vue";
-import type { ApiTokenDTO, ApiTokenScope, LoginRecordDTO } from "@api/types";
-import { forceLogoutUsr, getAllUsrsLoginRecs } from "@api/superadmin/user";
+import type {
+  ApiTokenDTO,
+  ApiTokenOrderBy,
+  ApiTokenScope,
+  ApiTokenStatus,
+  LoginRecordDTO
+} from "@api/types";
+import type { GetAllUsrsLoginRecsParams } from "@api/superadmin/user";
+import {
+  forceLogoutAnySession,
+  forceLogoutUsr,
+  getAllUsrsLoginRecs
+} from "@api/superadmin/user";
 import { getAllApiTokens, revokeAnyApiToken } from "@api/superadmin/token";
 import { parseIpRegion } from "@utils/index";
 import { useConfirm } from "primevue/useconfirm";
@@ -19,6 +30,10 @@ const { success, info, error, remove } = useNotify();
 /* Stores */
 const { username } = useUserStore();
 
+/* Guards */
+const sessGuard = useAsyncGuard();
+const tokGuard = useAsyncGuard();
+
 /* Sessions */
 const sess = reactive({
   data: [] as LoginRecordDTO[],
@@ -34,6 +49,9 @@ const statusOptions = computed(() => [
   { value: 1, label: t("audit.statusOnline") },
   { value: 0, label: t("audit.statusOffline") }
 ]);
+const sessSort = useTableSort<
+  NonNullable<GetAllUsrsLoginRecsParams["orderBy"]>
+>({ orderBy: "loginTime", isAsc: false });
 const refreshSess = async () => {
   sess.loading = true;
   try {
@@ -42,19 +60,21 @@ const refreshSess = async () => {
       limit: sess.rows,
       keyword: sess.keyword || undefined,
       status: sess.status,
-      orderBy: "loginTime",
-      isAsc: false
+      ...sessSort.sortParams.value,
+      abort: { signal: sessGuard.getSignal() }
     });
     sess.total = page.total;
     sess.data = page.list ?? [];
   } catch (err: unknown) {
-    error((err as Error).message, t("audit.fetchSessionsFailed"));
+    if (sessGuard.isActive.value) {
+      error((err as Error).message, t("audit.fetchSessionsFailed"));
+    }
   }
   sess.loading = false;
 };
 watch(() => [sess.first, sess.rows], refreshSess);
 watch(
-  () => sess.status,
+  () => [sess.status, sessSort.sortParams.value],
   () => (sess.first === 0 ? refreshSess() : (sess.first = 0))
 );
 watchDebounced(
@@ -83,46 +103,73 @@ const trySignOut = (rec: LoginRecordDTO) =>
     }
   });
 
+const tryEndSession = (rec: LoginRecordDTO) =>
+  confirm.require({
+    header: t("audit.endSessionHeader"),
+    message: t("audit.endSessionMessage", { name: rec.username }),
+    icon: "pi pi-sign-out",
+    modal: true,
+    acceptProps: { severity: "danger", label: t("audit.endSession") },
+    rejectProps: { severity: "secondary" },
+    accept: async () => {
+      const msg = info(t("audit.signOutProgress"));
+      try {
+        await forceLogoutAnySession({ uuid: rec.uuid });
+        success(t("audit.endSessionDone"));
+      } catch (err: unknown) {
+        error((err as Error).message, t("audit.signOutFailed"));
+      }
+      remove(msg);
+      refreshSess();
+    }
+  });
+
 /* Tokens */
 const tok = reactive({
   data: [] as ApiTokenDTO[],
   total: 0,
   first: 0,
   rows: 10,
-  username: "",
-  applied: "",
+  keyword: "",
+  status: null as ApiTokenStatus | null,
   loading: false
 });
+const tokSort = useTableSort<ApiTokenOrderBy>({
+  orderBy: "createdAt",
+  isAsc: false
+});
+const tokStatusOptions = computed(() =>
+  (["active", "expired", "revoked"] as const).map((value) => ({
+    value,
+    label: t(`filter.${value}`)
+  }))
+);
 const refreshTok = async () => {
   tok.loading = true;
   try {
     const page = await getAllApiTokens({
       page: Math.floor(tok.first / tok.rows) + 1,
       limit: tok.rows,
-      username: tok.applied || undefined
+      keyword: tok.keyword || undefined,
+      status: tok.status ?? undefined,
+      ...tokSort.sortParams.value,
+      abort: { signal: tokGuard.getSignal() }
     });
     tok.total = page.total;
     tok.data = page.list ?? [];
   } catch (err: unknown) {
     tok.total = 0;
     tok.data = [];
-    error((err as Error).message, t("audit.fetchTokensFailed"));
+    if (tokGuard.isActive.value) {
+      error((err as Error).message, t("audit.fetchTokensFailed"));
+    }
   }
   tok.loading = false;
 };
+const tokToFirstPage = () => (tok.first === 0 ? refreshTok() : (tok.first = 0));
 watch(() => [tok.first, tok.rows], refreshTok);
-const applyTokFilter = () => {
-  tok.applied = tok.username.trim();
-  if (tok.first === 0) {
-    refreshTok();
-  } else {
-    tok.first = 0;
-  }
-};
-watch(
-  () => tok.username,
-  (v) => v === "" && tok.applied !== "" && applyTokFilter()
-);
+watch(() => [tok.status, tokSort.sortParams.value], tokToFirstPage);
+watchDebounced(() => tok.keyword, tokToFirstPage, { debounce: 500 });
 const scopeTone = (s: ApiTokenScope) =>
   s === "admin" ? "danger" : s === "write" ? "warn" : "accent";
 const tokStatus = (tk: ApiTokenDTO) => {
@@ -189,6 +236,8 @@ onMounted(() => {
         v-model:first="sess.first"
         ref="sess-table"
         v-model:rows="sess.rows"
+        v-model:sort-field="sessSort.sortField.value"
+        v-model:sort-order="sessSort.sortOrder.value"
         data-key="uuid"
         :loading="sess.loading"
         :row-hover="sess.data.length > 0"
@@ -197,6 +246,7 @@ onMounted(() => {
         :value="sess.data"
         lazy
         paginator
+        removable-sort
         scrollable>
         <template #header>
           <div class="flex flex-wrap gap-3 items-center">
@@ -237,7 +287,7 @@ onMounted(() => {
             {{ t("sessions.empty") }}
           </p>
         </template>
-        <Column :header="t('audit.user')">
+        <Column sort-field="user" :header="t('audit.user')" sortable>
           <template #body="{ data }">
             <p class="font-medium text-ink whitespace-nowrap">
               {{ data.username }}
@@ -251,7 +301,7 @@ onMounted(() => {
             </p>
           </template>
         </Column>
-        <Column :header="t('tokens.status')">
+        <Column sort-field="status" :header="t('tokens.status')" sortable>
           <template #body="{ data }">
             <StatusPill
               dot
@@ -266,7 +316,9 @@ onMounted(() => {
           </template>
         </Column>
         <Column
+          sort-field="loginTime"
           :header="t('sessions.loginTime')"
+          sortable
           :pt="{
             headerCell: { class: 'hidden md:table-cell' },
             bodyCell: { class: 'hidden md:table-cell' }
@@ -278,7 +330,9 @@ onMounted(() => {
           </template>
         </Column>
         <Column
+          sort-field="ip"
           :header="t('sessions.ip')"
+          sortable
           :pt="{
             headerCell: { class: 'hidden md:table-cell' },
             bodyCell: { class: 'hidden md:table-cell' }
@@ -295,7 +349,9 @@ onMounted(() => {
           </template>
         </Column>
         <Column
+          sort-field="platform"
           :header="t('sessions.platform')"
+          sortable
           :pt="{
             headerCell: { class: 'hidden lg:table-cell' },
             bodyCell: { class: 'hidden lg:table-cell' }
@@ -312,6 +368,12 @@ onMounted(() => {
         <Column :pt="{ bodyCell: { class: 'w-0' } }">
           <template #body="{ data }">
             <div class="flex justify-end">
+              <OperationButton
+                v-if="data.isOnline && !data.isCurrentSession"
+                icon="pi-times-circle"
+                severity="danger"
+                :label="t('audit.endSession')"
+                @click="tryEndSession(data)" />
               <OperationButton
                 v-if="data.isOnline && data.username !== username"
                 icon="pi-sign-out"
@@ -335,6 +397,8 @@ onMounted(() => {
         v-model:first="tok.first"
         ref="tok-table"
         v-model:rows="tok.rows"
+        v-model:sort-field="tokSort.sortField.value"
+        v-model:sort-order="tokSort.sortOrder.value"
         data-key="uuid"
         :loading="tok.loading"
         :row-class="(d: ApiTokenDTO) => (d.revoked ? 'row-muted' : '')"
@@ -344,11 +408,10 @@ onMounted(() => {
         :value="tok.data"
         lazy
         paginator
+        removable-sort
         scrollable>
         <template #header>
-          <form
-            class="flex flex-wrap gap-3 items-center"
-            @submit.prevent="applyTokFilter">
+          <div class="flex flex-wrap gap-3 items-center">
             <Button
               v-tooltip.bottom="t('common.refresh')"
               icon="pi pi-refresh"
@@ -362,25 +425,28 @@ onMounted(() => {
             <p class="mr-auto text-ink-muted text-sm">
               {{ t("audit.total", { n: fmtNumber(tok.total) }) }}
             </p>
+            <FilterSelect
+              v-model="tok.status"
+              :label="t('tokens.status')"
+              :options="tokStatusOptions"
+              :placeholder="t('filter.anyStatus')" />
             <IconField class="w-full sm:w-64">
-              <InputIcon class="pi pi-user" />
+              <InputIcon class="pi pi-search" />
               <InputText
-                v-model.trim="tok.username"
+                v-model.trim="tok.keyword"
                 class="w-full"
-                enterkeyhint="search"
                 size="small"
-                type="search"
-                :aria-label="t('audit.exactUser')"
-                :placeholder="t('audit.exactUser')" />
+                :aria-label="t('audit.searchToken')"
+                :placeholder="t('audit.searchToken')" />
             </IconField>
-          </form>
+          </div>
         </template>
         <template #empty>
           <p class="py-8 text-center text-ink-muted text-sm">
             {{ t("tokens.empty") }}
           </p>
         </template>
-        <Column :header="t('tokens.name')">
+        <Column sort-field="name" :header="t('tokens.name')" sortable>
           <template #body="{ data }">
             <p
               class="font-medium max-w-56 text-ink truncate"
@@ -403,7 +469,9 @@ onMounted(() => {
           </template>
         </Column>
         <Column
+          sort-field="owner"
           :header="t('audit.owner')"
+          sortable
           :pt="{
             headerCell: { class: 'hidden md:table-cell' },
             bodyCell: { class: 'hidden md:table-cell' }
@@ -415,7 +483,9 @@ onMounted(() => {
           </template>
         </Column>
         <Column
+          sort-field="scopes"
           :header="t('tokens.scopes')"
+          sortable
           :pt="{
             headerCell: { class: 'hidden md:table-cell' },
             bodyCell: { class: 'hidden md:table-cell' }
@@ -430,7 +500,7 @@ onMounted(() => {
             </div>
           </template>
         </Column>
-        <Column :header="t('tokens.status')">
+        <Column sort-field="status" :header="t('tokens.status')" sortable>
           <template #body="{ data }">
             <StatusPill
               dot
@@ -439,7 +509,9 @@ onMounted(() => {
           </template>
         </Column>
         <Column
+          sort-field="expiresAt"
           :header="t('tokens.expires')"
+          sortable
           :pt="{
             headerCell: { class: 'hidden lg:table-cell' },
             bodyCell: { class: 'hidden lg:table-cell' }
@@ -455,7 +527,9 @@ onMounted(() => {
           </template>
         </Column>
         <Column
+          sort-field="lastUsedAt"
           :header="t('tokens.lastUsed')"
+          sortable
           :pt="{
             headerCell: { class: 'hidden lg:table-cell' },
             bodyCell: { class: 'hidden lg:table-cell' }

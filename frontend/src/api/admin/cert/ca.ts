@@ -1,6 +1,8 @@
 import type {
   BaseParams,
+  CaFilterParams,
   CaInfoDTO,
+  CertOrderBy,
   PageParams,
   PageVO,
   ResponseCaDTO
@@ -8,7 +10,7 @@ import type {
 import { callRestfulApi } from "@api/index";
 
 export const getAllCaInfo = (
-  params: BaseParams & PageParams<"uuid" | "comment" | "owner" | "status"> = {}
+  params: BaseParams & PageParams<CertOrderBy> & CaFilterParams = {}
 ) =>
   callRestfulApi<PageVO<CaInfoDTO>>({
     method: "GET",

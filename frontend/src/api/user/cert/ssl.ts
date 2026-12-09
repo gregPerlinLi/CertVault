@@ -1,6 +1,8 @@
 import type {
   BaseParams,
+  CertFilterParams,
   CertInfoDTO,
+  CertOrderBy,
   PageParams,
   PageVO,
   ResponseCertDTO
@@ -8,7 +10,7 @@ import type {
 import { callRestfulApi } from "@api/index";
 
 export const getAllSslCertInfo = (
-  params: BaseParams & PageParams<"uuid" | "comment" | "owner" | "status"> = {}
+  params: BaseParams & PageParams<CertOrderBy> & CertFilterParams = {}
 ) =>
   callRestfulApi<PageVO<CertInfoDTO>>({
     method: "GET",

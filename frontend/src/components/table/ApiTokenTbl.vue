@@ -162,6 +162,7 @@ defineExpose({ refresh });
     :row-class="(d: ApiTokenDTO) => (d.revoked ? 'row-muted' : '')"
     :row-hover="data.length > 0"
     :value="data"
+    removable-sort
     scrollable>
     <template #header>
       <div class="flex gap-2 items-center justify-between">
@@ -187,7 +188,7 @@ defineExpose({ refresh });
         {{ t("tokens.empty") }}
       </p>
     </template>
-    <Column :header="t('tokens.name')">
+    <Column field="name" :header="t('tokens.name')" sortable>
       <template #body="{ data }">
         <p class="font-medium max-w-56 text-ink truncate" :title="data.name">
           {{ data.name }}
@@ -218,6 +219,8 @@ defineExpose({ refresh });
     </Column>
     <Column
       :header="t('tokens.scopes')"
+      :sort-field="(d: ApiTokenDTO) => d.scopes.join(',')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -234,6 +237,8 @@ defineExpose({ refresh });
     </Column>
     <Column
       :header="t('tokens.status')"
+      :sort-field="(d: ApiTokenDTO) => status(d).label"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -243,7 +248,9 @@ defineExpose({ refresh });
       </template>
     </Column>
     <Column
+      field="createdAt"
       :header="t('tokens.created')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -255,7 +262,9 @@ defineExpose({ refresh });
       </template>
     </Column>
     <Column
+      field="expiresAt"
       :header="t('tokens.expires')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -271,7 +280,9 @@ defineExpose({ refresh });
       </template>
     </Column>
     <Column
+      field="lastUsedAt"
       :header="t('tokens.lastUsed')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }

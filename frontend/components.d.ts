@@ -28,6 +28,7 @@ declare module 'vue' {
     ExCertDlg: typeof import('./src/components/dialog/cert/ExCertDlg.vue')['default']
     ExpiryRunway: typeof import('./src/components/dashboard/ExpiryRunway.vue')['default']
     Field: typeof import('./src/components/ui/Field.vue')['default']
+    FilterSelect: typeof import('./src/components/ui/FilterSelect.vue')['default']
     GlassDialog: typeof import('./src/components/ui/GlassDialog.vue')['default']
     IconField: typeof import('primevue/iconfield')['default']
     ImCaDlg: typeof import('./src/components/dialog/cert/ImCaDlg.vue')['default']
@@ -67,7 +68,7 @@ declare module 'vue' {
     UsrTbl: typeof import('./src/components/table/UsrTbl.vue')['default']
     X509Details: typeof import('./src/components/cert/X509Details.vue')['default']
   }
-  export interface ComponentCustomProperties {
+  export interface GlobalDirectives {
     Tooltip: typeof import('primevue/tooltip')['default']
   }
 }

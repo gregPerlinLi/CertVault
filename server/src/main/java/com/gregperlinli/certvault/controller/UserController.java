@@ -229,6 +229,14 @@ public class UserController {
     @GetMapping(value = "/cert/ca")
     public ResultVO<PageDTO<CaInfoDTO>> getCas(@Parameter(name = "keyword", description = "Search keywords (Can be UUID, comments)", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                    @RequestParam(value = "keyword", required = false) String keyword,
+                                               @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired", example = "active")
+                                                   @RequestParam(value = "status", required = false) String status,
+                                               @Parameter(name = "algorithm", description = "Key algorithm filter: RSA, EC, Ed25519", example = "RSA")
+                                                   @RequestParam(value = "algorithm", required = false) String algorithm,
+                                               @Parameter(name = "type", description = "CA type filter: root, intermediate", example = "root")
+                                                   @RequestParam(value = "type", required = false) String type,
+                                               @Parameter(name = "available", description = "Availability filter", example = "true")
+                                                   @RequestParam(value = "available", required = false) Boolean available,
                                                @Parameter(name = "page", description = "Page number", example = "1")
                                                    @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                @Parameter(name = "limit", description = "Page limit", example = "10")
@@ -239,6 +247,7 @@ public class UserController {
                                                    @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                HttpServletRequest request) {
         PageDTO<CaInfoDTO> result = caService.getBoundCas(keyword,
+                new CertFilter(status, algorithm, type, available),
                 SecurityUtils.currentUsername(),
                 page,
                 limit,
@@ -328,6 +337,10 @@ public class UserController {
     @GetMapping(value = "/cert/ssl")
     public ResultVO<PageDTO<CertInfoDTO>> getCerts(@Parameter(name = "keyword", description = "Search keywords (Can be UUID, comments)", example = "72267ce5-e94a-4cdb-b35b-63f1f385b253")
                                                        @RequestParam(value = "keyword", required = false) String keyword,
+                                                   @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired", example = "active")
+                                                       @RequestParam(value = "status", required = false) String status,
+                                                   @Parameter(name = "algorithm", description = "Key algorithm filter: RSA, EC, Ed25519", example = "RSA")
+                                                       @RequestParam(value = "algorithm", required = false) String algorithm,
                                                    @Parameter(name = "page", description = "Page number", example = "1")
                                                        @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                    @Parameter(name = "limit", description = "Page limit", example = "10")
@@ -338,6 +351,7 @@ public class UserController {
                                                        @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                    HttpServletRequest request) {
         PageDTO<CertInfoDTO> result = certificateService.getCertificates(keyword,
+                new CertFilter(status, algorithm, null, null),
                 SecurityUtils.currentUsername(),
                 page,
                 limit,

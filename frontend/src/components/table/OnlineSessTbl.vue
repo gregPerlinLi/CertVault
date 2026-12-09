@@ -8,9 +8,11 @@ import { useConfirm } from "primevue/useconfirm";
 const AsyncDataTable = useAsyncDataTable();
 
 /* Models */
-const data = defineModel("data", { default: [] as LoginRecordDTO[] });
-const selection = defineModel("selection", { default: [] as LoginRecordDTO[] });
-const loading = defineModel("loading", { default: false });
+const data = defineModel<LoginRecordDTO[]>("data", { default: () => [] });
+const selection = defineModel<LoginRecordDTO[]>("selection", {
+  default: () => []
+});
+const loading = defineModel<boolean>("loading", { default: false });
 
 // Properties
 const props = defineProps<{
@@ -148,6 +150,7 @@ defineExpose({
     "
     :row-hover="data.length > 0"
     :value="data"
+    removable-sort
     scrollable>
     <template #header>
       <div class="flex flex-wrap gap-2 items-center justify-end">
@@ -230,7 +233,7 @@ defineExpose({
           binary />
       </template>
     </Column>
-    <Column :header="t('sessions.loginTime')">
+    <Column field="loginTime" :header="t('sessions.loginTime')" sortable>
       <template #body="{ data }">
         <div
           class="flex flex-wrap gap-x-2 gap-y-1 items-center md:flex-nowrap md:whitespace-nowrap">
@@ -250,7 +253,9 @@ defineExpose({
       </template>
     </Column>
     <Column
+      field="ipAddress"
       :header="t('sessions.ip')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -267,7 +272,9 @@ defineExpose({
       </template>
     </Column>
     <Column
+      field="platform"
       :header="t('sessions.platform')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
@@ -278,7 +285,9 @@ defineExpose({
       </template>
     </Column>
     <Column
+      field="browser"
       :header="t('sessions.browser')"
+      sortable
       :pt="{
         headerCell: { class: 'hidden md:table-cell' },
         bodyCell: { class: 'hidden md:table-cell' }
