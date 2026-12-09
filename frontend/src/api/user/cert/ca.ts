@@ -1,8 +1,15 @@
-import type { BaseParams, CaInfoDTO, PageParams, PageVO } from "@api/types";
+import type {
+  BaseParams,
+  CaFilterParams,
+  CaInfoDTO,
+  CertOrderBy,
+  PageParams,
+  PageVO
+} from "@api/types";
 import { callRestfulApi } from "@api/index";
 
 export const getAllBindedCaInfo = (
-  params: BaseParams & PageParams<"uuid" | "comment" | "owner" | "status"> = {}
+  params: BaseParams & PageParams<CertOrderBy> & CaFilterParams = {}
 ) =>
   callRestfulApi<PageVO<CaInfoDTO>>({
     method: "GET",

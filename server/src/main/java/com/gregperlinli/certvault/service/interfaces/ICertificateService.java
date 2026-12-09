@@ -16,6 +16,7 @@ public interface ICertificateService extends IService<Certificate> {
      * Get own SSL Certificates
      *
      * @param keyword Search keyword
+     * @param filter  list filters
      * @param owner   Owner of the Certificate
      * @param page    Page number
      * @param limit   Number of certificates per page
@@ -23,7 +24,7 @@ public interface ICertificateService extends IService<Certificate> {
      * @param orderBy Order by field
      * @return {@link PageDTO<CertificateDetailsDTO>}
      */
-    PageDTO<CertInfoDTO> getCertificates(String keyword, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy);
+    PageDTO<CertInfoDTO> getCertificates(String keyword, CertFilter filter, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Get SSL Certificate

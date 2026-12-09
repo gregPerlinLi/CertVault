@@ -1,10 +1,17 @@
-import type { ApiTokenDTO, BaseParams, PageVO } from "@api/types";
+import type {
+  ApiTokenDTO,
+  ApiTokenOrderBy,
+  ApiTokenStatus,
+  BaseParams,
+  PageParams,
+  PageVO
+} from "@api/types";
 import { callRestfulApi } from "@api/index";
 
-export interface GetAllApiTokensParams extends BaseParams {
+export interface GetAllApiTokensParams
+  extends BaseParams, PageParams<ApiTokenOrderBy> {
   username?: string;
-  page?: number;
-  limit?: number;
+  status?: ApiTokenStatus;
 }
 export const getAllApiTokens = (params: GetAllApiTokensParams = {}) =>
   callRestfulApi<PageVO<ApiTokenDTO>>({

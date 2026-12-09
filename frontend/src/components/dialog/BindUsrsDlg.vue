@@ -74,16 +74,7 @@ watch(visible, async (newValue) => {
       v-model:loading="usrTable.loading"
       ref="usr-table"
       :refresh-fn="
-        (page, limit, keyword, abort) =>
-          getAllCaNotBindedUsrs({
-            uuid: ca!.uuid,
-            page,
-            limit,
-            keyword,
-            orderBy: 'role',
-            isAsc: false,
-            abort
-          })
+        (params) => getAllCaNotBindedUsrs({ uuid: ca!.uuid, ...params })
       "
       selectable />
 

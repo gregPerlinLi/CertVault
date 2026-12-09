@@ -148,6 +148,28 @@ public class SuperadminController {
     }
 
     /**
+     * Force logout a single session of any user
+     *
+     * @param uuid the login record UUID
+     * @return logout result
+     */
+    @Operation(
+            summary = "Force Logout a Session",
+            description = "Force logout a single session of any user"
+    )
+    @DoesNotExistApiResponse
+    @NullSuccessApiResponse
+    @FailedApiResponse
+    @DeleteMapping(value = "/session/{uuid}/logout")
+    public ResultVO<Void> sessionForceLogout(@Parameter(name = "uuid", description = "Login record UUID", example = "ce9aa242-796e-4baa-9f59-c82a918a9380")
+                                                 @PathVariable("uuid") String uuid) {
+        if ( loginRecordService.sessionForceLogout(SecurityUtils.currentUsername(), uuid) ) {
+            return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
+        }
+        return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "Failed");
+    }
+
+    /**
      * Create a new user
      *
      * @param createUserDTO the user information

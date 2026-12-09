@@ -48,11 +48,19 @@ public class ApiTokenController {
     @SuccessApiResponse
     @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
     @GetMapping(value = "/user/token")
-    public ResultVO<PageDTO<ApiTokenDTO>> listTokens(@Parameter(name = "page", description = "Page number", example = "1")
+    public ResultVO<PageDTO<ApiTokenDTO>> listTokens(@Parameter(name = "keyword", description = "Search keywords (name, prefix or owner)", example = "ci")
+                                                     @RequestParam(value = "keyword", required = false) String keyword,
+                                                     @Parameter(name = "status", description = "Status filter: active, expired, revoked", example = "active")
+                                                     @RequestParam(value = "status", required = false) String status,
+                                                     @Parameter(name = "orderBy", description = "Order by field: name, owner, prefix, scopes, status, expiresAt, lastUsedAt, createdAt", example = "createdAt")
+                                                     @RequestParam(value = "orderBy", required = false) String orderBy,
+                                                     @Parameter(name = "isAsc", description = "Ascending or descending", example = "false")
+                                                     @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
+                                                     @Parameter(name = "page", description = "Page number", example = "1")
                                                      @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                      @Parameter(name = "limit", description = "Page size", example = "10")
                                                      @RequestParam(value = "limit", defaultValue = "10") Integer limit) {
-        PageDTO<ApiTokenDTO> result = apiTokenService.listTokens(SecurityUtils.currentUsername(), page, limit);
+        PageDTO<ApiTokenDTO> result = apiTokenService.listTokens(SecurityUtils.currentUsername(), keyword, status, page, limit, isAsc, orderBy);
         if ( result.getList() == null ) {
             return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "No data", result);
         }
@@ -96,10 +104,18 @@ public class ApiTokenController {
     @GetMapping(value = "/superadmin/token")
     public ResultVO<PageDTO<ApiTokenDTO>> listAllTokens(@Parameter(name = "username", description = "Filter by owner")
                                                         @RequestParam(value = "username", required = false) String username,
+                                                        @Parameter(name = "keyword", description = "Search keywords (name, prefix or owner)", example = "ci")
+                                                        @RequestParam(value = "keyword", required = false) String keyword,
+                                                        @Parameter(name = "status", description = "Status filter: active, expired, revoked", example = "active")
+                                                        @RequestParam(value = "status", required = false) String status,
+                                                        @Parameter(name = "orderBy", description = "Order by field: name, owner, prefix, scopes, status, expiresAt, lastUsedAt, createdAt", example = "createdAt")
+                                                        @RequestParam(value = "orderBy", required = false) String orderBy,
+                                                        @Parameter(name = "isAsc", description = "Ascending or descending", example = "false")
+                                                        @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                         @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                         @RequestParam(value = "limit", defaultValue = "10") Integer limit) {
         PageDTO<ApiTokenDTO> result = apiTokenService.listTokens(
-                username == null || username.isBlank() ? null : username, page, limit);
+                username == null || username.isBlank() ? null : username, keyword, status, page, limit, isAsc, orderBy);
         if ( result.getList() == null ) {
             return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "No data", result);
         }

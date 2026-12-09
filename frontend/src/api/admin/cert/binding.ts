@@ -2,14 +2,14 @@ import type {
   BaseParams,
   PageParams,
   PageVO,
-  UserProfileDTO
+  UserProfileDTO,
+  UsrFilterParams,
+  UsrOrderBy
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
 export interface GetAllCaBindedUsrsParams
-  extends
-    BaseParams,
-    PageParams<"username" | "displayName" | "email" | "role"> {
+  extends BaseParams, PageParams<UsrOrderBy>, UsrFilterParams {
   uuid: string;
 }
 export const getAllCaBindedUsrs = (params: GetAllCaBindedUsrsParams) =>
@@ -22,9 +22,7 @@ export const getAllCaBindedUsrs = (params: GetAllCaBindedUsrsParams) =>
   });
 
 export interface GetAllCaNotBindedUsrsParams
-  extends
-    BaseParams,
-    PageParams<"username" | "displayName" | "email" | "role"> {
+  extends BaseParams, PageParams<UsrOrderBy>, UsrFilterParams {
   uuid: string;
 }
 export const getAllCaNotBindedUsrs = (params: GetAllCaNotBindedUsrsParams) =>

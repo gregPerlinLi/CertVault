@@ -125,17 +125,7 @@ onMounted(() => refUsrTable.value?.refresh());
       v-model:loading="usrTbl.loading"
       ref="user-table"
       :editable="isSuperadmin"
-      :refresh-fn="
-        (page, limit, keyword, abort) =>
-          getAllUsrInfo({
-            page,
-            limit,
-            keyword,
-            orderBy: 'role',
-            isAsc: false,
-            abort
-          })
-      "
+      :refresh-fn="(params) => getAllUsrInfo({ ...params })"
       @cell-edit-complete="onEdit"
       selectable>
       <template #actions>

@@ -19,6 +19,7 @@ import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import com.gregperlinli.certvault.utils.AuthUtils;
 import com.gregperlinli.certvault.utils.EncryptAndDecryptUtils;
+import com.gregperlinli.certvault.utils.QueryUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 
@@ -49,7 +50,7 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
     CaMapper caMapper;
 
     @Override
-    public PageDTO<CertInfoDTO> getCertificates(String keyword, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy) {
+    public PageDTO<CertInfoDTO> getCertificates(String keyword, CertFilter filter, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy) {
         Page<Certificate> certificatePage = new Page<>(page, limit);
         Page<Certificate> resultPage;
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
@@ -61,13 +62,20 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
         }
         QueryWrapper<Certificate> certificateQueryWrapper = new QueryWrapper<>();
         certificateQueryWrapper.eq("deleted", false);
-        if ( keyword != null && !keyword.isEmpty() ) {
-            certificateQueryWrapper.and(wrapper -> wrapper
-                    .like("uuid", keyword)
-                    .or()
-                    .like("comment", keyword)
-                    .or()
-                    .like("ca_uuid", keyword));
+        if ( QueryUtils.hasText(keyword) ) {
+            List<Integer> ownerIds = userService.list(new QueryWrapper<User>()
+                            .select("id")
+                            .eq("deleted", false)
+                            .and(w -> w.like("username", keyword.trim()).or().like("display_name", keyword.trim())))
+                    .stream().map(User::getId).toList();
+            QueryUtils.search(certificateQueryWrapper, keyword, "owner", ownerIds, "uuid", "comment", "ca_uuid");
+        }
+        if ( filter == null ) {
+            filter = CertFilter.NONE;
+        }
+        QueryUtils.validity(certificateQueryWrapper, filter.status());
+        if ( QueryUtils.hasText(filter.algorithm()) ) {
+            certificateQueryWrapper.eq("algorithm", filter.algorithm());
         }
         if ( Objects.equals(AccountTypeConstant.ADMIN.getAccountType(), user.getRole()) ) {
             // ADMIN: own certificates plus certificates issued by CAs bound to the admin
@@ -86,17 +94,19 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
         } else if ( !Objects.equals(AccountTypeConstant.SUPERADMIN.getAccountType(), user.getRole()) ) {
             certificateQueryWrapper.eq("owner", user.getId());
         }
-        if ( orderBy != null && !orderBy.isEmpty() ) {
-            if ( isAsc == null ) {
-                isAsc = true;
-            }
+        boolean asc = isAsc == null || isAsc;
+        if ( orderBy != null ) {
             switch (orderBy) {
-                case "uuid" -> certificateQueryWrapper.orderBy(true, isAsc,"uuid");
-                case "comment" -> certificateQueryWrapper.orderBy(true, isAsc,"comment");
-                case "owner" -> certificateQueryWrapper.orderBy(true, isAsc,"owner");
-                case "status" -> certificateQueryWrapper.orderBy(true, isAsc,"not_after");
+                case "uuid" -> certificateQueryWrapper.orderBy(true, asc, "uuid");
+                case "comment" -> certificateQueryWrapper.orderBy(true, asc, "comment");
+                case "owner" -> certificateQueryWrapper.orderBy(true, asc, QueryUtils.usernameOf(Certificate.class, "owner"));
+                case "status", "notAfter" -> certificateQueryWrapper.orderBy(true, asc, "not_after");
+                case "createdAt" -> certificateQueryWrapper.orderBy(true, asc, "created_at");
+                default -> {
+                }
             }
         }
+        certificateQueryWrapper.orderByAsc("id");
         resultPage = this.page(certificatePage, certificateQueryWrapper);
         if ( resultPage.getSize() == 0 || resultPage.getRecords() == null || resultPage.getRecords().isEmpty() ) {
             return new PageDTO<>(resultPage.getTotal(), null);

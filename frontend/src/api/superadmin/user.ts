@@ -104,10 +104,23 @@ export const forceLogoutUsr = (params: ForceLogoutUsrParams) =>
     abort: params.abort
   });
 
+export interface ForceLogoutAnySessionParams extends BaseParams {
+  uuid: string;
+}
+export const forceLogoutAnySession = (params: ForceLogoutAnySessionParams) =>
+  callRestfulApi({
+    method: "DELETE",
+    baseUrl: "/api/v1/superadmin/session/{uuid}/logout",
+    pathNames: params,
+    abort: params.abort
+  });
+
 export interface GetAllUsrsLoginRecsParams
   extends
     BaseParams,
     PageParams<
+      | "user"
+      | "status"
       | "loginTime"
       | "ip"
       | "region"

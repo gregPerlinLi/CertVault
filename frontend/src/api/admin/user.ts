@@ -2,13 +2,14 @@ import type {
   BaseParams,
   PageParams,
   PageVO,
-  UserProfileDTO
+  UserProfileDTO,
+  UsrFilterParams,
+  UsrOrderBy
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
 export const getAllUsrInfo = (
-  params: BaseParams &
-    PageParams<"username" | "displayName" | "email" | "role"> = {}
+  params: BaseParams & PageParams<UsrOrderBy> & UsrFilterParams = {}
 ) =>
   callRestfulApi<PageVO<UserProfileDTO>>({
     method: "GET",

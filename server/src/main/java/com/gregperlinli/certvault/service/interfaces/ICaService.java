@@ -18,6 +18,7 @@ public interface ICaService extends IService<Ca> {
      * Get ca certificates
      *
      * @param keyword search keyword
+     * @param filter  list filters
      * @param owner   owner of the ca certificates
      * @param page    page number
      * @param limit   page size
@@ -25,12 +26,13 @@ public interface ICaService extends IService<Ca> {
      * @param orderBy order by
      * @return ca certificates info
      */
-    PageDTO<CaInfoDTO> getCas(String keyword, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy);
+    PageDTO<CaInfoDTO> getCas(String keyword, CertFilter filter, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Get all CA bindings of a user
      *
      * @param keyword  search keyword
+     * @param filter  list filters
      * @param username username
      * @param page     page number
      * @param limit    page size
@@ -38,12 +40,13 @@ public interface ICaService extends IService<Ca> {
      * @param orderBy  order by
      * @return CA binding information
      */
-    PageDTO<CaInfoDTO> getBoundCas(String keyword, String username, Integer page, Integer limit, Boolean isAsc, String orderBy);
+    PageDTO<CaInfoDTO> getBoundCas(String keyword, CertFilter filter, String username, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Get all users bound to a CA
      *
      * @param keyword search keyword
+     * @param role    role filter, null for all
      * @param uuid    ca certificate uuid
      * @param owner   owner of the ca certificate
      * @param page    page number
@@ -52,12 +55,13 @@ public interface ICaService extends IService<Ca> {
      * @param orderBy order by
      * @return user information
      */
-    PageDTO<UserProfileDTO> getBoundUsers(String keyword, String uuid, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy);
+    PageDTO<UserProfileDTO> getBoundUsers(String keyword, Integer role, String uuid, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Get all users not bound to a CA
      *
      * @param keyword search keyword
+     * @param role    role filter, null for all
      * @param uuid    ca certificate uuid
      * @param owner   owner of the ca certificate
      * @param page    page number
@@ -66,7 +70,7 @@ public interface ICaService extends IService<Ca> {
      * @param orderBy order by
      * @return user information
      */
-    PageDTO<UserProfileDTO> getNotBoundUsers(String keyword, String uuid, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy);
+    PageDTO<UserProfileDTO> getNotBoundUsers(String keyword, Integer role, String uuid, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Get ca certificate

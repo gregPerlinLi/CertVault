@@ -1,6 +1,13 @@
 <script setup lang="ts">
 import type { ComponentPublicInstance } from "vue";
-import type { CaInfoDTO, CertInfoDTO } from "@api/types";
+import type {
+  CaFilterParams,
+  CaInfoDTO,
+  CertInfoDTO,
+  CertOrderBy,
+  CertStatusFilter,
+  KeyAlgorithm
+} from "@api/types";
 import {
   deleteCaCert,
   getAllCaInfo,
@@ -30,6 +37,16 @@ const { isUser, isAdmin, isSuperadmin } = useUserStore();
 /* Reactives */
 const loading = ref(false);
 const searchKeyword = ref("");
+const filters = reactive({
+  status: null as CertStatusFilter | null,
+  algorithm: null as KeyAlgorithm | null,
+  type: null as NonNullable<CaFilterParams["type"]> | null,
+  available: null as boolean | null
+});
+const { sortField, sortOrder, sortParams } = useTableSort<CertOrderBy>({
+  orderBy: "status",
+  isAsc: false
+});
 const targetCertData = ref<CaInfoDTO | CertInfoDTO>();
 
 const pagination = reactive({
@@ -62,6 +79,29 @@ const getCertInfo = computed(() => {
     return getAllSslCertInfo;
   }
 });
+const statusOptions = computed(() =>
+  (["active", "expiring", "expired", "pending"] as const).map((value) => ({
+    value,
+    label: t(`filter.${value}`)
+  }))
+);
+const algorithmOptions = (["RSA", "EC", "Ed25519"] as const).map((value) => ({
+  value,
+  label: value
+}));
+const typeOptions = computed(() =>
+  (["root", "intermediate"] as const).map((value) => ({
+    value,
+    label: t(`filter.${value}`)
+  }))
+);
+const availableOptions = computed(() => [
+  { value: true, label: t("filter.enabled") },
+  { value: false, label: t("filter.disabled") }
+]);
+const filterCount = computed(
+  () => Object.values(filters).filter((v) => v !== null).length
+);
 const delCertFn = computed(() =>
   variant === "ca" ? deleteCaCert : deleteSslCert
 );
@@ -94,8 +134,15 @@ const refresh = async () => {
       limit: pagination.limit,
       keyword:
         searchKeyword.value.length === 0 ? undefined : searchKeyword.value,
-      orderBy: "status",
-      isAsc: false,
+      status: filters.status ?? undefined,
+      algorithm: filters.algorithm ?? undefined,
+      ...(variant === "ca"
+        ? {
+            type: filters.type ?? undefined,
+            available: filters.available ?? undefined
+          }
+        : {}),
+      ...sortParams.value,
       abort: { signal: getSignal() }
     });
 
@@ -112,12 +159,23 @@ const refresh = async () => {
   loading.value = false;
 };
 
+const toFirstPage = () =>
+  pagination.first === 0 ? refresh() : (pagination.first = 0);
+const clearFilters = () => {
+  filters.status = null;
+  filters.algorithm = null;
+  filters.type = null;
+  filters.available = null;
+};
+
 /* Watches */
 watch(
   () => [pagination.first, pagination.limit],
   () => refresh()
 );
-watchDebounced(searchKeyword, () => refresh(), { debounce: 500 });
+watch(sortParams, toFirstPage);
+watch(() => ({ ...filters }), toFirstPage);
+watchDebounced(searchKeyword, toFirstPage, { debounce: 500 });
 usePageMotion({
   target: () => refTable.value?.$el,
   first: () => pagination.first,
@@ -232,6 +290,8 @@ onBeforeMount(() => refresh());
       v-model:first="pagination.first"
       ref="table"
       v-model:rows="pagination.limit"
+      v-model:sort-field="sortField"
+      v-model:sort-order="sortOrder"
       class="glass-table"
       data-key="uuid"
       :loading="loading"
@@ -245,7 +305,44 @@ onBeforeMount(() => refresh());
       :value="pagination.data"
       lazy
       paginator
+      removable-sort
       scrollable>
+      <template #header>
+        <div class="filter-bar" role="group" :aria-label="t('filter.label')">
+          <i class="pi pi-filter text-ink-faint text-xs" aria-hidden="true"></i>
+          <FilterSelect
+            v-model="filters.status"
+            :label="t('filter.status')"
+            :options="statusOptions"
+            :placeholder="t('filter.anyStatus')" />
+          <FilterSelect
+            v-model="filters.algorithm"
+            :label="t('filter.algorithm')"
+            :options="algorithmOptions"
+            :placeholder="t('filter.anyAlgorithm')" />
+          <template v-if="variant === 'ca'">
+            <FilterSelect
+              v-model="filters.type"
+              :label="t('filter.caType')"
+              :options="typeOptions"
+              :placeholder="t('filter.anyType')" />
+            <FilterSelect
+              v-if="isAdmin || isSuperadmin"
+              v-model="filters.available"
+              :label="t('filter.availability')"
+              :options="availableOptions"
+              :placeholder="t('filter.anyAvailability')" />
+          </template>
+          <Button
+            v-if="filterCount > 0"
+            icon="pi pi-filter-slash"
+            severity="secondary"
+            size="small"
+            variant="text"
+            :label="t('filter.clear')"
+            @click="clearFilters"></Button>
+        </div>
+      </template>
       <template #empty>
         <p class="py-10 text-center text-ink-muted text-sm">
           {{ t("cert.empty") }}
@@ -253,7 +350,7 @@ onBeforeMount(() => refresh());
       </template>
 
       <!-- Comment column -->
-      <Column :header="t('cert.col.comment')">
+      <Column sort-field="comment" :header="t('cert.col.comment')" sortable>
         <template #body="{ data }">
           <div class="flex gap-1 items-center md:min-w-56">
             <button
@@ -300,7 +397,9 @@ onBeforeMount(() => refresh());
       <!-- Owner column -->
       <Column
         v-if="variant === 'ca' || isAdmin || isSuperadmin"
+        sort-field="owner"
         :header="t('cert.col.owner')"
+        sortable
         :pt="{
           headerCell: { class: 'hidden md:table-cell' },
           bodyCell: { class: 'hidden md:table-cell' }
@@ -316,7 +415,9 @@ onBeforeMount(() => refresh());
 
       <!-- Status column -->
       <Column
+        sort-field="status"
         :header="t('cert.col.status')"
+        sortable
         :pt="{
           headerCell: { class: 'hidden md:table-cell' },
           bodyCell: { class: 'hidden md:table-cell' }
@@ -361,7 +462,9 @@ onBeforeMount(() => refresh());
 
       <!-- Expiry column -->
       <Column
+        sort-field="notAfter"
         :header="t('cert.col.expires')"
+        sortable
         :pt="{
           headerCell: { class: 'hidden md:table-cell' },
           bodyCell: { class: 'hidden md:table-cell' }

@@ -71,6 +71,8 @@ public class AdminController {
     @GetMapping(value = "/users")
     public ResultVO<PageDTO<UserProfileDTO>> getUsers(@Parameter(name = "keyword", description = "Search keywords (Can be username, display name, and email)", example = "user")
                                                           @RequestParam(value = "keyword", required = false) String keyword,
+                                                      @Parameter(name = "role", description = "Role filter: 1 user, 2 admin, 3 superadmin", example = "1")
+                                                          @RequestParam(value = "role", required = false) Integer role,
                                                       @Parameter(name = "page", description = "Page number", example = "1")
                                                           @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                       @Parameter(name = "limit", description = "Page limit", example = "10")
@@ -79,7 +81,7 @@ public class AdminController {
                                                           @RequestParam(value = "orderBy", required = false) String orderBy,
                                                       @Parameter(name = "isAsc", description = "Ascending or descending", example = "true")
                                                           @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc) {
-        PageDTO<UserProfileDTO> result = userService.getUsers(keyword, page, limit, isAsc, orderBy);
+        PageDTO<UserProfileDTO> result = userService.getUsers(keyword, role, page, limit, isAsc, orderBy);
         if ( result != null && result.getList() != null && !result.getList().isEmpty()) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -105,6 +107,14 @@ public class AdminController {
     @GetMapping(value = "/cert/ca")
     public ResultVO<PageDTO<CaInfoDTO>> getCas(@Parameter(name = "keyword", description = "Search keywords (Can be UUID, comments)", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                    @RequestParam(value = "keyword", required = false) String keyword,
+                                               @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired", example = "active")
+                                                   @RequestParam(value = "status", required = false) String status,
+                                               @Parameter(name = "algorithm", description = "Key algorithm filter: RSA, EC, Ed25519", example = "RSA")
+                                                   @RequestParam(value = "algorithm", required = false) String algorithm,
+                                               @Parameter(name = "type", description = "CA type filter: root, intermediate", example = "root")
+                                                   @RequestParam(value = "type", required = false) String type,
+                                               @Parameter(name = "available", description = "Availability filter", example = "true")
+                                                   @RequestParam(value = "available", required = false) Boolean available,
                                                @Parameter(name = "page", description = "Page number", example = "1")
                                                    @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                @Parameter(name = "limit", description = "Page limit", example = "10")
@@ -115,6 +125,7 @@ public class AdminController {
                                                    @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                HttpServletRequest request) {
         PageDTO<CaInfoDTO> result = caService.getCas(keyword,
+                new CertFilter(status, algorithm, type, available),
                 SecurityUtils.currentUsername(), page, limit, isAsc, orderBy);
         if ( result != null && result.getList() != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
@@ -145,6 +156,8 @@ public class AdminController {
                                                                 @PathVariable("uuid") String uuid,
                                                             @Parameter(name = "keyword", description = "Search keywords (Can be username, display name, and email)", example = "user")
                                                                 @RequestParam(value = "keyword", required = false) String keyword,
+                                                            @Parameter(name = "role", description = "Role filter: 1 user, 2 admin, 3 superadmin", example = "1")
+                                                                @RequestParam(value = "role", required = false) Integer role,
                                                             @Parameter(name = "page", description = "Page number", example = "1")
                                                                 @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                             @Parameter(name = "limit", description = "Page limit", example = "10")
@@ -155,6 +168,7 @@ public class AdminController {
                                                                 @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                             HttpServletRequest request) {
         PageDTO<UserProfileDTO> result = caService.getBoundUsers(keyword,
+                role,
                 uuid,
                 SecurityUtils.currentUsername(),
                 page,
@@ -190,6 +204,8 @@ public class AdminController {
                                                                     @PathVariable("uuid") String uuid,
                                                                 @Parameter(name = "keyword", description = "Search keywords (Can be username, display name, and email)", example = "user")
                                                                     @RequestParam(value = "keyword", required = false) String keyword,
+                                                                @Parameter(name = "role", description = "Role filter: 1 user, 2 admin, 3 superadmin", example = "1")
+                                                                    @RequestParam(value = "role", required = false) Integer role,
                                                                 @Parameter(name = "page", description = "Page number", example = "1")
                                                                     @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                                 @Parameter(name = "limit", description = "Page limit", example = "10")
@@ -200,6 +216,7 @@ public class AdminController {
                                                                     @RequestParam(value = "isAsc", required = false, defaultValue = "true") Boolean isAsc,
                                                                 HttpServletRequest request) {
         PageDTO<UserProfileDTO> result = caService.getNotBoundUsers(keyword,
+                role,
                 uuid,
                 SecurityUtils.currentUsername(),
                 page,

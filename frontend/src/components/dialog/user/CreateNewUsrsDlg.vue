@@ -66,19 +66,38 @@ const removeUser = (username: string) => {
   users.value = users.value.filter((row: any) => row.username !== username);
   refUsrTbl.value?.refresh();
 };
-const fetchUsers = (page: number, limit: number, keyword?: string) =>
-  ({
-    total: users.value.length,
-    list:
-      _.chunk(users.value, limit)[page - 1]?.filter((row) => {
-        keyword = keyword ?? "";
-        return (
-          row.username.includes(keyword) ||
-          row.displayName.includes(keyword) ||
-          row.email.includes(keyword)
-        );
-      }) ?? null
-  }) satisfies PageVO<UserProfileDTO>;
+const fetchUsers = ({
+  page,
+  limit,
+  keyword = "",
+  role,
+  orderBy,
+  isAsc
+}: {
+  page: number;
+  limit: number;
+  keyword?: string;
+  role?: number;
+  orderBy: keyof UserProfileDTO;
+  isAsc: boolean;
+}) => {
+  const kw = keyword.toLowerCase();
+  const rows = _.orderBy(
+    users.value.filter(
+      (row) =>
+        (role === undefined || row.role === role) &&
+        (row.username.toLowerCase().includes(kw) ||
+          row.displayName.toLowerCase().includes(kw) ||
+          row.email.toLowerCase().includes(kw))
+    ),
+    [orderBy, "username"],
+    [isAsc ? "asc" : "desc", "asc"]
+  );
+  return {
+    total: rows.length,
+    list: _.chunk(rows, limit)[page - 1] ?? null
+  } satisfies PageVO<UserProfileDTO>;
+};
 const submit = async () => {
   busy.value = true;
   const msg = info(t("createUsers.progress"));

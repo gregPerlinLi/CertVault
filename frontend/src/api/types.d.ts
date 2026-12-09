@@ -26,6 +26,33 @@ export interface PageParams<T extends string | undefined = undefined> {
   orderBy?: T;
 }
 
+export type CertStatusFilter = "pending" | "active" | "expiring" | "expired";
+export type KeyAlgorithm = "RSA" | "EC" | "Ed25519";
+export type CertOrderBy =
+  "uuid" | "comment" | "owner" | "status" | "notAfter" | "createdAt";
+export interface CertFilterParams {
+  status?: CertStatusFilter;
+  algorithm?: KeyAlgorithm;
+}
+export interface CaFilterParams extends CertFilterParams {
+  type?: "root" | "intermediate";
+  available?: boolean;
+}
+export type UsrOrderBy = "username" | "displayName" | "email" | "role";
+export interface UsrFilterParams {
+  role?: 1 | 2 | 3;
+}
+export type ApiTokenStatus = "active" | "expired" | "revoked";
+export type ApiTokenOrderBy =
+  | "name"
+  | "owner"
+  | "prefix"
+  | "scopes"
+  | "status"
+  | "expiresAt"
+  | "lastUsedAt"
+  | "createdAt";
+
 /* Auxlilliary */
 export interface PageVO<T> {
   total: number;
