@@ -13,6 +13,7 @@ import com.gregperlinli.certvault.domain.dto.PageDTO;
 import com.gregperlinli.certvault.domain.entities.ApiToken;
 import com.gregperlinli.certvault.domain.entities.User;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
+import com.gregperlinli.certvault.utils.QueryUtils;
 import com.gregperlinli.certvault.mapper.ApiTokenMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
 import com.gregperlinli.certvault.security.CertVaultAuthenticationToken;
@@ -97,10 +98,44 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
     }
 
     @Override
-    public PageDTO<ApiTokenDTO> listTokens(String username, Integer page, Integer limit) {
+    public PageDTO<ApiTokenDTO> listTokens(String username, String keyword, String status, Integer page, Integer limit, Boolean isAsc, String orderBy) {
         QueryWrapper<ApiToken> wrapper = new QueryWrapper<>();
         if ( username != null ) {
             wrapper.eq("uid", getActiveUser(username).getId());
+        }
+        if ( QueryUtils.hasText(keyword) ) {
+            List<Integer> uids = userMapper.selectList(new QueryWrapper<User>()
+                            .select("id")
+                            .eq("deleted", false)
+                            .and(w -> w.like("username", keyword.trim()).or().like("display_name", keyword.trim())))
+                    .stream().map(User::getId).toList();
+            QueryUtils.search(wrapper, keyword, "uid", uids, "name", "token_prefix");
+        }
+        LocalDateTime now = LocalDateTime.now();
+        if ( status != null ) {
+            switch (status) {
+                case "active" -> wrapper.eq("revoked", false)
+                        .and(w -> w.isNull("expires_at").or().gt("expires_at", now));
+                case "expired" -> wrapper.eq("revoked", false).le("expires_at", now);
+                case "revoked" -> wrapper.eq("revoked", true);
+                default -> {
+                }
+            }
+        }
+        boolean asc = isAsc == null || isAsc;
+        if ( orderBy != null ) {
+            switch (orderBy) {
+                case "name" -> wrapper.orderBy(true, asc, "name");
+                case "owner" -> wrapper.orderBy(true, asc, QueryUtils.usernameOf(ApiToken.class, "uid"));
+                case "prefix" -> wrapper.orderBy(true, asc, "token_prefix");
+                case "scopes" -> wrapper.orderBy(true, asc, "scopes");
+                case "status" -> wrapper.orderBy(true, asc, "revoked", "expires_at");
+                case "expiresAt" -> wrapper.orderBy(true, asc, "expires_at");
+                case "lastUsedAt" -> wrapper.orderBy(true, asc, "last_used_at");
+                case "createdAt" -> wrapper.orderBy(true, asc, "created_at");
+                default -> {
+                }
+            }
         }
         wrapper.orderByDesc("created_at");
         Page<ApiToken> result = this.page(new Page<>(page, limit), wrapper);

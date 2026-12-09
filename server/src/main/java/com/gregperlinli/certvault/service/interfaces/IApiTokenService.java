@@ -29,11 +29,15 @@ public interface IApiTokenService extends IService<ApiToken> {
      * List API tokens
      *
      * @param username owner, null for all users
+     * @param keyword  matches name, prefix or owner
+     * @param status   active, expired or revoked, null for all
      * @param page     page
      * @param limit    limit
+     * @param isAsc    ascending or descending
+     * @param orderBy  name, owner, prefix, scopes, status, expiresAt, lastUsedAt or createdAt
      * @return tokens
      */
-    PageDTO<ApiTokenDTO> listTokens(String username, Integer page, Integer limit);
+    PageDTO<ApiTokenDTO> listTokens(String username, String keyword, String status, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Revoke an API token

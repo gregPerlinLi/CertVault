@@ -19,6 +19,7 @@ import com.gregperlinli.certvault.service.interfaces.IUserService;
 import com.gregperlinli.certvault.utils.AuthUtils;
 import com.gregperlinli.certvault.utils.CertUtils;
 import com.gregperlinli.certvault.utils.EncryptAndDecryptUtils;
+import com.gregperlinli.certvault.utils.QueryUtils;
 import jakarta.annotation.Resource;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -46,122 +47,80 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     ICaBindingService caBindingService;
 
     @Override
-    public PageDTO<CaInfoDTO> getCas(String keyword, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy) {
-        Page<Ca> caPage = new Page<>(page, limit);
-        Page<Ca> resultPage;
-        QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
-        userQueryWrapper.eq("username", owner)
-                        .eq("deleted", false);
-        User user = userService.getOne(userQueryWrapper);
+    public PageDTO<CaInfoDTO> getCas(String keyword, CertFilter filter, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy) {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", owner).eq("deleted", false));
         if ( user == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
         }
         QueryWrapper<Ca> caQueryWrapper = new QueryWrapper<>();
-        if ( keyword == null || keyword.isEmpty() ) {
-            if ( Objects.equals( AccountTypeConstant.SUPERADMIN.getAccountType(), user.getRole() ) ) {
-                caQueryWrapper.eq("deleted", false);
-            } else {
-                caQueryWrapper.eq("owner", user.getId())
-                        .eq("deleted", false);
-            }
-        } else {
-            if ( Objects.equals( AccountTypeConstant.SUPERADMIN.getAccountType(), user.getRole() ) ) {
-                caQueryWrapper.and(wrapper -> wrapper
-                                .like("uuid", keyword)
-                                .or()
-                                .like("comment", keyword))
-                        .eq("deleted", false);
-            } else {
-                caQueryWrapper.and(wrapper -> wrapper
-                                .like("uuid", keyword)
-                                .or()
-                                .like("comment", keyword))
-                        .eq("owner", user.getId())
-                        .eq("deleted", false);
-            }
+        caQueryWrapper.eq("deleted", false);
+        if ( !Objects.equals( AccountTypeConstant.SUPERADMIN.getAccountType(), user.getRole() ) ) {
+            caQueryWrapper.eq("owner", user.getId());
         }
-        if ( orderBy != null && !orderBy.isEmpty() ) {
-            if ( isAsc == null ) {
-                isAsc = true;
-            }
-            switch (orderBy) {
-                case "uuid" -> caQueryWrapper.orderBy(true, isAsc,"uuid");
-                case "comment" -> caQueryWrapper.orderBy(true, isAsc,"comment");
-                case "owner" -> caQueryWrapper.orderBy(true, isAsc,"owner");
-                case "status" -> caQueryWrapper.orderBy(true, isAsc,"available", "not_after");
-            }
-        }
-        resultPage = this.page(caPage, caQueryWrapper);
-        if ( resultPage.getSize() == 0 || resultPage.getRecords() == null || resultPage.getRecords().isEmpty() ) {
-            return new PageDTO<>(resultPage.getTotal(), null);
-        }
-        Set<Integer> ownerIds = resultPage.getRecords().stream()
-                .map(Ca::getOwner).collect(Collectors.toSet());
-        Map<Integer, String> userMap = userService.listByIds(ownerIds)
-                .stream().collect(Collectors.toMap(User::getId, User::getUsername));
-        return new PageDTO<>(resultPage.getTotal(),
-                resultPage.getRecords().stream().map(ca -> {
-                    CaInfoDTO dto = new CaInfoDTO();
-                    dto.setUuid(ca.getUuid());
-                    dto.setAlgorithm(ca.getAlgorithm());
-                    dto.setKeySize(ca.getKeySize());
-                    dto.setParentCa(ca.getParentCa());
-                    dto.setAllowSubCa(ca.getAllowSubCa());
-                    dto.setComment(ca.getComment());
-                    dto.setAvailable(ca.getAvailable());
-                    dto.setNotBefore(ca.getNotBefore());
-                    dto.setNotAfter(ca.getNotAfter());
-                    dto.setCreatedAt(ca.getCreatedAt());
-                    dto.setModifiedAt(ca.getModifiedAt());
-                    dto.setOwner(userMap.getOrDefault(ca.getOwner(), "Unknown"));
-                    return dto;
-                }).toList());
+        return queryCas(caQueryWrapper, keyword, filter, page, limit, isAsc, orderBy);
     }
 
     @Override
-    public PageDTO<CaInfoDTO> getBoundCas(String keyword, String username, Integer page, Integer limit, Boolean isAsc, String orderBy) {
-        Page<Ca> caPage = new Page<>(page, limit);
-        Page<Ca> resultPage;
-        QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
-        userQueryWrapper.eq("username", username)
-                        .eq("deleted", false);
-        User user = userService.getOne(userQueryWrapper);
+    public PageDTO<CaInfoDTO> getBoundCas(String keyword, CertFilter filter, String username, Integer page, Integer limit, Boolean isAsc, String orderBy) {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", username).eq("deleted", false));
         if ( user == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
         }
-        QueryWrapper<CaBinding> caBindingQueryWrapper = new QueryWrapper<>();
-        caBindingQueryWrapper.eq("uid", user.getId());
-        List<CaBinding> caBindings = caBindingService.list(caBindingQueryWrapper);
+        List<CaBinding> caBindings = caBindingService.list(new QueryWrapper<CaBinding>().eq("uid", user.getId()));
         if ( caBindings.isEmpty() ) {
             return new PageDTO<>(0L, null);
         }
         QueryWrapper<Ca> caQueryWrapper = new QueryWrapper<>();
-        if ( keyword == null || keyword.isEmpty() ) {
-            caQueryWrapper.in("uuid", caBindings.stream().map(CaBinding::getCaUuid).toList())
-                    .eq("available", true)
-                    .eq("deleted", false);
-        } else {
-            caQueryWrapper.and(wrapper -> wrapper.like("uuid", keyword)
-                            .or()
-                            .like("comment", keyword)
-                    )
-                    .in("uuid", caBindings.stream().map(CaBinding::getCaUuid).toList())
-                    .eq("available", true)
-                    .eq("deleted", false);
+        caQueryWrapper.in("uuid", caBindings.stream().map(CaBinding::getCaUuid).toList())
+                .eq("available", true)
+                .eq("deleted", false);
+        return queryCas(caQueryWrapper, keyword, filter, page, limit, isAsc, orderBy);
+    }
+
+    /**
+     * Apply search, filters and sorting to a scoped CA query and page it
+     */
+    private PageDTO<CaInfoDTO> queryCas(QueryWrapper<Ca> caQueryWrapper, String keyword, CertFilter filter,
+                                        Integer page, Integer limit, Boolean isAsc, String orderBy) {
+        if ( QueryUtils.hasText(keyword) ) {
+            List<Integer> ownerIds = userService.list(new QueryWrapper<User>()
+                            .select("id")
+                            .eq("deleted", false)
+                            .and(w -> w.like("username", keyword.trim()).or().like("display_name", keyword.trim())))
+                    .stream().map(User::getId).toList();
+            QueryUtils.search(caQueryWrapper, keyword, "owner", ownerIds, "uuid", "comment");
         }
-        if ( orderBy != null && !orderBy.isEmpty() ) {
-            if ( isAsc == null ) {
-                isAsc = true;
-            }
+        if ( filter == null ) {
+            filter = CertFilter.NONE;
+        }
+        QueryUtils.validity(caQueryWrapper, filter.status());
+        if ( QueryUtils.hasText(filter.algorithm()) ) {
+            caQueryWrapper.eq("algorithm", filter.algorithm());
+        }
+        if ( "root".equals(filter.type()) ) {
+            caQueryWrapper.isNull("parent_ca");
+        } else if ( "intermediate".equals(filter.type()) ) {
+            caQueryWrapper.isNotNull("parent_ca");
+        }
+        if ( filter.available() != null ) {
+            caQueryWrapper.eq("available", filter.available());
+        }
+        boolean asc = isAsc == null || isAsc;
+        if ( orderBy != null ) {
             switch (orderBy) {
-                case "uuid" -> caQueryWrapper.orderBy(true, isAsc,"uuid");
-                case "comment" -> caQueryWrapper.orderBy(true, isAsc,"comment");
-                case "owner" -> caQueryWrapper.orderBy(true, isAsc,"owner");
-                case "status" -> caQueryWrapper.orderBy(true, isAsc,"available", "not_after");
+                case "uuid" -> caQueryWrapper.orderBy(true, asc, "uuid");
+                case "comment" -> caQueryWrapper.orderBy(true, asc, "comment");
+                case "owner" -> caQueryWrapper.orderBy(true, asc, QueryUtils.usernameOf(Ca.class, "owner"));
+                case "status" -> caQueryWrapper.orderBy(true, asc, "available", "not_after");
+                case "notAfter" -> caQueryWrapper.orderBy(true, asc, "not_after");
+                case "createdAt" -> caQueryWrapper.orderBy(true, asc, "created_at");
+                default -> {
+                }
             }
         }
-        resultPage = this.page(caPage, caQueryWrapper);
-        if ( resultPage.getSize() == 0 || resultPage.getRecords() == null || resultPage.getRecords().isEmpty() ) {
+        caQueryWrapper.orderByAsc("id");
+        Page<Ca> resultPage = this.page(new Page<>(page, limit), caQueryWrapper);
+        if ( resultPage.getRecords() == null || resultPage.getRecords().isEmpty() ) {
             return new PageDTO<>(resultPage.getTotal(), null);
         }
         Set<Integer> ownerIds = resultPage.getRecords().stream()
@@ -188,7 +147,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     }
 
     @Override
-    public PageDTO<UserProfileDTO> getBoundUsers(String keyword, String uuid, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy) {
+    public PageDTO<UserProfileDTO> getBoundUsers(String keyword, Integer role, String uuid, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy) {
         Page<User> userPage = new Page<>(page, limit);
         Page<User> resultPage;
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
@@ -218,30 +177,8 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             return new PageDTO<>(0L, null);
         }
         userQueryWrapper.clear();
-        if ( keyword == null || keyword.isEmpty() ) {
-            userQueryWrapper.in("id", caBindings.stream().map(CaBinding::getUid).toList())
-                    .eq("deleted", false);
-        } else {
-            userQueryWrapper.and(wrapper -> wrapper.like("username", keyword)
-                            .or()
-                            .like("display_name", keyword)
-                            .or()
-                            .like("email", keyword)
-                    )
-                    .in("id", caBindings.stream().map(CaBinding::getUid).toList())
-                    .eq("deleted", false);
-        }
-        if ( orderBy != null && !orderBy.isEmpty() ) {
-            if ( isAsc == null ) {
-                isAsc = true;
-            }
-            switch (orderBy) {
-                case "username" -> userQueryWrapper.orderBy(true, isAsc,"username");
-                case "displayName" -> userQueryWrapper.orderBy(true, isAsc,"display_name", "username");
-                case "email" -> userQueryWrapper.orderBy(true, isAsc,"email", "username");
-                case "role" -> userQueryWrapper.orderBy(true, isAsc,"role", "username");
-            }
-        }
+        userQueryWrapper.in("id", caBindings.stream().map(CaBinding::getUid).toList());
+        QueryUtils.users(userQueryWrapper, keyword, role, isAsc, orderBy);
         resultPage = userService.page(userPage, userQueryWrapper);
         if ( resultPage.getSize() == 0 || resultPage.getRecords() == null || resultPage.getRecords().isEmpty() ) {
             return new PageDTO<>(resultPage.getTotal(), null);
@@ -251,7 +188,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     }
 
     @Override
-    public PageDTO<UserProfileDTO> getNotBoundUsers(String keyword, String uuid, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy) {
+    public PageDTO<UserProfileDTO> getNotBoundUsers(String keyword, Integer role, String uuid, String owner, Integer page, Integer limit, Boolean isAsc, String orderBy) {
         Page<User> userPage = new Page<>(page, limit);
         Page<User> resultPage;
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
@@ -279,31 +216,10 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         List<CaBinding> caBindings = caBindingService.list(caBindingQueryWrapper);
         Set<Integer> uids = caBindings.stream().map(CaBinding::getUid).collect(Collectors.toSet());
         userQueryWrapper.clear();
-        if ( keyword == null || keyword.isEmpty() ) {
-            userQueryWrapper.eq("deleted", false);
-        } else {
-            userQueryWrapper.and(wrapper -> wrapper.like("username", keyword)
-                            .or()
-                            .like("display_name", keyword)
-                            .or()
-                            .like("email", keyword)
-                    )
-                    .eq("deleted", false);
-        }
         if ( !uids.isEmpty() ) {
             userQueryWrapper.notIn("id", uids);
         }
-        if ( orderBy != null && !orderBy.isEmpty() ) {
-            if ( isAsc == null ) {
-                isAsc = true;
-            }
-            switch (orderBy) {
-                case "username" -> userQueryWrapper.orderBy(true, isAsc,"username");
-                case "displayName" -> userQueryWrapper.orderBy(true, isAsc,"display_name", "username");
-                case "email" -> userQueryWrapper.orderBy(true, isAsc,"email", "username");
-                case "role" -> userQueryWrapper.orderBy(true, isAsc,"role", "username");
-            }
-        }
+        QueryUtils.users(userQueryWrapper, keyword, role, isAsc, orderBy);
         resultPage = userService.page(userPage, userQueryWrapper);
         if ( resultPage.getSize() == 0 || resultPage.getRecords() == null || resultPage.getRecords().isEmpty() ) {
             return new PageDTO<>(resultPage.getTotal(), null);

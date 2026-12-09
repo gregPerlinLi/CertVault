@@ -217,32 +217,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
 
 
     @Override
-    public PageDTO<UserProfileDTO> getUsers(String keyword, Integer page, Integer limit, Boolean isAsc, String orderBy) {
+    public PageDTO<UserProfileDTO> getUsers(String keyword, Integer role, Integer page, Integer limit, Boolean isAsc, String orderBy) {
         Page<User> userPage = new Page<>(page, limit);
         Page<User> resultPage = null;
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
-        if ( keyword == null || keyword.isEmpty() ) {
-            userQueryWrapper.eq("deleted", false);
-        } else {
-            userQueryWrapper.and(wrapper -> wrapper.like("username", keyword)
-                            .or()
-                            .like("display_name", keyword)
-                            .or()
-                            .like("email", keyword)
-                    )
-                    .eq("deleted", false);
-        }
-        if ( orderBy != null && !orderBy.isEmpty() ) {
-            if ( isAsc == null ) {
-                isAsc = true;
-            }
-            switch (orderBy) {
-                case "username" -> userQueryWrapper.orderBy(true, isAsc,"username");
-                case "displayName" -> userQueryWrapper.orderBy(true, isAsc,"display_name", "username");
-                case "email" -> userQueryWrapper.orderBy(true, isAsc,"email", "username");
-                case "role" -> userQueryWrapper.orderBy(true, isAsc,"role", "username");
-            }
-        }
+        QueryUtils.users(userQueryWrapper, keyword, role, isAsc, orderBy);
         resultPage = this.page(userPage, userQueryWrapper);
         return new PageDTO<>(resultPage.getTotal(),
                 resultPage.getRecords().stream().map(UserProfileDTO::new).toList());

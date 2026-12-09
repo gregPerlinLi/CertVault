@@ -76,13 +76,14 @@ public interface IUserService extends IService<User> {
      * Get all users
      *
      * @param keyword search keyword
+     * @param role    role filter, null for all
      * @param page    page
      * @param limit   limit
      * @param isAsc   ascending or descending
      * @param orderBy the order by field
      * @return user profile list
      */
-    PageDTO<UserProfileDTO> getUsers(String keyword, Integer page, Integer limit, Boolean isAsc, String orderBy);
+    PageDTO<UserProfileDTO> getUsers(String keyword, Integer role, Integer page, Integer limit, Boolean isAsc, String orderBy);
 
     /**
      * Create user

@@ -1,6 +1,8 @@
 import type {
   ApiTokenDTO,
+  ApiTokenOrderBy,
   ApiTokenScope,
+  ApiTokenStatus,
   BaseParams,
   CreatedApiTokenDTO,
   PageParams,
@@ -9,7 +11,9 @@ import type {
 import { callRestfulApi } from "@api/index";
 
 export interface GetApiTokensParams
-  extends BaseParams, Omit<PageParams, "keyword" | "isAsc" | "orderBy"> {}
+  extends BaseParams, PageParams<ApiTokenOrderBy> {
+  status?: ApiTokenStatus;
+}
 export const getApiTokens = (params: GetApiTokensParams = {}) =>
   callRestfulApi<PageVO<ApiTokenDTO>>({
     method: "GET",

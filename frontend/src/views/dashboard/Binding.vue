@@ -105,16 +105,8 @@ watch(caSelection, async () => {
           v-model:loading="usrTable.loading"
           ref="usr-table"
           :refresh-fn="
-            (page, limit, keyword, abort) =>
-              getAllCaBindedUsrs({
-                uuid: caSelection!.uuid,
-                page,
-                limit,
-                keyword,
-                orderBy: 'role',
-                isAsc: false,
-                abort
-              })
+            (params) =>
+              getAllCaBindedUsrs({ uuid: caSelection!.uuid, ...params })
           "
           selectable>
           <template #actions>
