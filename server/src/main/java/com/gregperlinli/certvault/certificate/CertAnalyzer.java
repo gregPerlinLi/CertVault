@@ -6,7 +6,6 @@ import com.gregperlinli.certvault.utils.CertUtils;
 import org.bouncycastle.asn1.*;
 import org.bouncycastle.asn1.nist.NISTNamedCurves;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
-import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.pkcs.RSAPublicKey;
 import org.bouncycastle.asn1.sec.SECNamedCurves;
 import org.bouncycastle.asn1.x500.AttributeTypeAndValue;
@@ -21,12 +20,8 @@ import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.jcajce.provider.asymmetric.util.EC5Util;
 import org.bouncycastle.jcajce.provider.asymmetric.util.ECUtil;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
-import org.bouncycastle.openssl.PEMKeyPair;
-import org.bouncycastle.openssl.PEMParser;
-import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.bouncycastle.operator.DefaultAlgorithmNameFinder;
 
-import java.io.StringReader;
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -235,7 +230,7 @@ public class CertAnalyzer {
         PublicKey publicKey = certificate.getPublicKey();
 
         // 2. 解析私钥
-        PrivateKey privateKey = parsePrivateKey(privkeyBase64);
+        PrivateKey privateKey = CertUtils.parsePrivateKey(privkeyBase64);
 
         // 3. 签名验证
         return verifyKeyPair(publicKey, privateKey);
@@ -563,25 +558,6 @@ public class CertAnalyzer {
             sb.append(Integer.toHexString(groups[i]));
         }
         return sb.toString();
-    }
-
-    private static PrivateKey parsePrivateKey(String privkeyBase64) throws Exception {
-        byte[] pemBytes = Base64.getDecoder().decode(privkeyBase64);
-        String pemContent = new String(pemBytes, StandardCharsets.UTF_8);
-
-        try (PEMParser pemParser = new PEMParser(new StringReader(pemContent))) {
-            Object obj = pemParser.readObject();
-
-            if (obj instanceof PEMKeyPair keyPair) {
-                // 处理 PEM 密钥对的情况
-                return new JcaPEMKeyConverter().setProvider("BC").getPrivateKey(keyPair.getPrivateKeyInfo());
-            } else if (obj instanceof PrivateKeyInfo pkcs8Key) {
-                // 处理 PKCS#8 格式的私钥
-                return new JcaPEMKeyConverter().setProvider("BC").getPrivateKey(pkcs8Key);
-            } else {
-                throw new IllegalArgumentException("Unsupported private key format");
-            }
-        }
     }
 
     private static boolean verifyKeyPair(PublicKey publicKey, PrivateKey privateKey) throws Exception {

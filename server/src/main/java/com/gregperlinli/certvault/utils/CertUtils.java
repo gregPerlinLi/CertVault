@@ -1,16 +1,29 @@
 package com.gregperlinli.certvault.utils;
 
+import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
+import com.gregperlinli.certvault.domain.exception.ParamValidateException;
+import org.bouncycastle.asn1.ASN1Encodable;
+import org.bouncycastle.asn1.ASN1Integer;
+import org.bouncycastle.asn1.ASN1OctetString;
+import org.bouncycastle.asn1.ASN1Primitive;
+import org.bouncycastle.asn1.ASN1Sequence;
+import org.bouncycastle.asn1.DERNull;
+import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
 import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
+import org.bouncycastle.asn1.x509.AlgorithmIdentifier;
+import org.bouncycastle.asn1.x9.X9ObjectIdentifiers;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.cert.X509CertificateHolder;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
+import org.bouncycastle.util.io.pem.PemHeader;
 import org.bouncycastle.util.io.pem.PemObject;
 import org.bouncycastle.util.io.pem.PemReader;
 import org.bouncycastle.util.io.pem.PemWriter;
 
 import java.io.*;
+import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.cert.CertificateException;
@@ -90,22 +103,84 @@ public class CertUtils {
 
     /**
      * 辅助方法：解析 Base64 编码的私钥
+     * <p>
+     * 支持 PKCS#8（{@code PRIVATE KEY}）、PKCS#1（{@code RSA PRIVATE KEY}）、SEC1（{@code EC PRIVATE KEY}）
+     * 的 PEM 或 DER 编码，以及标签与内容不匹配的情况（例如 PKCS#1 内容使用 {@code PRIVATE KEY} 标签）
      *
-     * @param keyBase64 Base64 编码的私钥
+     * @param keyBase64 Base64 编码的私钥（PEM 文本或 DER）
      * @return PrivateKey
-     * @throws Exception 抛出异常
+     * @throws ParamValidateException 私钥无法解析或已加密
      */
-    public static PrivateKey parsePrivateKey(String keyBase64) throws Exception {
-        String pemKey = new String(java.util.Base64.getDecoder().decode(keyBase64));
-        try (PemReader pemReader = new PemReader(new StringReader(pemKey))) {
-            PemObject pemObject = pemReader.readPemObject();
-            if (pemObject == null) {
-                throw new CertificateException("无效的 PEM 私钥内容");
-            }
-            // 解析私钥的 DER 编码
-            PrivateKeyInfo privateKeyInfo = PrivateKeyInfo.getInstance(pemObject.getContent());
-            return new JcaPEMKeyConverter().getPrivateKey(privateKeyInfo);
+    public static PrivateKey parsePrivateKey(String keyBase64) {
+        byte[] raw;
+        try {
+            raw = java.util.Base64.getMimeDecoder().decode(keyBase64 == null ? "" : keyBase64.trim());
+        } catch (IllegalArgumentException e) {
+            throw invalidKey("The private key is not valid Base64.");
         }
+        String text = new String(raw, StandardCharsets.UTF_8);
+        byte[] der = raw;
+        if (text.contains("-----BEGIN")) {
+            der = null;
+            try (PemReader pemReader = new PemReader(new StringReader(text))) {
+                PemObject pemObject;
+                while ((pemObject = pemReader.readPemObject()) != null) {
+                    String type = pemObject.getType();
+                    if (type.contains("ENCRYPTED") || pemObject.getHeaders().stream()
+                            .anyMatch(h -> "Proc-Type".equalsIgnoreCase(((PemHeader) h).getName()))) {
+                        throw invalidKey("Encrypted private keys are not supported, please decrypt it first.");
+                    }
+                    if (type.endsWith("PRIVATE KEY")) {
+                        der = pemObject.getContent();
+                        break;
+                    }
+                }
+            } catch (IOException e) {
+                throw invalidKey("Invalid PEM private key content.");
+            }
+            if (der == null) {
+                throw invalidKey("No private key found in the PEM content.");
+            }
+        }
+        try {
+            return new JcaPEMKeyConverter().getPrivateKey(toPrivateKeyInfo(der));
+        } catch (ParamValidateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw invalidKey("Unsupported or malformed private key.");
+        }
+    }
+
+    /**
+     * 将 PKCS#8 / PKCS#1 / SEC1 的 DER 编码统一转换为 PKCS#8 {@link PrivateKeyInfo}
+     */
+    private static PrivateKeyInfo toPrivateKeyInfo(byte[] der) throws IOException {
+        ASN1Sequence seq = ASN1Sequence.getInstance(ASN1Primitive.fromByteArray(der));
+        if (seq.size() >= 3 && seq.getObjectAt(1) instanceof ASN1Sequence) {
+            // PKCS#8: SEQUENCE { version, AlgorithmIdentifier, OCTET STRING, ... }
+            return PrivateKeyInfo.getInstance(seq);
+        }
+        if (seq.size() >= 9 && seq.getObjectAt(1) instanceof ASN1Integer) {
+            // PKCS#1: RSAPrivateKey
+            return new PrivateKeyInfo(
+                    new AlgorithmIdentifier(PKCSObjectIdentifiers.rsaEncryption, DERNull.INSTANCE),
+                    org.bouncycastle.asn1.pkcs.RSAPrivateKey.getInstance(seq));
+        }
+        if (seq.size() >= 2 && seq.getObjectAt(1) instanceof ASN1OctetString) {
+            // SEC1: ECPrivateKey
+            org.bouncycastle.asn1.sec.ECPrivateKey ecKey = org.bouncycastle.asn1.sec.ECPrivateKey.getInstance(seq);
+            ASN1Encodable params = ecKey.getParametersObject();
+            if (params == null) {
+                throw invalidKey("The EC private key does not specify its curve parameters.");
+            }
+            return new PrivateKeyInfo(
+                    new AlgorithmIdentifier(X9ObjectIdentifiers.id_ecPublicKey, params), ecKey);
+        }
+        throw invalidKey("Unsupported private key format.");
+    }
+
+    private static ParamValidateException invalidKey(String msg) {
+        return new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), msg);
     }
 
     /**
