@@ -142,7 +142,14 @@ const en = {
         "No certificates yet. Request one and it will appear here as a star.",
       truncated: "Showing the first {n} of each kind",
       remaining: "{n} days left",
-      openHint: "Select a star to see its details"
+      openHint: "Select a star to see its details",
+      shapes: "Legend",
+      kind: {
+        root: "Root CA",
+        mid: "Intermediate CA",
+        issuer: "Leaf CA",
+        leaf: "SSL certificate"
+      }
     },
     runway: {
       title: "Expiry runway",

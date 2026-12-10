@@ -143,7 +143,14 @@ const zh: typeof en = {
       empty: "还没有证书。申请一张，它就会作为一颗星出现在这里。",
       truncated: "每类仅显示前 {n} 项",
       remaining: "剩余 {n} 天",
-      openHint: "点选星星查看详情"
+      openHint: "点选星星查看详情",
+      shapes: "图例",
+      kind: {
+        root: "根 CA",
+        mid: "中间 CA",
+        issuer: "叶子 CA",
+        leaf: "SSL 证书"
+      }
     },
     runway: {
       title: "到期跑道",

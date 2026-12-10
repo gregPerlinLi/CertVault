@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { CaInfoDTO, CertInfoDTO } from "@api/types";
 import type { CertPhase } from "@utils/cert";
-import { certPhase, daysLeft, lifeLeft } from "@utils/cert";
+import { EXPIRING_DAYS, certPhase, daysLeft, lifeLeft } from "@utils/cert";
 
 // Properties
 const props = defineProps<{
@@ -21,12 +21,15 @@ const { t } = useI18n();
 /* Types */
 interface Star {
   id: string;
-  kind: "root" | "mid" | "leaf";
+  /** issuer: a CA with no sub-CAs, it only signs end-entity certificates */
+  kind: "root" | "mid" | "issuer" | "leaf";
   x: number;
   y: number;
   r: number;
   phase: CertPhase | "disabled";
   glow: number;
+  /** 0..1, how close an expiring star is to its end */
+  urgency: number;
   label: string;
   days: number;
   data: CaInfoDTO | CertInfoDTO;
@@ -50,15 +53,34 @@ const hash = (s: string, salt = 0) => {
 const spread = (n: number, i: number) =>
   n <= 1 ? H / 2 : PAD + ((H - PAD * 2) * i) / (n - 1);
 
+// Healthy stars fade as they age; expiring ones flare up so they stand out
+const glowOf = (phase: Star["phase"], life: number, floor: number) =>
+  phase === "expiring"
+    ? 1
+    : phase === "live"
+      ? floor + life * (1 - floor)
+      : 0.3;
+
+const urgencyOf = (phase: Star["phase"], days: number) =>
+  phase === "expiring" ? Math.min(1, Math.max(0, 1 - days / EXPIRING_DAYS)) : 0;
+
+// Leaf CAs are drawn as a diamond of roughly the same area as a circle
+const diamond = (r: number) => {
+  const d = r * 1.3;
+  return `M0,${-d} L${d},0 L0,${d} L${-d},0 Z`;
+};
+
 const stars = computed(() => {
   const now = Date.now();
   const byId = new Map<string, Star>();
 
   const roots = props.cas.filter((c) => c.parentCa === null);
   const mids = props.cas.filter((c) => c.parentCa !== null);
+  const parents = new Set(props.cas.map((c) => c.parentCa));
 
-  const mkCa = (c: CaInfoDTO, kind: "root" | "mid", x: number, y: number) => {
+  const mkCa = (c: CaInfoDTO, kind: Star["kind"], x: number, y: number) => {
     const phase = c.available ? certPhase(c, now) : "disabled";
+    const days = daysLeft(c, now);
     const star: Star = {
       id: c.uuid,
       kind,
@@ -66,12 +88,10 @@ const stars = computed(() => {
       y,
       r: kind === "root" ? 7 : 5,
       phase,
-      glow:
-        phase === "live" || phase === "expiring"
-          ? 0.4 + lifeLeft(c, now) * 0.6
-          : 0.35,
+      glow: glowOf(phase, lifeLeft(c, now), 0.4),
+      urgency: urgencyOf(phase, days),
       label: c.comment,
-      days: daysLeft(c, now),
+      days,
       data: c
     };
     byId.set(c.uuid, star);
@@ -82,7 +102,8 @@ const stars = computed(() => {
     mkCa(c, "root", 70 + hash(c.uuid) * 40, spread(roots.length, i))
   );
 
-  // Intermediates sit near their parent when it is known
+  // Intermediates sit near their parent when it is known; leaf CAs sit a
+  // step further right, closer to the certificates they sign
   const midStars = mids
     .map((c, i) => ({
       c,
@@ -90,7 +111,9 @@ const stars = computed(() => {
     }))
     .sort((a, b) => a.y - b.y)
     .map(({ c }, i) =>
-      mkCa(c, "mid", 230 + hash(c.uuid) * 90, spread(mids.length, i))
+      parents.has(c.uuid)
+        ? mkCa(c, "mid", 215 + hash(c.uuid) * 55, spread(mids.length, i))
+        : mkCa(c, "issuer", 300 + hash(c.uuid) * 50, spread(mids.length, i))
     );
 
   // Leaves cluster around their issuing CA
@@ -103,6 +126,7 @@ const stars = computed(() => {
     );
     const x = 420 + hash(c.uuid, 5) * (W - 420 - PAD);
     const phase = certPhase(c, now);
+    const days = daysLeft(c, now);
     return {
       id: c.uuid,
       kind: "leaf",
@@ -110,12 +134,10 @@ const stars = computed(() => {
       y,
       r: 2.2 + lifeLeft(c, now) * 1.6,
       phase,
-      glow:
-        phase === "live" || phase === "expiring"
-          ? 0.35 + lifeLeft(c, now) * 0.65
-          : 0.3,
+      glow: glowOf(phase, lifeLeft(c, now), 0.35),
+      urgency: urgencyOf(phase, days),
       label: c.comment,
-      days: daysLeft(c, now),
+      days,
       data: c
     } satisfies Star;
   });
@@ -166,8 +188,10 @@ const phaseLabel = (s: Star) =>
     pending: t("dashboard.sky.pending"),
     disabled: t("dashboard.sky.disabled")
   })[s.phase];
+const kindLabel = (s: Star) => t(`dashboard.sky.kind.${s.kind}`);
 const ariaFor = (s: Star) =>
-  `${s.label} · ${phaseLabel(s)} · ${t("dashboard.sky.remaining", { n: Math.max(0, s.days) })}`;
+  `${s.label} · ${kindLabel(s)} · ${phaseLabel(s)} · ${t("dashboard.sky.remaining", { n: Math.max(0, s.days) })}`;
+const kinds = ["root", "mid", "issuer", "leaf"] as const;
 const open = (s: Star) =>
   emit("open", s.kind === "leaf" ? "ssl" : "ca", s.data);
 </script>
@@ -202,6 +226,16 @@ const open = (s: Star) =>
               stop-color="var(--star-halo)"
               stop-opacity="0" />
           </radialGradient>
+          <radialGradient id="star-halo-warn">
+            <stop
+              offset="0%"
+              stop-color="var(--star-warn)"
+              stop-opacity="0.6" />
+            <stop
+              offset="100%"
+              stop-color="var(--star-warn)"
+              stop-opacity="0" />
+          </radialGradient>
         </defs>
 
         <!-- Trust links -->
@@ -222,7 +256,9 @@ const open = (s: Star) =>
           role="button"
           tabindex="0"
           :aria-label="ariaFor(s)"
+          :data-kind="s.kind"
           :data-phase="s.phase"
+          :style="s.urgency ? { '--urgency': s.urgency } : undefined"
           :transform="`translate(${s.x} ${s.y})`"
           @blur="focused = null"
           @click="open(s)"
@@ -232,12 +268,27 @@ const open = (s: Star) =>
           @mouseenter="focused = s"
           @mouseleave="focused = null">
           <circle
-            v-if="s.kind !== 'leaf'"
+            v-if="s.phase === 'expiring'"
+            class="flare"
+            fill="url(#star-halo-warn)"
+            :r="Math.max(s.r * 3.4, 11)" />
+          <circle
+            v-else-if="s.kind !== 'leaf'"
             fill="url(#star-halo)"
             :opacity="s.glow"
             :r="s.r * 3.2" />
           <circle class="hit" fill="transparent" :r="Math.max(9, s.r + 5)" />
-          <circle class="core" :opacity="s.glow" :r="s.r" />
+          <path
+            v-if="s.kind === 'issuer'"
+            class="core"
+            :d="diamond(s.r)"
+            :opacity="s.glow" />
+          <circle v-else class="core" :opacity="s.glow" :r="s.r" />
+          <circle
+            v-if="s.phase === 'expiring'"
+            class="alert"
+            fill="none"
+            :r="s.r + (s.kind === 'issuer' ? 4.5 : 3)" />
           <circle
             v-if="s.kind === 'root'"
             class="ring"
@@ -256,7 +307,7 @@ const open = (s: Star) =>
           class="min-w-0 text-ink text-sm truncate">
           <span class="font-semibold">{{ focused.label }}</span>
           <span class="text-ink-muted">
-            · {{ phaseLabel(focused) }}
+            · {{ kindLabel(focused) }} · {{ phaseLabel(focused) }}
             <template
               v-if="focused.phase === 'live' || focused.phase === 'expiring'">
               · {{ t("dashboard.sky.remaining", { n: focused.days }) }}
@@ -285,6 +336,20 @@ const open = (s: Star) =>
         {{ t("dashboard.sky.truncated", { n: truncated }) }}
       </span>
     </div>
+
+    <!-- Shape key -->
+    <ul
+      class="flex flex-wrap gap-x-4 gap-y-1 items-center text-ink-muted text-xs"
+      :aria-label="t('dashboard.sky.shapes')">
+      <li v-for="k in kinds" :key="k" class="inline-flex gap-1.5 items-center">
+        <svg aria-hidden="true" class="glyph" viewBox="-8 -8 16 16">
+          <path v-if="k === 'issuer'" class="core" :d="diamond(4)" />
+          <circle v-else class="core" :r="k === 'leaf' ? 2.6 : 4" />
+          <circle v-if="k === 'root'" class="ring" fill="none" r="6.5" />
+        </svg>
+        {{ t(`dashboard.sky.kind.${k}`) }}
+      </li>
+    </ul>
   </div>
 </template>
 
@@ -332,6 +397,43 @@ const open = (s: Star) =>
 .star[data-phase="disabled"] .core {
   fill: var(--star-dead);
 }
+.star[data-kind="issuer"] .core {
+  stroke: var(--well);
+  stroke-width: 0.75;
+}
+.star .alert {
+  stroke: var(--star-warn);
+  stroke-width: 1.25;
+  stroke-dasharray: 2.5 2;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.star .flare {
+  opacity: calc(0.55 + var(--urgency, 0) * 0.45);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+/* The closer to expiry, the faster and wider the pulse */
+@media (prefers-reduced-motion: no-preference) {
+  .star .flare {
+    animation: flare calc(2.6s - var(--urgency, 0) * 1.4s) ease-in-out infinite;
+  }
+  .star .alert {
+    animation: alert calc(2.6s - var(--urgency, 0) * 1.4s) ease-in-out infinite;
+  }
+}
+@keyframes flare {
+  50% {
+    opacity: 0.25;
+    transform: scale(calc(0.8 + var(--urgency, 0) * 0.1));
+  }
+}
+@keyframes alert {
+  50% {
+    opacity: 0.4;
+    transform: scale(1.25) rotate(45deg);
+  }
+}
 .star .ring {
   stroke: var(--star-live);
   stroke-opacity: 0.35;
@@ -360,6 +462,23 @@ const open = (s: Star) =>
 }
 .legend[data-phase="expiring"]::before {
   background: var(--star-warn);
+  box-shadow:
+    0 0 0 2px var(--well),
+    0 0 0 3px var(--star-warn);
+}
+
+.glyph {
+  width: 0.875rem;
+  height: 0.875rem;
+  overflow: visible;
+}
+.glyph .core {
+  fill: var(--star-live);
+}
+.glyph .ring {
+  stroke: var(--star-live);
+  stroke-opacity: 0.5;
+  stroke-width: 1;
 }
 .legend[data-phase="expired"]::before {
   background: var(--star-dead);
