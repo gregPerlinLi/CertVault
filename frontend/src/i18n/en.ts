@@ -343,15 +343,63 @@ const en = {
     subject: "Subject",
     issuer: "Issuer",
     serial: "Serial number",
-    modulus: "RSA modulus",
-    exponent: "RSA public exponent",
-    edPoint: "Ed25519 point",
-    encoded: "Encoded public key",
-    format: "Format",
     extensions: "Extensions",
     selfSigned: "None (root)",
     failed: "Failed to load certificate details",
     loading: "Parsing certificate…"
+  },
+  privkey: {
+    sections: {
+      key: "Private key",
+      fingerprints: "Public key fingerprints",
+      publicKey: "Public key",
+      privateKey: "Private key parameters"
+    },
+    algorithm: "Algorithm",
+    explicitCurve: "Explicit parameters (unnamed curve)",
+    structure: "Structure",
+    formats: {
+      "PKCS#8": "PKCS#8 (generic private key)",
+      "PKCS#1": "PKCS#1 (traditional RSA key)",
+      SEC1: "SEC1 (traditional EC key)"
+    },
+    encoding: "Encoding",
+    pemLabel: "PEM ({label})",
+    embeddedPublic: "Contains public key",
+    check: "Integrity check",
+    checkPassed: "Passed",
+    checkFailed: "Failed",
+    checkNone: "Not needed",
+    checkRsaHint: "n = p × q; the private exponent and CRT values all agree.",
+    checkPubHint:
+      "The public key derived from the private key matches the one stored in the file.",
+    checkFailedHint:
+      "The key parameters contradict each other. The file may be corrupted or tampered with; do not use it.",
+    checkNoneHint:
+      "The file has no public key to compare against; it was derived from the private key.",
+    fpSha256: "SHA-256",
+    fpPin: "SPKI pin (Base64)",
+    fpKeyId: "Key identifier",
+    fpHint:
+      "Computed from the derived public key. Compare with a certificate's Subject Key Identifier or pin-sha256 to confirm the key and certificate are a pair.",
+    publicPem: "Public key (PEM)",
+    privatePem: "Private key (PKCS#8 PEM)",
+    reveal: "Show",
+    hide: "Hide",
+    hiddenValue: "Hidden",
+    sensitive:
+      "The values below are secret and hidden by default. Make sure nobody can see your screen before showing or copying them.",
+    param: {
+      privateExponent: "Private exponent d",
+      prime1: "Prime p",
+      prime2: "Prime q",
+      exponent1: "CRT exponent dP (d mod (p−1))",
+      exponent2: "CRT exponent dQ (d mod (q−1))",
+      coefficient: "CRT coefficient qInv (q⁻¹ mod p)",
+      ecPrivate: "Private scalar d",
+      xPrivate: "Private key",
+      seed: "Private key seed"
+    }
   },
   x509: {
     sections: {
@@ -711,12 +759,6 @@ const en = {
     inputEmpty: "Paste a PEM block or choose a file first",
     inspectFailed: "Failed to parse",
     result: "Result",
-    privateExponent: "RSA private exponent",
-    primes: "RSA primes",
-    coefficient: "CRT coefficient",
-    curve: "Curve",
-    eccD: "ECC private value d",
-    eccPublic: "ECC public point",
     convertTitle: "Convert",
     convertDesc:
       "Convert between PEM, DER and PKCS#12 (PFX). The private key is optional.",

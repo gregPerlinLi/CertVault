@@ -112,6 +112,33 @@ public class CertUtils {
      * @throws ParamValidateException 私钥无法解析或已加密
      */
     public static PrivateKey parsePrivateKey(String keyBase64) {
+        try {
+            return new JcaPEMKeyConverter().getPrivateKey(parsePrivateKeyInfo(keyBase64).info());
+        } catch (ParamValidateException e) {
+            throw e;
+        } catch (Exception e) {
+            throw invalidKey("Unsupported or malformed private key.");
+        }
+    }
+
+    /**
+     * 解析后的私钥
+     *
+     * @param info    统一转换后的 PKCS#8 结构
+     * @param format  输入的私钥结构：{@code PKCS#8}、{@code PKCS#1} 或 {@code SEC1}
+     * @param pemType PEM 标签，DER 输入时为 {@code null}
+     */
+    public record ParsedPrivateKey(PrivateKeyInfo info, String format, String pemType) {
+    }
+
+    /**
+     * 辅助方法：将 Base64 编码的私钥（PEM 文本或 DER）解析为 PKCS#8 结构，并记录原始格式
+     *
+     * @param keyBase64 Base64 编码的私钥
+     * @return 解析结果
+     * @throws ParamValidateException 私钥无法解析或已加密
+     */
+    public static ParsedPrivateKey parsePrivateKeyInfo(String keyBase64) {
         byte[] raw;
         try {
             raw = java.util.Base64.getMimeDecoder().decode(keyBase64 == null ? "" : keyBase64.trim());
@@ -120,6 +147,7 @@ public class CertUtils {
         }
         String text = new String(raw, StandardCharsets.UTF_8);
         byte[] der = raw;
+        String pemType = null;
         if (text.contains("-----BEGIN")) {
             der = null;
             try (PemReader pemReader = new PemReader(new StringReader(text))) {
@@ -132,6 +160,7 @@ public class CertUtils {
                     }
                     if (type.endsWith("PRIVATE KEY")) {
                         der = pemObject.getContent();
+                        pemType = type;
                         break;
                     }
                 }
@@ -143,7 +172,7 @@ public class CertUtils {
             }
         }
         try {
-            return new JcaPEMKeyConverter().getPrivateKey(toPrivateKeyInfo(der));
+            return toPrivateKeyInfo(der, pemType);
         } catch (ParamValidateException e) {
             throw e;
         } catch (Exception e) {
@@ -154,17 +183,17 @@ public class CertUtils {
     /**
      * 将 PKCS#8 / PKCS#1 / SEC1 的 DER 编码统一转换为 PKCS#8 {@link PrivateKeyInfo}
      */
-    private static PrivateKeyInfo toPrivateKeyInfo(byte[] der) throws IOException {
+    private static ParsedPrivateKey toPrivateKeyInfo(byte[] der, String pemType) throws IOException {
         ASN1Sequence seq = ASN1Sequence.getInstance(ASN1Primitive.fromByteArray(der));
         if (seq.size() >= 3 && seq.getObjectAt(1) instanceof ASN1Sequence) {
             // PKCS#8: SEQUENCE { version, AlgorithmIdentifier, OCTET STRING, ... }
-            return PrivateKeyInfo.getInstance(seq);
+            return new ParsedPrivateKey(PrivateKeyInfo.getInstance(seq), "PKCS#8", pemType);
         }
         if (seq.size() >= 9 && seq.getObjectAt(1) instanceof ASN1Integer) {
             // PKCS#1: RSAPrivateKey
-            return new PrivateKeyInfo(
+            return new ParsedPrivateKey(new PrivateKeyInfo(
                     new AlgorithmIdentifier(PKCSObjectIdentifiers.rsaEncryption, DERNull.INSTANCE),
-                    org.bouncycastle.asn1.pkcs.RSAPrivateKey.getInstance(seq));
+                    org.bouncycastle.asn1.pkcs.RSAPrivateKey.getInstance(seq)), "PKCS#1", pemType);
         }
         if (seq.size() >= 2 && seq.getObjectAt(1) instanceof ASN1OctetString) {
             // SEC1: ECPrivateKey
@@ -173,13 +202,13 @@ public class CertUtils {
             if (params == null) {
                 throw invalidKey("The EC private key does not specify its curve parameters.");
             }
-            return new PrivateKeyInfo(
-                    new AlgorithmIdentifier(X9ObjectIdentifiers.id_ecPublicKey, params), ecKey);
+            return new ParsedPrivateKey(new PrivateKeyInfo(
+                    new AlgorithmIdentifier(X9ObjectIdentifiers.id_ecPublicKey, params), ecKey), "SEC1", pemType);
         }
         throw invalidKey("Unsupported private key format.");
     }
 
-    private static ParamValidateException invalidKey(String msg) {
+    public static ParamValidateException invalidKey(String msg) {
         return new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), msg);
     }
 

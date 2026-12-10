@@ -15,10 +15,14 @@ import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x509.*;
 import org.bouncycastle.asn1.x9.ECNamedCurveTable;
 import org.bouncycastle.asn1.x9.X9ECParameters;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.crypto.params.*;
+import org.bouncycastle.crypto.util.PrivateKeyFactory;
+import org.bouncycastle.crypto.util.SubjectPublicKeyInfoFactory;
+import org.bouncycastle.math.ec.FixedPointCombMultiplier;
+import org.bouncycastle.util.BigIntegers;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
-import org.bouncycastle.jcajce.provider.asymmetric.util.EC5Util;
-import org.bouncycastle.jcajce.provider.asymmetric.util.ECUtil;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.operator.DefaultAlgorithmNameFinder;
 
@@ -30,8 +34,6 @@ import java.security.PublicKey;
 import java.security.Security;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
-import java.security.interfaces.ECPrivateKey;
-import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.spec.*;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -180,38 +182,140 @@ public class CertAnalyzer {
     /**
      * 解析私钥详细信息
      *
-     * @param privkeyBase64 Base64编码的PEM私钥
+     * @param privkeyBase64 Base64 编码的私钥（PEM 文本或 DER）
      * @return 私钥详细信息对象
      * @throws Exception 解析异常
      */
     public static PrivkeyDetails analyzePrivkey(String privkeyBase64) throws Exception {
-        PrivateKey privateKey = CertUtils.parsePrivateKey(privkeyBase64);
-
-        PrivkeyDetails privkeyDetails = new PrivkeyDetails();
-        privkeyDetails.setAlgorithm(privateKey.getAlgorithm());
-        privkeyDetails.setEncoded(CertUtils.encodeBase64(privateKey.getEncoded()));
-        privkeyDetails.setFormat(privateKey.getFormat());
-
-        if (privateKey instanceof RSAPrivateCrtKey rsaKey) {
-            RSAPrivkeySpecific rsaPrivkeySpecific = new RSAPrivkeySpecific();
-            parseRSAKey(rsaKey, rsaPrivkeySpecific);
-            privkeyDetails.setPrivkeySpecific(rsaPrivkeySpecific);
-        } else if (privateKey instanceof ECPrivateKey ecKey) {
-            ECCPrivkeySpecific eccPrivkeySpecific = new ECCPrivkeySpecific();
-            parseECKey(ecKey, eccPrivkeySpecific);
-            ECParameterSpec params = ecKey.getParams();
-            privkeyDetails.setParams(params);
-            privkeyDetails.setPrivkeySpecific(eccPrivkeySpecific);
-        } else if ("EdDSA".equals(privateKey.getAlgorithm())) {
-            Ed25519PrivkeySpecific ed25519PrivkeySpecific = new Ed25519PrivkeySpecific();
-            parseEd25519Key(privateKey, ed25519PrivkeySpecific);
-            privkeyDetails.setPrivkeySpecific(ed25519PrivkeySpecific);
-        } else {
-            throw new IllegalArgumentException("Unsupported key type");
+        CertUtils.ParsedPrivateKey parsed = CertUtils.parsePrivateKeyInfo(privkeyBase64);
+        PrivateKeyInfo info = parsed.info();
+        AsymmetricKeyParameter key;
+        try {
+            key = PrivateKeyFactory.createKey(info);
+        } catch (Exception e) {
+            throw CertUtils.invalidKey("Unsupported or malformed private key.");
         }
 
-        return privkeyDetails;
+        List<PrivkeyDetails.KeyParam> params = new ArrayList<>();
+        AsymmetricKeyParameter publicKey;
+        byte[] embeddedPublic = info.getPublicKeyData() == null ? null : info.getPublicKeyData().getOctets();
+        Boolean consistent = null;
+        String curveOid = null;
+        Integer size = null;
 
+        switch (key) {
+            case RSAPrivateCrtKeyParameters rsa -> {
+                params.add(param("privateExponent", rsa.getExponent()));
+                params.add(param("prime1", rsa.getP()));
+                params.add(param("prime2", rsa.getQ()));
+                params.add(param("exponent1", rsa.getDP()));
+                params.add(param("exponent2", rsa.getDQ()));
+                params.add(param("coefficient", rsa.getQInv()));
+                publicKey = new RSAKeyParameters(false, rsa.getModulus(), rsa.getPublicExponent());
+                consistent = rsaConsistent(rsa);
+            }
+            case ECPrivateKeyParameters ec -> {
+                ECDomainParameters domain = ec.getParameters();
+                int fieldBytes = (domain.getCurve().getFieldSize() + 7) / 8;
+                params.add(new PrivkeyDetails.KeyParam("privateValue",
+                        HEX.formatHex(BigIntegers.asUnsignedByteArray(fieldBytes, ec.getD()))));
+                ECPublicKeyParameters pub = new ECPublicKeyParameters(
+                        new FixedPointCombMultiplier().multiply(domain.getG(), ec.getD()).normalize(), domain);
+                publicKey = pub;
+                if (embeddedPublic == null) {
+                    org.bouncycastle.asn1.sec.ECPrivateKey sec1 =
+                            org.bouncycastle.asn1.sec.ECPrivateKey.getInstance(info.parsePrivateKey());
+                    if (sec1.getPublicKey() != null) {
+                        embeddedPublic = sec1.getPublicKey().getOctets();
+                    }
+                }
+                if (embeddedPublic != null) {
+                    consistent = domain.getCurve().decodePoint(embeddedPublic).equals(pub.getQ());
+                }
+                if (info.getPrivateKeyAlgorithm().getParameters() instanceof ASN1ObjectIdentifier oid) {
+                    curveOid = oid.getId();
+                }
+                size = domain.getCurve().getFieldSize();
+            }
+            case Ed25519PrivateKeyParameters ed -> {
+                params.add(new PrivkeyDetails.KeyParam("seed", HEX.formatHex(ed.getEncoded())));
+                publicKey = ed.generatePublicKey();
+                consistent = embeddedConsistent(embeddedPublic, ed.generatePublicKey().getEncoded());
+            }
+            case Ed448PrivateKeyParameters ed -> {
+                params.add(new PrivkeyDetails.KeyParam("seed", HEX.formatHex(ed.getEncoded())));
+                publicKey = ed.generatePublicKey();
+                consistent = embeddedConsistent(embeddedPublic, ed.generatePublicKey().getEncoded());
+            }
+            case X25519PrivateKeyParameters x -> {
+                params.add(new PrivkeyDetails.KeyParam("privateValue", HEX.formatHex(x.getEncoded())));
+                publicKey = x.generatePublicKey();
+                consistent = embeddedConsistent(embeddedPublic, x.generatePublicKey().getEncoded());
+            }
+            case X448PrivateKeyParameters x -> {
+                params.add(new PrivkeyDetails.KeyParam("privateValue", HEX.formatHex(x.getEncoded())));
+                publicKey = x.generatePublicKey();
+                consistent = embeddedConsistent(embeddedPublic, x.generatePublicKey().getEncoded());
+            }
+            default -> throw CertUtils.invalidKey("Unsupported private key algorithm.");
+        }
+
+        SubjectPublicKeyInfo spki = SubjectPublicKeyInfo.getInstance(
+                SubjectPublicKeyInfoFactory.createSubjectPublicKeyInfo(publicKey).getEncoded());
+        PublicKeyInfo pub = publicKeyInfo(spki);
+        byte[] spkiDer = spki.getEncoded();
+        byte[] spkiSha256 = MessageDigest.getInstance("SHA-256").digest(spkiDer);
+
+        return new PrivkeyDetails()
+                .setAlgorithm(pub.algorithm())
+                .setOid(info.getPrivateKeyAlgorithm().getAlgorithm().getId())
+                .setSize(pub.size() != null ? pub.size() : size)
+                .setCurve(pub.curve())
+                .setCurveOid(curveOid)
+                .setFormat(parsed.format())
+                .setPemType(parsed.pemType())
+                .setPublicKeyEmbedded(embeddedPublic != null)
+                .setConsistent(consistent)
+                .setParams(params)
+                .setPublicKey(pub)
+                .setFingerprints(new PrivkeyDetails.KeyFingerprints(
+                        HEX.formatHex(spkiSha256),
+                        Base64.getEncoder().encodeToString(spkiSha256),
+                        HEX.formatHex(MessageDigest.getInstance("SHA-1").digest(spki.getPublicKeyData().getBytes()))))
+                .setEncoded(Base64.getEncoder().encodeToString(info.getEncoded()));
+    }
+
+    private static PrivkeyDetails.KeyParam param(String key, BigInteger value) {
+        return new PrivkeyDetails.KeyParam(key, HEX.formatHex(unsigned(value)));
+    }
+
+    /**
+     * RSA 私钥自洽性：n = p·q，且 e·d ≡ 1 (mod p-1) 与 (mod q-1)，以及 CRT 参数正确
+     */
+    private static boolean rsaConsistent(RSAPrivateCrtKeyParameters k) {
+        BigInteger p = k.getP();
+        BigInteger q = k.getQ();
+        BigInteger e = k.getPublicExponent();
+        BigInteger d = k.getExponent();
+        if (p.signum() <= 0 || q.signum() <= 0) {
+            return false;
+        }
+        BigInteger p1 = p.subtract(BigInteger.ONE);
+        BigInteger q1 = q.subtract(BigInteger.ONE);
+        try {
+            return p.multiply(q).equals(k.getModulus())
+                    && e.multiply(d).mod(p1).equals(BigInteger.ONE)
+                    && e.multiply(d).mod(q1).equals(BigInteger.ONE)
+                    && d.mod(p1).equals(k.getDP())
+                    && d.mod(q1).equals(k.getDQ())
+                    && q.modInverse(p).equals(k.getQInv());
+        } catch (ArithmeticException ex) {
+            return false;
+        }
+    }
+
+    private static Boolean embeddedConsistent(byte[] embedded, byte[] derived) {
+        return embedded == null ? null : Arrays.equals(embedded, derived);
     }
 
     /**
@@ -317,6 +421,12 @@ public class CertAnalyzer {
         }
         if ("1.3.101.113".equals(oid)) {
             return new PublicKeyInfo("Ed448", oid, 456, null, null, HEX.formatHex(keyBytes), encoded);
+        }
+        if ("1.3.101.110".equals(oid)) {
+            return new PublicKeyInfo("X25519", oid, 255, null, null, HEX.formatHex(keyBytes), encoded);
+        }
+        if ("1.3.101.111".equals(oid)) {
+            return new PublicKeyInfo("X448", oid, 448, null, null, HEX.formatHex(keyBytes), encoded);
         }
         String found = new DefaultAlgorithmNameFinder().getAlgorithmName(alg);
         return new PublicKeyInfo(found, oid, null, null, null, HEX.formatHex(keyBytes), encoded);
@@ -583,97 +693,6 @@ public class CertAnalyzer {
 
         return signature.verify(signed);
 
-    }
-
-    /**
-     * 解析RSA私钥
-     *
-     * @param key RSA私钥
-     */
-    private static void parseRSAKey(RSAPrivateCrtKey key, RSAPrivkeySpecific specific) {
-        specific.setModulus(key.getModulus());
-        RSAPrivkeySpecific.Prime prime = new RSAPrivkeySpecific.Prime();
-        prime.setP(key.getPrimeP());
-        prime.setQ(key.getPrimeQ());
-        prime.setExponentP(key.getPrimeExponentP());
-        prime.setExponentQ(key.getPrimeExponentQ());
-        specific.setPrime(prime);
-        specific.setPrivateExponent(key.getPrivateExponent());
-        specific.setPublicExponent(key.getPublicExponent());
-        specific.setCoefficient(key.getCrtCoefficient());
-    }
-
-    /**
-     * 解析EC私钥
-     *
-     * @param key EC私钥
-     */
-    private static void parseECKey(ECPrivateKey key, ECCPrivkeySpecific specific) {
-        ECParameterSpec params = key.getParams();
-        ECPoint w = key.getParams().getGenerator();
-
-        specific.setD(key.getS().toString());
-        String curveName = "Unknown";
-        try {
-            // 将JCE参数转换为BC参数规格
-            org.bouncycastle.jce.spec.ECParameterSpec bcSpec = EC5Util.convertSpec(params);
-
-            // 通过参数规格查找OID
-            ASN1ObjectIdentifier oid = ECUtil.getNamedCurveOid(bcSpec);
-
-            if (oid != null) {
-                // 通过 OID 获取人类可读名称
-                String name = ECNamedCurveTable.getName(oid);
-                curveName = name != null ?
-                        oid.getId() + " (" + name + ")" :
-                        oid.getId();
-            } else {
-                // 非标准曲线的备选显示方案
-                curveName = "Custom Curve [" +
-                        params.getCurve().getField().getFieldSize() + " bits]";
-            }
-            // 备选方案：通过参数规格查找OID
-            // ASN1ObjectIdentifier oid = ECUtil.getNamedCurveOid(
-            //         org.bouncycastle.jcajce.provider.asymmetric.util.EC5Util.convertSpec(params)
-            // );
-            // if (oid != null) {
-            //     curveName = oid.getId() + " (" + ECUtil.getCurveName(oid) + ")";
-            // }
-        } catch (Exception e) {
-            curveName = "Unrecognized Curve";
-        }
-        specific.setCurveName(curveName);
-        ECCPrivkeySpecific.Q q = new ECCPrivkeySpecific.Q();
-        q.setX(w.getAffineX());
-        q.setY(w.getAffineY());
-        q.setCoordinateSystem(params.getCurve().getField().getFieldSize());
-        specific.setQ(q);
-    }
-
-    /**
-     * 解析Ed25519私钥
-     *
-     * @param key Ed25519私钥
-     */
-    private static void parseEd25519Key(PrivateKey key, Ed25519PrivkeySpecific specific) {
-        byte[] privateKeyBytes = key.getEncoded();
-
-        // 1. 提取 X 坐标（前31字节）
-        byte[] xBytes = Arrays.copyOf(privateKeyBytes, 31);
-        // 前导零不影响数值
-        BigInteger x = new BigInteger(1, xBytes);
-
-        // 2. 解析 Y 的奇偶性（最后一位的最高位）
-        boolean yOdd = (privateKeyBytes[31] & 0x80) != 0;
-
-        // 3. 设置到 Point 对象
-        Ed25519PrivkeySpecific.Point point = new Ed25519PrivkeySpecific.Point();
-        point.setX(x);
-        point.setYodd(yOdd);
-        specific.setPoint(point);
-
-        // 3. 设置私钥编码（DER格式）
-        specific.setPointEncoding(Base64.getEncoder().encodeToString(key.getEncoded()));
     }
 
 }

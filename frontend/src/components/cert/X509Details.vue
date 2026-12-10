@@ -390,38 +390,3 @@ const copy = async (v: string) => {
     </section>
   </div>
 </template>
-
-<style scoped>
-.x-heading {
-  margin-bottom: 0.5rem;
-  font-size: 0.6875rem;
-  font-weight: 650;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-faint);
-}
-.x-row {
-  display: grid;
-  grid-template-columns: 1fr;
-  gap: 0.25rem;
-  padding-block: 0.625rem;
-  font-size: 0.875rem;
-  @media (width >= 40rem) {
-    grid-template-columns: 10rem 1fr;
-    gap: 1rem;
-  }
-  & > dt {
-    color: var(--ink-muted);
-  }
-  & > dd {
-    min-width: 0;
-  }
-}
-.x-oid {
-  margin-inline-start: 0.375rem;
-  font-family: var(--font-code, ui-monospace, monospace);
-  font-size: 0.6875rem;
-  color: var(--ink-faint);
-  word-break: break-all;
-}
-</style>
