@@ -215,25 +215,25 @@ export interface CertPrivkeyDTO {
 }
 
 export interface PrivkeyDetailDTO {
+  /** RSA, EC, Ed25519, Ed448, X25519, X448 or the algorithm name */
   algorithm: string;
+  oid: string;
+  size: number | null;
+  curve: string | null;
+  curveOid: string | null;
+  /** Structure of the input */
+  format: "PKCS#8" | "PKCS#1" | "SEC1";
+  /** PEM label, null for DER input */
+  pemType: string | null;
+  publicKeyEmbedded: boolean;
+  /** null when there is nothing to check */
+  consistent: boolean | null;
+  /** Uppercase hex values in key order */
+  params: { key: string; value: string }[];
+  publicKey: CertDetailDTO["publicKey"];
+  fingerprints: { sha256: string; pin: string; keyId: string };
+  /** PKCS#8 DER, Base64 */
   encoded: string;
-  format: string;
-  params: Record<string, any> | null;
-  privkey: {
-    // RSA
-    modulus?: string;
-    publicExponent?: string;
-    privateExponent?: string;
-    coefficient?: string;
-    prime?: { p: string; q: string; exponentP: string; exponentQ: string };
-    // ECC
-    d?: string;
-    curveName?: string;
-    q?: { x: string; y: string; coordinateSystem: number };
-    // Ed25519
-    point?: { x: string; yodd: boolean };
-    pointEncoding?: string;
-  } | null;
 }
 
 export interface CreatedApiTokenDTO {

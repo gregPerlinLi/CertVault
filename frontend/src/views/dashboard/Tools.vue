@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { CertDetailDTO } from "@api/types";
-import type { DetailRow } from "@utils/cert";
+import type { CertDetailDTO, PrivkeyDetailDTO } from "@api/types";
 import {
   analyzeCert,
   analyzePrivkey,
@@ -9,7 +8,6 @@ import {
   convertPemToPfx
 } from "@api/user/cert";
 import { b64ToU8Arr, readFileAsB64, saveFile, textToB64 } from "@utils/index";
-import { privkeyDetailRows } from "@utils/cert";
 
 /* Services */
 const { t } = useI18n();
@@ -44,7 +42,7 @@ const inspect = reactive({
   fileName: null as string | null,
   busy: false,
   cert: null as CertDetailDTO | null,
-  rows: null as DetailRow[] | null
+  key: null as PrivkeyDetailDTO | null
 });
 const onInspectFile = async (ev: Event) => {
   const input = ev.target as HTMLInputElement;
@@ -68,16 +66,13 @@ const runInspect = async () => {
   }
   inspect.busy = true;
   inspect.cert = null;
-  inspect.rows = null;
+  inspect.key = null;
   try {
     const b64 = toPemB64(new TextEncoder().encode(text), inspect.kind);
     if (inspect.kind === "cert") {
       inspect.cert = await analyzeCert({ cert: b64 });
     } else {
-      inspect.rows = privkeyDetailRows(
-        await analyzePrivkey({ privkey: b64 }),
-        t
-      );
+      inspect.key = await analyzePrivkey({ privkey: b64 });
     }
   } catch (err: unknown) {
     error((err as Error).message, t("tools.inspectFailed"));
@@ -88,20 +83,12 @@ const clearInspect = () => {
   inspect.text = "";
   inspect.fileName = null;
   inspect.cert = null;
-  inspect.rows = null;
+  inspect.key = null;
 };
 watch(
   () => inspect.kind,
   () => clearInspect()
 );
-const copy = async (v: string) => {
-  try {
-    await navigator.clipboard.writeText(v);
-    success(t("common.copied"));
-  } catch {
-    warn(t("common.copyFailed"));
-  }
-};
 
 /* Convert */
 type Mode = "pemToPfx" | "pemToDer" | "derToPem";
@@ -273,38 +260,10 @@ watch(
         <X509Details :details="inspect.cert" />
       </section>
       <section
-        v-else-if="inspect.rows"
-        class="border-hairline border-t mt-4 pt-2"
+        v-else-if="inspect.key"
+        class="border-hairline border-t mt-4 pt-4"
         :aria-label="t('tools.result')">
-        <dl class="divide-hairline divide-y">
-          <div
-            v-for="row in inspect.rows"
-            :key="row.label"
-            class="flex flex-col gap-1.5 py-2.5">
-            <dt
-              class="flex items-center justify-between text-ink-muted text-sm">
-              {{ row.label }}
-              <Button
-                v-if="row.long"
-                class="h-7 w-7"
-                icon="pi pi-copy"
-                severity="secondary"
-                size="small"
-                variant="text"
-                rounded
-                :aria-label="`${t('common.copy')}: ${row.label}`"
-                @click="copy(row.value)"></Button>
-            </dt>
-            <dd>
-              <pre
-                class="break-all font-code text-ink text-xs whitespace-pre-wrap"
-                :class="
-                  row.long ? 'max-h-48 overflow-y-auto px-3 py-2 well' : ''
-                "
-                >{{ row.value }}</pre>
-            </dd>
-          </div>
-        </dl>
+        <PrivkeyDetails :details="inspect.key" />
       </section>
     </Island>
 
