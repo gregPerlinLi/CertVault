@@ -86,5 +86,14 @@ onMounted(() => {
             })
         " />
     </Island>
+
+    <Island
+      class="rise"
+      style="--i: 3"
+      :description="t('security.activityDesc')"
+      :padded="false"
+      :title="t('security.activityTitle')">
+      <AuditLogTbl scope="own" />
+    </Island>
   </div>
 </template>

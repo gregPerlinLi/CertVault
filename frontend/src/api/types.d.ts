@@ -240,3 +240,68 @@ export interface CreatedApiTokenDTO {
   token: string;
   info: ApiTokenDTO;
 }
+
+export type AuditCategory =
+  "AUTH" | "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "AUDIT";
+export type AuditRisk = "NORMAL" | "SENSITIVE" | "HIGH";
+export type AuditClient = "WEB" | "CLI" | "API" | "SYSTEM";
+export type AuditTargetType = "SSL" | "CA" | "USER" | "SESSION" | "TOKEN";
+export type AuditAction =
+  | "LOGIN"
+  | "LOGIN_FAILED"
+  | "LOGOUT"
+  | "REFRESH_REUSE"
+  | "REFRESH_REJECTED"
+  | "SSL_ISSUE"
+  | "SSL_RENEW"
+  | "SSL_COMMENT"
+  | "SSL_DELETE"
+  | "SSL_PRIVKEY_EXPORT"
+  | "CA_CREATE"
+  | "CA_RENEW"
+  | "CA_IMPORT"
+  | "CA_COMMENT"
+  | "CA_AVAILABILITY"
+  | "CA_DELETE"
+  | "CA_PRIVKEY_EXPORT"
+  | "CA_BIND"
+  | "CA_UNBIND"
+  | "USER_CREATE"
+  | "USER_UPDATE"
+  | "USER_PASSWORD_RESET"
+  | "USER_ROLE_CHANGE"
+  | "USER_DELETE"
+  | "PROFILE_UPDATE"
+  | "PASSWORD_CHANGE"
+  | "SESSION_REVOKE"
+  | "SESSION_REVOKE_ALL"
+  | "TOKEN_CREATE"
+  | "TOKEN_REVOKE"
+  | "AUDIT_EXPORT";
+
+export interface AuditLogDTO {
+  uuid: string;
+  time: string;
+  category: AuditCategory;
+  action: AuditAction;
+  risk: AuditRisk;
+  success: boolean;
+  code?: number;
+  message?: string;
+  /** Hidden for other actors in the user view */
+  actor?: string;
+  actorRole?: number;
+  /** User view only */
+  self?: boolean;
+  sessionId?: string;
+  apiTokenUuid?: string;
+  apiTokenName?: string;
+  client?: AuditClient;
+  ip?: string;
+  userAgent?: string;
+  targetType?: AuditTargetType;
+  targetId?: string;
+  targetName?: string;
+  subject?: string;
+  detail?: Record<string, unknown>;
+}

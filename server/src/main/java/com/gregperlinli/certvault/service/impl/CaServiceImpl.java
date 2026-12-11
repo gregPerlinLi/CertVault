@@ -507,6 +507,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         boolean result = false;
         GenResponse genResponse = null;
         if ( requestCertDTO.getCaUuid() == null || requestCertDTO.getCaUuid().isEmpty() ) {
+            checkCaKey(requestCertDTO.getAlgorithm(), requestCertDTO.getKeySize());
             genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, user.getEmail()));
             result = this.save(genResponse.toCa(user.getId(), now, now));
         } else {
@@ -521,6 +522,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             if ( !ca.getAllowSubCa() ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA does not allow sub CA.");
             }
+            checkCaKey(ca.getAlgorithm(), requestCertDTO.getKeySize());
             QueryWrapper<CaBinding> caBindingQueryWrapper = new QueryWrapper<>();
             caBindingQueryWrapper.eq("uid", user.getId())
                     .eq("ca_uuid", requestCertDTO.getCaUuid());
@@ -647,5 +649,18 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             return this.count(new QueryWrapper<Ca>().eq("deleted", false).eq("available", false));
         }
         return this.count(new QueryWrapper<Ca>().eq("deleted", false));
+    }
+
+    /**
+     * New CA keys on elliptic curves must use P-384 or P-521; P-256 is not offered for CAs
+     *
+     * @param algorithm key algorithm of the new CA
+     * @param keySize   requested key size
+     */
+    static void checkCaKey(String algorithm, Integer keySize) {
+        if ( "EC".equalsIgnoreCase(algorithm) && (keySize == null || keySize < 320) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                    "EC CA keys must use P-384 or P-521.");
+        }
     }
 }
