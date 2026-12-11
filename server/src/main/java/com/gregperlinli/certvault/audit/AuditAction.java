@@ -1,0 +1,70 @@
+package com.gregperlinli.certvault.audit;
+
+import lombok.Getter;
+
+import static com.gregperlinli.certvault.audit.AuditCategory.*;
+import static com.gregperlinli.certvault.audit.AuditRisk.*;
+
+/**
+ * Audited actions with their category and risk level
+ *
+ * @author gregPerlinLi
+ * @since 2026-12-11
+ */
+@Getter
+public enum AuditAction {
+
+    // Authentication
+    LOGIN(AUTH, NORMAL),
+    LOGIN_FAILED(AUTH, SENSITIVE),
+    LOGOUT(AUTH, NORMAL),
+    REFRESH_REUSE(AUTH, SENSITIVE),
+    REFRESH_REJECTED(AUTH, SENSITIVE),
+
+    // SSL certificates
+    SSL_ISSUE(SSL, NORMAL),
+    SSL_RENEW(SSL, NORMAL),
+    SSL_COMMENT(SSL, NORMAL),
+    SSL_DELETE(SSL, SENSITIVE),
+    SSL_PRIVKEY_EXPORT(SSL, HIGH),
+
+    // CA certificates
+    CA_CREATE(CA, NORMAL),
+    CA_RENEW(CA, NORMAL),
+    CA_IMPORT(CA, HIGH),
+    CA_COMMENT(CA, NORMAL),
+    CA_AVAILABILITY(CA, SENSITIVE),
+    CA_DELETE(CA, SENSITIVE),
+    CA_PRIVKEY_EXPORT(CA, HIGH),
+    CA_BIND(CA, NORMAL),
+    CA_UNBIND(CA, SENSITIVE),
+
+    // Users
+    USER_CREATE(USER, NORMAL),
+    USER_UPDATE(USER, NORMAL),
+    USER_PASSWORD_RESET(USER, HIGH),
+    USER_ROLE_CHANGE(USER, HIGH),
+    USER_DELETE(USER, HIGH),
+    PROFILE_UPDATE(USER, NORMAL),
+    PASSWORD_CHANGE(USER, SENSITIVE),
+
+    // Sessions
+    SESSION_REVOKE(SESSION, SENSITIVE),
+    SESSION_REVOKE_ALL(SESSION, SENSITIVE),
+
+    // API tokens
+    TOKEN_CREATE(TOKEN, SENSITIVE),
+    TOKEN_REVOKE(TOKEN, SENSITIVE),
+
+    // Audit log itself
+    AUDIT_EXPORT(AUDIT, HIGH);
+
+    private final AuditCategory category;
+
+    private final AuditRisk risk;
+
+    AuditAction(AuditCategory category, AuditRisk risk) {
+        this.category = category;
+        this.risk = risk;
+    }
+}

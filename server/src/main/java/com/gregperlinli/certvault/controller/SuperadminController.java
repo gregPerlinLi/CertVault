@@ -1,5 +1,8 @@
 package com.gregperlinli.certvault.controller;
 
+import com.gregperlinli.certvault.audit.AuditAction;
+import com.gregperlinli.certvault.audit.AuditTargetType;
+import com.gregperlinli.certvault.audit.Audited;
 import com.gregperlinli.certvault.annotation.*;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
@@ -138,6 +141,7 @@ public class SuperadminController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.SESSION_REVOKE_ALL, type = AuditTargetType.USER, target = "#username")
     @DeleteMapping(value = "/user/{username}/logout")
     public ResultVO<Void> userForceLogout(@Parameter(name = "username", description = "Username")
                                               @PathVariable("username") String username) {
@@ -160,6 +164,7 @@ public class SuperadminController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.SESSION_REVOKE, type = AuditTargetType.SESSION, target = "#uuid")
     @DeleteMapping(value = "/session/{uuid}/logout")
     public ResultVO<Void> sessionForceLogout(@Parameter(name = "uuid", description = "Login record UUID", example = "ce9aa242-796e-4baa-9f59-c82a918a9380")
                                                  @PathVariable("uuid") String uuid) {
@@ -183,6 +188,8 @@ public class SuperadminController {
     @SuccessAndFailedApiResponse
     @ParamNotNullApiResponse
     @AlreadyExistApiResponse
+    @Audited(value = AuditAction.USER_CREATE, type = AuditTargetType.USER, target = "#createUserDTO.username",
+            detail = "role=#createUserDTO.role")
     @PostMapping(value = "/user")
     public ResultVO<UserProfileDTO> createUser(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Create user entity")
                                                    @RequestBody CreateUserDTO createUserDTO) throws Exception {
@@ -210,6 +217,8 @@ public class SuperadminController {
     @AlreadyExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.USER_CREATE, type = AuditTargetType.USER, each = "#createUserDTOs", target = "#it.username",
+            detail = "role=#it.role")
     @PostMapping(value = "/users/create")
     public ResultVO<Void> createUsers(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "List of create user entities")
                                           @RequestBody List<CreateUserDTO> createUserDTOs) throws Exception {
@@ -234,6 +243,8 @@ public class SuperadminController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.USER_UPDATE, action = "T(com.gregperlinli.certvault.audit.AuditExpr).setsPassword(#updateUserProfileDTO) ? 'USER_PASSWORD_RESET' : null",
+            type = AuditTargetType.USER, target = "#username", detail = "fields=T(com.gregperlinli.certvault.audit.AuditExpr).fields(#updateUserProfileDTO)")
     @PatchMapping(value = "/user/{username}")
     public ResultVO<Void> updateUserInfo(@Parameter(name = "username", description = "Username of the user to be updated", example = "user")
                                              @PathVariable("username") String username,
@@ -281,6 +292,8 @@ public class SuperadminController {
     @ParamNotNullApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.USER_ROLE_CHANGE, type = AuditTargetType.USER, target = "#updateRoleDTO.username",
+            detail = {"from=#target?.attrs()['role']", "to=#updateRoleDTO.role"})
     @PatchMapping(value = "/user/role")
     public ResultVO<Void> updateUserRole(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Update user role entity")
                                              @RequestBody UpdateRoleDTO updateRoleDTO,
@@ -328,6 +341,8 @@ public class SuperadminController {
     @ParamNotNullApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.USER_ROLE_CHANGE, type = AuditTargetType.USER, each = "#updateRoleDTOs", target = "#it.username",
+            detail = {"from=#target?.attrs()['role']", "to=#it.role"})
     @PatchMapping(value = "/users/role")
     public ResultVO<Void> updateUsersRole(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "List of update user role entities")
                                               @RequestBody List<UpdateRoleDTO> updateRoleDTOs,
@@ -374,6 +389,7 @@ public class SuperadminController {
     @ParamNotNullApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.USER_DELETE, type = AuditTargetType.USER, target = "#username")
     @DeleteMapping(value = "/user/{username}")
     public ResultVO<Void> deleteUser(@Parameter(name = "username", description = "Username of the user to be deleted", example = "user")
                                          @PathVariable("username") String username,
@@ -419,6 +435,7 @@ public class SuperadminController {
     @ParamNotNullApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.USER_DELETE, type = AuditTargetType.USER, each = "#usernames", target = "#it")
     @PostMapping(value = "/users/delete")
     public ResultVO<Void> deleteUsers(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Username list of the users to be deleted")
                                           @RequestBody List<String> usernames,

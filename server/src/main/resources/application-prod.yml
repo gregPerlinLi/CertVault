@@ -1,5 +1,7 @@
 server:
   port: ${SPRING_SERVER_PORT:1888}
+  # native: trust X-Forwarded-* from internal proxies, framework: trust any, none: ignore them
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}
 
 spring:
   datasource:
@@ -110,3 +112,9 @@ auth:
   cors:
     # Comma separated origin patterns, e.g. https://certvault.example.com. Leave empty to disable CORS.
     allowed-origins: ${AUTH_CORS_ALLOWED_ORIGINS:}
+
+audit:
+  # Days to keep audit entries, 0 keeps them forever
+  retention-days: ${AUDIT_RETENTION_DAYS:180}
+  # Also print every audit entry to stdout as a JSON line
+  stdout: ${AUDIT_STDOUT:true}

@@ -1,5 +1,10 @@
 package com.gregperlinli.certvault.controller;
 
+import com.gregperlinli.certvault.audit.AuditAction;
+import com.gregperlinli.certvault.audit.AuditEvent;
+import com.gregperlinli.certvault.audit.AuditRecorder;
+import com.gregperlinli.certvault.audit.AuditTargetType;
+import com.gregperlinli.certvault.audit.AuditTargets;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.AccessTokenDTO;
 import com.gregperlinli.certvault.domain.dto.LoginDTO;
@@ -41,6 +46,12 @@ import org.springframework.web.bind.annotation.*;
 @RestController
 @Slf4j
 public class AuthController {
+
+    @Resource
+    AuditRecorder auditRecorder;
+
+    @Resource
+    AuditTargets auditTargets;
 
     @Resource
     IUserService userService;
@@ -94,10 +105,11 @@ public class AuthController {
         User user = userService.authenticate(loginDTO.getUsername(), loginDTO.getPassword());
         if ( user == null ) {
             log.warn("Login failed for account: {}", loginDTO.getUsername());
+            auditRecorder.loginFailed(loginDTO.getUsername(), "Username or password error");
             return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(),
                     "Login failed, username or password error");
         }
-        AuthSessionService.IssuedTokens tokens = authSessionService.createSession(user, request);
+        AuthSessionService.IssuedTokens tokens = authSessionService.createSession(user, request, "password");
         authSessionService.writeRefreshCookie(response, tokens.refreshToken());
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Login Success",
                 toDto(tokens));
@@ -182,6 +194,13 @@ public class AuthController {
             sessionId = authSessionService.findSession(authSessionService.readRefreshCookie(request));
         }
         if ( sessionId != null ) {
+            AuditEvent.Actor actor = auditTargets.sessionActor(sessionId);
+            if ( actor != null ) {
+                auditRecorder.record(AuditEvent.of(AuditAction.LOGOUT)
+                        .actor(actor)
+                        .target(AuditTargetType.SESSION, sessionId, null)
+                        .subject(actor.uid()));
+            }
             authSessionService.revokeSession(sessionId);
             log.info("Session logout: {}", sessionId);
         }
