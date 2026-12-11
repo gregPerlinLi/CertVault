@@ -199,3 +199,37 @@ CREATE TABLE IF NOT EXISTS user_identity (
     );
 
 COMMENT ON TABLE user_identity IS '外部身份绑定';
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id BIGSERIAL PRIMARY KEY,
+    uuid VARCHAR(100) NOT NULL,
+    created_at TIMESTAMP(3) NOT NULL,
+    category VARCHAR(20) NOT NULL,
+    action VARCHAR(40) NOT NULL,
+    risk VARCHAR(10) NOT NULL,
+    success BOOLEAN NOT NULL,
+    code INT,
+    message VARCHAR(255),
+    actor_uid INT,
+    actor_username VARCHAR(100),
+    actor_role INT,
+    session_id VARCHAR(100),
+    api_token_uuid VARCHAR(100),
+    api_token_name VARCHAR(100),
+    client VARCHAR(10),
+    ip VARCHAR(100),
+    user_agent VARCHAR(500),
+    target_type VARCHAR(20),
+    target_id VARCHAR(100),
+    target_name VARCHAR(255),
+    subject_uid INT,
+    detail VARCHAR(2000),
+    CONSTRAINT audit_log_uuid_uk UNIQUE (uuid)
+    );
+
+CREATE INDEX IF NOT EXISTS audit_log_created_idx ON audit_log (created_at);
+CREATE INDEX IF NOT EXISTS audit_log_actor_idx ON audit_log (actor_uid, created_at);
+CREATE INDEX IF NOT EXISTS audit_log_subject_idx ON audit_log (subject_uid, created_at);
+CREATE INDEX IF NOT EXISTS audit_log_action_idx ON audit_log (action, created_at);
+
+COMMENT ON TABLE audit_log IS '操作审计日志';

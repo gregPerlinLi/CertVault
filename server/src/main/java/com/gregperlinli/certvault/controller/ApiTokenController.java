@@ -1,5 +1,8 @@
 package com.gregperlinli.certvault.controller;
 
+import com.gregperlinli.certvault.audit.AuditAction;
+import com.gregperlinli.certvault.audit.AuditTargetType;
+import com.gregperlinli.certvault.audit.Audited;
 import com.gregperlinli.certvault.annotation.DoesNotExistApiResponse;
 import com.gregperlinli.certvault.annotation.NoDataListApiResponse;
 import com.gregperlinli.certvault.annotation.NoValidSessionApiResponse;
@@ -77,6 +80,8 @@ public class ApiTokenController {
             )
     )
     @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
+    @Audited(value = AuditAction.TOKEN_CREATE, type = AuditTargetType.TOKEN, targetAfter = "#result.data?.info?.uuid",
+            detail = {"name=#dto.name", "scopes=#dto.scopes", "expiresInDays=#dto.expiresInDays"})
     @PostMapping(value = "/user/token")
     public ResultVO<CreatedApiTokenDTO> createToken(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Token request")
                                                     @RequestBody CreateApiTokenDTO dto) {
@@ -88,6 +93,7 @@ public class ApiTokenController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
+    @Audited(value = AuditAction.TOKEN_REVOKE, type = AuditTargetType.TOKEN, target = "#uuid")
     @DeleteMapping(value = "/user/token/{uuid}")
     public ResultVO<Void> revokeToken(@Parameter(name = "uuid", description = "Token UUID")
                                       @PathVariable("uuid") String uuid) {
@@ -126,6 +132,7 @@ public class ApiTokenController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @PreAuthorize("hasRole('SUPERADMIN')")
+    @Audited(value = AuditAction.TOKEN_REVOKE, type = AuditTargetType.TOKEN, target = "#uuid")
     @DeleteMapping(value = "/superadmin/token/{uuid}")
     public ResultVO<Void> revokeAnyToken(@Parameter(name = "uuid", description = "Token UUID")
                                          @PathVariable("uuid") String uuid) {

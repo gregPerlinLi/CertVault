@@ -174,3 +174,39 @@ create table if not exists user_identity
         unique (provider, subject)
 )
     comment '外部身份绑定';
+
+-- Audit Log Table (append-only)
+create table if not exists audit_log
+(
+    id              bigint auto_increment comment '记录ID'
+        primary key,
+    uuid            varchar(100)                                    not null comment '记录UUID',
+    created_at      datetime(3)                                     not null comment '发生时间',
+    category        varchar(20)                                     not null comment '类别',
+    action          varchar(40)                                     not null comment '动作',
+    risk            varchar(10)                                     not null comment '风险等级',
+    success         tinyint(1)                                      not null comment '是否成功',
+    code            int                                             null comment '业务状态码',
+    message         varchar(255)                                    null comment '失败原因',
+    actor_uid       int                                             null comment '操作人ID',
+    actor_username  varchar(100)                                    null comment '操作人用户名（快照）',
+    actor_role      int                                             null comment '操作人角色（快照）',
+    session_id      varchar(100)                                    null comment '会话UUID',
+    api_token_uuid  varchar(100)                                    null comment 'API 令牌UUID',
+    api_token_name  varchar(100)                                    null comment 'API 令牌名称（快照）',
+    client          varchar(10)                                     null comment '客户端类型',
+    ip              varchar(100)                                    null comment 'IP地址',
+    user_agent      varchar(500)                                    null comment 'User-Agent',
+    target_type     varchar(20)                                     null comment '对象类型',
+    target_id       varchar(100)                                    null comment '对象ID',
+    target_name     varchar(255)                                    null comment '对象名称（快照）',
+    subject_uid     int                                             null comment '受影响用户ID',
+    detail          varchar(2000)                                   null comment '详情(JSON)',
+    constraint audit_log_uuid_uk
+        unique (uuid),
+    index audit_log_created_idx (created_at),
+    index audit_log_actor_idx (actor_uid, created_at),
+    index audit_log_subject_idx (subject_uid, created_at),
+    index audit_log_action_idx (action, created_at)
+)
+    comment '操作审计日志';

@@ -133,3 +133,36 @@ create table if not exists "user_identity"
     created_at  timestamp   default '1970-01-01 00:00:00'  not null,
     constraint user_identity_uk unique (provider, subject)
 );
+
+create table if not exists "audit_log"
+(
+    id             bigint auto_increment primary key,
+    uuid           varchar(100)  not null,
+    created_at     timestamp(3)  not null,
+    category       varchar(20)   not null,
+    action         varchar(40)   not null,
+    risk           varchar(10)   not null,
+    success        boolean       not null,
+    code           int           null,
+    message        varchar(255)  null,
+    actor_uid      int           null,
+    actor_username varchar(100)  null,
+    actor_role     int           null,
+    session_id     varchar(100)  null,
+    api_token_uuid varchar(100)  null,
+    api_token_name varchar(100)  null,
+    client         varchar(10)   null,
+    ip             varchar(100)  null,
+    user_agent     varchar(500)  null,
+    target_type    varchar(20)   null,
+    target_id      varchar(100)  null,
+    target_name    varchar(255)  null,
+    subject_uid    int           null,
+    detail         varchar(2000) null,
+    constraint audit_log_uuid_uk unique (uuid)
+);
+
+create index if not exists audit_log_created_idx on "audit_log" (created_at);
+create index if not exists audit_log_actor_idx on "audit_log" (actor_uid, created_at);
+create index if not exists audit_log_subject_idx on "audit_log" (subject_uid, created_at);
+create index if not exists audit_log_action_idx on "audit_log" (action, created_at);

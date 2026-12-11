@@ -25,7 +25,7 @@
     </description>
     <groupId>com.gregperlinli</groupId>
     <artifactId>certvault-server</artifactId>
-    <version>3.0.22</version>
+    <version>3.0.23</version>
 
     <properties>
         <java.version>25</java.version>

@@ -1,6 +1,9 @@
 package com.gregperlinli.certvault.controller;
 
 import tools.jackson.databind.JsonNode;
+import com.gregperlinli.certvault.audit.AuditAction;
+import com.gregperlinli.certvault.audit.AuditTargetType;
+import com.gregperlinli.certvault.audit.Audited;
 import com.gregperlinli.certvault.annotation.*;
 import com.gregperlinli.certvault.certificate.CertAnalyzer;
 import com.gregperlinli.certvault.certificate.CertConverter;
@@ -148,6 +151,8 @@ public class UserController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.PROFILE_UPDATE, action = "T(com.gregperlinli.certvault.audit.AuditExpr).setsPassword(#updateUserProfileDTO) ? 'PASSWORD_CHANGE' : null",
+            type = AuditTargetType.USER, target = "#actor", detail = "fields=T(com.gregperlinli.certvault.audit.AuditExpr).fields(#updateUserProfileDTO)")
     @PatchMapping(value = "/profile")
     public ResultVO<Void> updateProfile(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Update user profile entity")
                                             @RequestBody UpdateUserProfileDTO updateUserProfileDTO,
@@ -177,6 +182,7 @@ public class UserController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.SESSION_REVOKE, type = AuditTargetType.SESSION, target = "#uuid")
     @DeleteMapping(value = "/session/{uuid}/logout")
     public ResultVO<Void> forceLogoutSession(@Parameter(name = "uuid", description = "Login record UUID", example = "ce9aa242-796e-4baa-9f59-c82a918a9380")
                                                  @PathVariable("uuid") String uuid,
@@ -200,6 +206,7 @@ public class UserController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.SESSION_REVOKE_ALL, type = AuditTargetType.USER, target = "#actor")
     @DeleteMapping(value = "/logout")
     public ResultVO<Void> forceLogoutUser(HttpServletRequest request) {
         if ( loginRecordService.userForceLogout(SecurityUtils.currentUsername()) ) {
@@ -418,6 +425,7 @@ public class UserController {
     @DoesNotExistApiResponse
     @SuccessApiResponse
     @NoDataApiResponse
+    @Audited(value = AuditAction.SSL_PRIVKEY_EXPORT, type = AuditTargetType.SSL, target = "#uuid", required = true)
     @PostMapping(value = "/cert/ssl/{uuid}/privkey")
     public ResultVO<String> getCertificatePrivkey(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                       @PathVariable("uuid") String uuid,
@@ -460,6 +468,8 @@ public class UserController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.SSL_COMMENT, type = AuditTargetType.SSL, target = "#uuid",
+            detail = {"from=#target?.name()", "to=#updateComment.get('comment')"})
     @PatchMapping(value = "/cert/ssl/{uuid}/comment")
     public ResultVO<Void> updateCertComment(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                 @PathVariable("uuid") String uuid,
@@ -528,6 +538,9 @@ public class UserController {
     @NotYourResourceApiResponse
     @DoesNotExistApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.SSL_ISSUE, type = AuditTargetType.SSL, targetAfter = "#result.data?.uuid",
+            detail = {"ca=#requestCertDTO.caUuid", "commonName=#requestCertDTO.commonName", "algorithm=#requestCertDTO.algorithm",
+                    "keySize=#requestCertDTO.keySize", "expiry=#requestCertDTO.expiry"})
     @PostMapping(value = "/cert/ssl")
     public ResultVO<ResponseCertDTO> requestCert(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Request certificate entity")
                                                      @RequestBody RequestCertDTO requestCertDTO,
@@ -584,6 +597,8 @@ public class UserController {
     @SuccessAndFailedApiResponse
     @NotYourResourceApiResponse
     @DoesNotExistApiResponse
+    @Audited(value = AuditAction.SSL_RENEW, type = AuditTargetType.SSL, target = "#oldCertUuid", targetAfter = "#result.data?.uuid",
+            detail = {"renewedFrom=#oldCertUuid", "expiry=#expiry.get('expiry')"})
     @PutMapping(value = "/cert/ssl/{uuid}")
     public ResultVO<ResponseCertDTO> renewCert(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                    @PathVariable("uuid") String oldCertUuid,
@@ -625,6 +640,7 @@ public class UserController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.SSL_DELETE, type = AuditTargetType.SSL, target = "#uuid")
     @DeleteMapping(value = "/cert/ssl/{uuid}")
     public ResultVO<Void> deleteCert(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                          @PathVariable("uuid") String uuid,

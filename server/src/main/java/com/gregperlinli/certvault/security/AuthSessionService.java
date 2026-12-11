@@ -4,6 +4,10 @@ import cn.hutool.http.useragent.UserAgent;
 import cn.hutool.http.useragent.UserAgentUtil;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
+import com.gregperlinli.certvault.audit.AuditAction;
+import com.gregperlinli.certvault.audit.AuditEvent;
+import com.gregperlinli.certvault.audit.AuditRecorder;
+import com.gregperlinli.certvault.audit.AuditTargetType;
 import com.gregperlinli.certvault.config.properties.AuthProperties;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.entities.LoginRecord;
@@ -61,6 +65,9 @@ public class AuthSessionService {
     @Resource
     AuthProperties authProperties;
 
+    @Resource
+    AuditRecorder auditRecorder;
+
     /**
      * Issued token pair
      *
@@ -77,10 +84,11 @@ public class AuthSessionService {
      *
      * @param user    user
      * @param request request (for login record)
+     * @param method  login method for the audit log (password or the OIDC provider id)
      * @return issued tokens
      */
     @Transactional(rollbackFor = Exception.class)
-    public IssuedTokens createSession(User user, HttpServletRequest request) {
+    public IssuedTokens createSession(User user, HttpServletRequest request, String method) {
         String sessionId = UUID.randomUUID().toString();
         String userAgent = request.getHeader("User-Agent");
         UserAgent ua = UserAgentUtil.parse(userAgent == null ? "" : userAgent);
@@ -115,6 +123,11 @@ public class AuthSessionService {
 
         String refreshToken = saveRefreshToken(user.getId(), sessionId);
         String accessToken = accessTokenService.issue(user.getId(), user.getUsername(), user.getRole(), sessionId);
+        auditRecorder.record(AuditEvent.of(AuditAction.LOGIN)
+                .actor(new AuditEvent.Actor(user.getId(), user.getUsername(), user.getRole(), sessionId))
+                .target(AuditTargetType.SESSION, sessionId, browserName)
+                .subject(user.getId())
+                .detail("method", method));
         return new IssuedTokens(accessToken, refreshToken, user, sessionId);
     }
 
@@ -135,12 +148,15 @@ public class AuthSessionService {
         );
         LocalDateTime now = LocalDateTime.now();
         if ( token == null || Boolean.TRUE.equals(token.getRevoked()) || token.getExpiresAt().isBefore(now) ) {
+            auditRefresh(AuditAction.REFRESH_REJECTED, token,
+                    token == null ? "unknown" : Boolean.TRUE.equals(token.getRevoked()) ? "revoked" : "expired");
             throw unauthorized("Invalid refresh token.");
         }
         boolean rotate = true;
         if ( token.getUsedAt() != null ) {
             if ( token.getUsedAt().plus(authProperties.getRefreshToken().getReuseGrace()).isBefore(now) ) {
                 log.warn("Refresh token reuse detected, revoking session: {}", token.getFamily());
+                auditRefresh(AuditAction.REFRESH_REUSE, token, "reuse");
                 revokeSession(token.getFamily());
                 throw unauthorized("Invalid refresh token.");
             }
@@ -290,6 +306,22 @@ public class AuthSessionService {
         token.setRevoked(false);
         refreshTokenMapper.insert(token);
         return raw;
+    }
+
+    private void auditRefresh(AuditAction action, RefreshToken token, String reason) {
+        AuditEvent event = AuditEvent.of(action)
+                .failed(ResultStatusCodeConstant.UNAUTHORIZED.getResultCode(), "Invalid refresh token.")
+                .detail("reason", reason);
+        if ( token != null ) {
+            User user = userMapper.selectById(token.getUid());
+            event.actor(new AuditEvent.Actor(token.getUid(), user == null ? null : user.getUsername(),
+                            user == null ? null : user.getRole(), token.getFamily()))
+                    .target(AuditTargetType.SESSION, token.getFamily(), null)
+                    .subject(token.getUid());
+        } else {
+            event.actor(new AuditEvent.Actor(null, null, null, null));
+        }
+        auditRecorder.record(event);
     }
 
     private static LoginException unauthorized(String msg) {
