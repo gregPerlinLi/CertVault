@@ -69,7 +69,8 @@ const en = {
     users: "Users",
     binding: "CA binding",
     tools: "Certificate tools",
-    audit: "Sessions & tokens",
+    sessions: "Sessions & tokens",
+    audit: "Audit log",
     account: "My account",
     profile: "Profile",
     security: "Security",
@@ -690,7 +691,10 @@ const en = {
     tokensDesc:
       "Personal access tokens for the CertVault CLI and automation. Send them as",
     offlineTitle: "Sign-in history",
-    offlineDesc: "The last 20 ended sessions."
+    offlineDesc: "The last 20 ended sessions.",
+    activityTitle: "My activity",
+    activityDesc:
+      "Your own actions, actions by others on your account and certificates, and failed sign-ins to your account. Others are shown by role only."
   },
   sessions: {
     loginTime: "Signed in",
@@ -784,7 +788,7 @@ const en = {
     converted: "Converted, files downloaded",
     convertFailed: "Conversion failed"
   },
-  audit: {
+  sessionsAdmin: {
     sessionsTitle: "Sign-in records",
     sessionsDesc:
       "Sign-ins of every user. End a single session, or sign a user out everywhere.",
@@ -814,6 +818,124 @@ const en = {
     fetchTokensFailed: "Failed to load API tokens",
     owner: "Owner",
     total: "{n} total"
+  },
+  audit: {
+    title: "Audit log",
+    desc: "Every change, private key export and sign-in event. Entries cannot be edited or deleted.",
+    refresh: "Refresh",
+    total: "{n} entries",
+    empty: "No entries match the filters.",
+    fetchFailed: "Failed to load the audit log",
+    range: "Time range",
+    rangeCustom: "Custom range",
+    rangePlaceholder: "Pick dates",
+    ranges: {
+      d1: "24 hours",
+      d7: "7 days",
+      d30: "30 days",
+      d180: "180 days"
+    },
+    actor: "Actor",
+    actorPlaceholder: "Actor username",
+    ip: "IP prefix",
+    keyword: "Target name or ID",
+    category: "Category",
+    anyCategory: "Any category",
+    action: "Action",
+    anyAction: "Any action",
+    risk: "Risk",
+    anyRisk: "Any risk",
+    result: "Result",
+    anyResult: "Any result",
+    success: "Succeeded",
+    failed: "Failed",
+    clearFilters: "Clear filters",
+    filterBy: "Filter by {value}",
+    time: "Time",
+    target: "Target",
+    client: "Client",
+    details: "Entry details",
+    close: "Close",
+    export: "Export",
+    exportCsv: "Export CSV",
+    exportJson: "Export JSON",
+    exporting: "Exporting the audit log",
+    exported: "Audit log exported",
+    exportFailed: "Export failed",
+    exportHint:
+      "Exports use the current filters, newest first, up to 100,000 entries. The export itself is recorded.",
+    message: "Reason",
+    code: "Result code",
+    session: "Session",
+    apiToken: "API token",
+    userAgent: "User agent",
+    subject: "Affected user",
+    detail: "Details",
+    unknownActor: "Unknown",
+    you: "You",
+    someone: "A {role}",
+    anonymous: "Unknown visitor",
+    count: "{n} attempts",
+    riskLevels: {
+      NORMAL: "Normal",
+      SENSITIVE: "Sensitive",
+      HIGH: "High"
+    },
+    categories: {
+      AUTH: "Authentication",
+      SSL: "SSL certificates",
+      CA: "CA certificates",
+      USER: "Users",
+      SESSION: "Sessions",
+      TOKEN: "API tokens",
+      AUDIT: "Audit"
+    },
+    clients: {
+      WEB: "Web",
+      CLI: "CLI",
+      API: "API token",
+      SYSTEM: "System"
+    },
+    targetTypes: {
+      SSL: "SSL certificate",
+      CA: "CA",
+      USER: "User",
+      SESSION: "Session",
+      TOKEN: "API token"
+    },
+    actions: {
+      LOGIN: "Signed in",
+      LOGIN_FAILED: "Sign-in failed",
+      LOGOUT: "Signed out",
+      REFRESH_REUSE: "Refresh token reused",
+      REFRESH_REJECTED: "Refresh token rejected",
+      SSL_ISSUE: "Issued SSL certificate",
+      SSL_RENEW: "Renewed SSL certificate",
+      SSL_COMMENT: "Renamed SSL certificate",
+      SSL_DELETE: "Deleted SSL certificate",
+      SSL_PRIVKEY_EXPORT: "Exported SSL private key",
+      CA_CREATE: "Created CA",
+      CA_RENEW: "Renewed CA",
+      CA_IMPORT: "Imported CA",
+      CA_COMMENT: "Renamed CA",
+      CA_AVAILABILITY: "Changed CA availability",
+      CA_DELETE: "Deleted CA",
+      CA_PRIVKEY_EXPORT: "Exported CA private key",
+      CA_BIND: "Bound CA to user",
+      CA_UNBIND: "Unbound CA from user",
+      USER_CREATE: "Created user",
+      USER_UPDATE: "Updated user",
+      USER_PASSWORD_RESET: "Reset user password",
+      USER_ROLE_CHANGE: "Changed user role",
+      USER_DELETE: "Deleted user",
+      PROFILE_UPDATE: "Updated profile",
+      PASSWORD_CHANGE: "Changed password",
+      SESSION_REVOKE: "Ended session",
+      SESSION_REVOKE_ALL: "Signed out everywhere",
+      TOKEN_CREATE: "Created API token",
+      TOKEN_REVOKE: "Revoked API token",
+      AUDIT_EXPORT: "Exported audit log"
+    }
   }
 };
 

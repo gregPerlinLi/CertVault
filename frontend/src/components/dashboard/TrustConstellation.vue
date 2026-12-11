@@ -207,10 +207,12 @@ const open = (s: Star) =>
     <div v-else class="relative sky-well">
       <!-- Column captions -->
       <div
-        class="absolute flex font-semibold inset-x-0 justify-between pointer-events-none px-4 text-[0.6875rem] text-ink-faint top-2.5 tracking-[0.08em] uppercase">
-        <span>{{ t("dashboard.sky.roots") }}</span>
-        <span>{{ t("dashboard.sky.intermediates") }}</span>
-        <span>{{ t("dashboard.sky.leaves") }}</span>
+        class="font-semibold gap-2 grid grid-cols-3 pointer-events-none pt-2.5 px-3 sm:px-4 sm:text-[0.6875rem] sm:tracking-[0.08em] text-[0.625rem] text-ink-faint tracking-[0.04em] uppercase">
+        <span class="truncate">{{ t("dashboard.sky.roots") }}</span>
+        <span class="text-center truncate">{{
+          t("dashboard.sky.intermediates")
+        }}</span>
+        <span class="text-right truncate">{{ t("dashboard.sky.leaves") }}</span>
       </div>
 
       <svg

@@ -48,7 +48,8 @@ const keySizeOptions = computed(() => {
     case "RSA":
       return [2048, 3072, 4096, 5120];
     case "EC":
-      return [256, 384, 521];
+      // P-256 is not offered for CA keys
+      return variant === "ca" ? [384, 521] : [256, 384, 521];
     case "Ed25519":
       return [256];
     default:
@@ -150,6 +151,8 @@ watch(caSelection, (newValue) => {
       keySize.value = 2048;
       break;
     case "EC":
+      keySize.value = variant === "ca" ? 384 : 256;
+      break;
     case "Ed25519":
       keySize.value = 256;
       break;
@@ -161,6 +164,8 @@ watch(algorithm, (newValue) => {
       keySize.value = 2048;
       break;
     case "EC":
+      keySize.value = variant === "ca" ? 384 : 256;
+      break;
     case "Ed25519":
       keySize.value = 256;
       break;

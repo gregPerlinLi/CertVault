@@ -71,7 +71,8 @@ const zh: typeof en = {
     users: "用户",
     binding: "CA 绑定",
     tools: "证书工具",
-    audit: "会话与令牌",
+    sessions: "会话与令牌",
+    audit: "审计日志",
     account: "我的账户",
     profile: "个人资料",
     security: "安全",
@@ -684,7 +685,10 @@ const zh: typeof en = {
     tokensTitle: "API 令牌",
     tokensDesc: "用于 CertVault CLI 和自动化的个人访问令牌。请求时放在",
     offlineTitle: "登录历史",
-    offlineDesc: "最近 20 条已结束的会话。"
+    offlineDesc: "最近 20 条已结束的会话。",
+    activityTitle: "我的操作记录",
+    activityDesc:
+      "你自己的操作、他人对你的账户和证书的操作，以及针对你账户的登录失败。他人只显示角色。"
   },
   sessions: {
     loginTime: "登录时间",
@@ -776,7 +780,7 @@ const zh: typeof en = {
     converted: "转换完成，文件已下载",
     convertFailed: "转换失败"
   },
-  audit: {
+  sessionsAdmin: {
     sessionsTitle: "登录记录",
     sessionsDesc:
       "所有用户的登录记录。可结束单个会话，或强制登出用户的全部会话。",
@@ -804,6 +808,124 @@ const zh: typeof en = {
     fetchTokensFailed: "加载 API 令牌失败",
     owner: "所有者",
     total: "共 {n} 条"
+  },
+  audit: {
+    title: "审计日志",
+    desc: "记录所有变更、私钥导出与登录事件。日志不可修改或删除。",
+    refresh: "刷新",
+    total: "共 {n} 条",
+    empty: "没有符合筛选条件的记录。",
+    fetchFailed: "加载审计日志失败",
+    range: "时间范围",
+    rangeCustom: "自定义",
+    rangePlaceholder: "选择日期",
+    ranges: {
+      d1: "24 小时",
+      d7: "7 天",
+      d30: "30 天",
+      d180: "180 天"
+    },
+    actor: "操作者",
+    actorPlaceholder: "操作者用户名",
+    ip: "IP 前缀",
+    keyword: "对象名称或 ID",
+    category: "类别",
+    anyCategory: "全部类别",
+    action: "操作",
+    anyAction: "全部操作",
+    risk: "风险",
+    anyRisk: "全部风险",
+    result: "结果",
+    anyResult: "全部结果",
+    success: "成功",
+    failed: "失败",
+    clearFilters: "清除筛选",
+    filterBy: "按 {value} 筛选",
+    time: "时间",
+    target: "对象",
+    client: "客户端",
+    details: "记录详情",
+    close: "关闭",
+    export: "导出",
+    exportCsv: "导出 CSV",
+    exportJson: "导出 JSON",
+    exporting: "正在导出审计日志",
+    exported: "审计日志已导出",
+    exportFailed: "导出失败",
+    exportHint:
+      "按当前筛选条件导出，最新的在前，最多 100,000 条。导出操作本身也会被记录。",
+    message: "原因",
+    code: "结果码",
+    session: "会话",
+    apiToken: "API 令牌",
+    userAgent: "User Agent",
+    subject: "受影响用户",
+    detail: "详细信息",
+    unknownActor: "未知",
+    you: "你",
+    someone: "某位{role}",
+    anonymous: "未知访问者",
+    count: "{n} 次尝试",
+    riskLevels: {
+      NORMAL: "普通",
+      SENSITIVE: "敏感",
+      HIGH: "高危"
+    },
+    categories: {
+      AUTH: "身份认证",
+      SSL: "SSL 证书",
+      CA: "CA 证书",
+      USER: "用户",
+      SESSION: "会话",
+      TOKEN: "API 令牌",
+      AUDIT: "审计"
+    },
+    clients: {
+      WEB: "网页",
+      CLI: "命令行",
+      API: "API 令牌",
+      SYSTEM: "系统"
+    },
+    targetTypes: {
+      SSL: "SSL 证书",
+      CA: "CA",
+      USER: "用户",
+      SESSION: "会话",
+      TOKEN: "API 令牌"
+    },
+    actions: {
+      LOGIN: "登录",
+      LOGIN_FAILED: "登录失败",
+      LOGOUT: "退出登录",
+      REFRESH_REUSE: "刷新令牌被重复使用",
+      REFRESH_REJECTED: "刷新令牌被拒绝",
+      SSL_ISSUE: "签发 SSL 证书",
+      SSL_RENEW: "续期 SSL 证书",
+      SSL_COMMENT: "修改 SSL 证书备注",
+      SSL_DELETE: "删除 SSL 证书",
+      SSL_PRIVKEY_EXPORT: "导出 SSL 私钥",
+      CA_CREATE: "创建 CA",
+      CA_RENEW: "续期 CA",
+      CA_IMPORT: "导入 CA",
+      CA_COMMENT: "修改 CA 备注",
+      CA_AVAILABILITY: "启用/停用 CA",
+      CA_DELETE: "删除 CA",
+      CA_PRIVKEY_EXPORT: "导出 CA 私钥",
+      CA_BIND: "为用户绑定 CA",
+      CA_UNBIND: "解除用户的 CA 绑定",
+      USER_CREATE: "创建用户",
+      USER_UPDATE: "修改用户",
+      USER_PASSWORD_RESET: "重置用户密码",
+      USER_ROLE_CHANGE: "变更用户角色",
+      USER_DELETE: "删除用户",
+      PROFILE_UPDATE: "修改个人资料",
+      PASSWORD_CHANGE: "修改密码",
+      SESSION_REVOKE: "结束会话",
+      SESSION_REVOKE_ALL: "退出所有设备",
+      TOKEN_CREATE: "创建 API 令牌",
+      TOKEN_REVOKE: "吊销 API 令牌",
+      AUDIT_EXPORT: "导出审计日志"
+    }
   }
 };
 

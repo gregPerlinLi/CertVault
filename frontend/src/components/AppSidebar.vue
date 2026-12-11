@@ -55,9 +55,14 @@ const groups = computed<NavGroup[]>(() => {
         ...(isSuperadmin.value
           ? [
               {
+                to: "/dashboard/sessions",
+                label: "nav.sessions" as MessageKey,
+                icon: "pi-desktop"
+              },
+              {
                 to: "/dashboard/audit",
                 label: "nav.audit" as MessageKey,
-                icon: "pi-eye"
+                icon: "pi-history"
               }
             ]
           : [])
