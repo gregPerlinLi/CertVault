@@ -562,7 +562,8 @@ const zh: typeof en = {
   },
   users: {
     total: "共 {n} 位用户",
-    create: "创建用户",
+    create: "新建用户",
+    import: "导入 CSV",
     deleteSelected: "删除",
     updateRoles: "更改角色",
     searchPlaceholder: "搜索用户名、显示名称或邮箱…",
@@ -593,8 +594,19 @@ const zh: typeof en = {
       failed: "删除用户失败"
     }
   },
+  createUser: {
+    title: "新建用户",
+    subtitle: "创建单个账户",
+    usernameHint: "用于登录，创建后不可修改，不能包含空格。",
+    password: "初始密码",
+    passwordHint: "请通过安全的渠道告知用户。",
+    progress: "正在创建用户",
+    done: "已创建用户 {name}",
+    failed: "创建用户失败",
+    submit: "创建用户"
+  },
   createUsers: {
-    title: "创建用户",
+    title: "批量导入用户",
     subtitle: "从 CSV 文件批量导入账户",
     tipsTitle: "CSV 格式",
     tip1: "UTF-8 编码，不需要表头。",

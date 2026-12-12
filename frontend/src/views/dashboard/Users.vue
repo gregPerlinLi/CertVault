@@ -24,6 +24,7 @@ const busy = reactive({
 });
 const dialog = reactive({
   target: null as UserProfileDTO | null,
+  createUsr: false,
   createNewUsrs: false,
   updRols: false,
   mngSess: false,
@@ -158,11 +159,19 @@ onMounted(() => refUsrTable.value?.refresh());
             :loading="busy.delSelUsrs"
             @click="tryDelSelUsrs()"></Button>
           <Button
+            icon="pi pi-file-import"
+            severity="secondary"
+            size="small"
+            variant="outlined"
+            :disabled="usrTbl.loading"
+            :label="t('users.import')"
+            @click="dialog.createNewUsrs = true"></Button>
+          <Button
             icon="pi pi-user-plus"
             size="small"
             :disabled="usrTbl.loading"
             :label="t('users.create')"
-            @click="dialog.createNewUsrs = true"></Button>
+            @click="dialog.createUsr = true"></Button>
         </template>
       </template>
       <template #operations>
@@ -195,6 +204,9 @@ onMounted(() => refUsrTable.value?.refresh());
   </section>
 
   <!-- Dialogs -->
+  <CreateUsrDlg
+    v-model:visible="dialog.createUsr"
+    @success="refUsrTable?.refresh()" />
   <CreateNewUsrsDlg
     v-model:visible="dialog.createNewUsrs"
     @success="refUsrTable?.refresh()" />

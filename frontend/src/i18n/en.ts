@@ -566,7 +566,8 @@ const en = {
   },
   users: {
     total: "{n} users",
-    create: "Create users",
+    create: "New user",
+    import: "Import CSV",
     deleteSelected: "Delete",
     updateRoles: "Change role",
     searchPlaceholder: "Search username, name or email…",
@@ -597,8 +598,19 @@ const en = {
       failed: "Failed to delete users"
     }
   },
+  createUser: {
+    title: "New user",
+    subtitle: "Create a single account",
+    usernameHint: "Used to sign in. Cannot be changed later. No spaces.",
+    password: "Initial password",
+    passwordHint: "Share it with the user over a secure channel.",
+    progress: "Creating user",
+    done: "User {name} created",
+    failed: "Failed to create user",
+    submit: "Create user"
+  },
   createUsers: {
-    title: "Create users",
+    title: "Import users",
     subtitle: "Import accounts from CSV files",
     tipsTitle: "CSV format",
     tip1: "UTF-8 encoded, no header row.",
