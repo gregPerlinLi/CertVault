@@ -603,7 +603,9 @@ const zh: typeof en = {
     progress: "正在创建用户",
     done: "已创建用户 {name}",
     failed: "创建用户失败",
-    submit: "创建用户"
+    submit: "创建用户",
+    superadminWarn:
+      "超级管理员拥有全部权限，包括管理用户、查看审计日志和导出私钥。"
   },
   createUsers: {
     title: "批量导入用户",
@@ -611,7 +613,7 @@ const zh: typeof en = {
     tipsTitle: "CSV 格式",
     tip1: "UTF-8 编码，不需要表头。",
     tip2: "恰好 5 列：用户名、显示名称、邮箱、密码、角色。",
-    tip3: "角色为 admin 或 user。",
+    tip3: "角色为 user、admin 或 superadmin。",
     tip4: "按用户名和邮箱去重。",
     append: "添加 CSV 文件",
     clear: "全部清空",

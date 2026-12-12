@@ -146,7 +146,7 @@ export interface CreateUsrParams extends BaseParams {
   displayName: string;
   email: string;
   password: string;
-  role: 1 | 2;
+  role: 1 | 2 | 3;
 }
 export const createUsr = (params: CreateUsrParams) =>
   callRestfulApi<UserProfileDTO>({

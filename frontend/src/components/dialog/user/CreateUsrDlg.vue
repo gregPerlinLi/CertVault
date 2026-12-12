@@ -18,13 +18,14 @@ const form = reactive({
   displayName: "",
   email: "",
   password: "",
-  role: 1 as 1 | 2
+  role: 1 as 1 | 2 | 3
 });
 
 /* Computed */
 const options = computed(() => [
   { role: 1 as const, name: t("role.user"), icon: "pi-user" },
-  { role: 2 as const, name: t("role.admin"), icon: "pi-briefcase" }
+  { role: 2 as const, name: t("role.admin"), icon: "pi-briefcase" },
+  { role: 3 as const, name: t("role.superadmin"), icon: "pi-shield" }
 ]);
 const usernameInvalid = computed(
   () => form.username !== "" && /\s/.test(form.username)
@@ -140,7 +141,7 @@ watch(visible, () => {
       </Field>
       <fieldset class="form-section">
         <legend>{{ t("users.col.role") }}</legend>
-        <div class="gap-2 grid grid-cols-2" role="radiogroup">
+        <div class="gap-2 grid grid-cols-1 sm:grid-cols-3" role="radiogroup">
           <button
             v-for="o in options"
             :key="o.role"
@@ -154,6 +155,12 @@ watch(visible, () => {
             <span>{{ o.name }}</span>
           </button>
         </div>
+        <p
+          v-if="form.role === 3"
+          class="flex gap-2 items-center mt-2 text-warn text-xs">
+          <i class="pi pi-exclamation-triangle"></i>
+          {{ t("createUser.superadminWarn") }}
+        </p>
       </fieldset>
     </form>
     <template #footer>
