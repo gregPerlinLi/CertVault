@@ -313,7 +313,7 @@ defineExpose({ refresh });
 
   <GlassDialog
     v-model:visible="createVisible"
-    width="32rem"
+    :width="createdToken !== null ? '40rem' : '32rem'"
     :closable="!creating"
     :icon="createdToken !== null ? 'pi-check-circle' : 'pi-key'"
     :subtitle="createdToken !== null ? undefined : t('tokens.dlgSubtitle')"
@@ -322,9 +322,9 @@ defineExpose({ refresh });
     ">
     <!-- Created: show the token once -->
     <div v-if="createdToken !== null" class="flex flex-col gap-3">
-      <div class="flex gap-2 items-stretch p-1.5 well">
+      <div class="flex gap-2 items-center p-1.5 well">
         <code
-          class="break-all flex-1 font-code px-2 py-1.5 select-all text-ink text-sm">
+          class="flex-1 font-code min-w-0 overflow-x-auto px-2 py-1.5 select-all text-ink text-sm whitespace-nowrap">
           {{ createdToken }}
         </code>
         <Button

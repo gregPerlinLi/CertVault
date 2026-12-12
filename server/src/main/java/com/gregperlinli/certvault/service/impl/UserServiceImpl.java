@@ -232,6 +232,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if ( !GenericUtils.allOfNullable(createUserDTO) ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The parameter of the entity cannot be null.");
         }
+        checkRole(createUserDTO.getRole());
         User user = createUserDTO.toUser();
         if ( this.save(user) ) {
             return new UserProfileDTO(user);
@@ -252,6 +253,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user already exists.");
     }
 
+    private static void checkRole(Integer role) {
+        if ( role == null
+                || role < AccountTypeConstant.USER.getAccountType()
+                || role > AccountTypeConstant.SUPERADMIN.getAccountType() ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Invalid role: " + role);
+        }
+    }
+
     @Transactional(rollbackFor = Exception.class)
     @Override
     public Boolean createUsers(List<CreateUserDTO> createUserDTOs) throws Exception {
@@ -260,6 +269,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             if ( !GenericUtils.allOfNullable(dto) ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The parameter of the entity cannot be null.");
             }
+            checkRole(dto.getRole());
         }
 
         // 2. Pre-check username existence

@@ -607,7 +607,9 @@ const en = {
     progress: "Creating user",
     done: "User {name} created",
     failed: "Failed to create user",
-    submit: "Create user"
+    submit: "Create user",
+    superadminWarn:
+      "Superadmins have full control, including users, audit logs and private key exports."
   },
   createUsers: {
     title: "Import users",
@@ -615,7 +617,7 @@ const en = {
     tipsTitle: "CSV format",
     tip1: "UTF-8 encoded, no header row.",
     tip2: "Exactly 5 columns: username, display name, email, password, role.",
-    tip3: "Role is admin or user.",
+    tip3: "Role is user, admin or superadmin.",
     tip4: "Rows are de-duplicated by username and email.",
     append: "Add CSV file",
     clear: "Clear all",

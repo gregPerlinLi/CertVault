@@ -14,6 +14,12 @@ const { success, info, error, remove } = useNotify();
 // Emits
 const emits = defineEmits<{ success: [] }>();
 
+const CSV_ROLES: Record<string, 1 | 2 | 3 | undefined> = {
+  user: 1,
+  admin: 2,
+  superadmin: 3
+};
+
 /* Reactive */
 const refUsrTbl = useTemplateRef("refUsrTbl");
 const busy = ref(false);
@@ -37,11 +43,11 @@ const onFileSelected = (ev: Event) => {
       const uniqData = _(data)
         .uniqBy(({ username }: any) => username)
         .uniqBy(({ email }: any) => email)
-        .filter(({ role }: any) => ["admin", "user"].includes(role))
         .map((row: Record<string, string>) => ({
           ...row,
-          role: row.role === "user" ? 1 : 2
+          role: CSV_ROLES[row.role?.trim().toLowerCase() ?? ""]
         }))
+        .filter(({ role }: any) => role !== undefined)
         .value();
       success(t("createUsers.loaded", { n: uniqData.length }));
 
