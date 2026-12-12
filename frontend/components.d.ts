@@ -19,6 +19,7 @@ declare module 'vue' {
     Column: typeof import('primevue/column')['default']
     ConfirmDialog: typeof import('primevue/confirmdialog')['default']
     CreateNewUsrsDlg: typeof import('./src/components/dialog/user/CreateNewUsrsDlg.vue')['default']
+    CreateUsrDlg: typeof import('./src/components/dialog/user/CreateUsrDlg.vue')['default']
     DatePicker: typeof import('primevue/datepicker')['default']
     Dialog: typeof import('primevue/dialog')['default']
     DispCertInfoDlg: typeof import('./src/components/dialog/cert/DispCertInfoDlg.vue')['default']

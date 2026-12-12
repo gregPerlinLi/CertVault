@@ -2,7 +2,8 @@ import type {
   BaseParams,
   LoginRecordDTO,
   PageParams,
-  PageVO
+  PageVO,
+  UserProfileDTO
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
@@ -137,5 +138,20 @@ export const getAllUsrsLoginRecs = (params: GetAllUsrsLoginRecsParams = {}) =>
     method: "GET",
     baseUrl: "/api/v1/superadmin/user/session",
     searchParams: { ...params, abort: undefined },
+    abort: params.abort
+  });
+
+export interface CreateUsrParams extends BaseParams {
+  username: string;
+  displayName: string;
+  email: string;
+  password: string;
+  role: 1 | 2;
+}
+export const createUsr = (params: CreateUsrParams) =>
+  callRestfulApi<UserProfileDTO>({
+    method: "POST",
+    baseUrl: "/api/v1/superadmin/user",
+    payload: { ...params, abort: undefined },
     abort: params.abort
   });
