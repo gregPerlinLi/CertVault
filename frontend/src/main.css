@@ -217,6 +217,9 @@
   background:
     /* Fade into the base colour at the top so it meets Safari's status bar tint */
     linear-gradient(180deg, var(--sky-base), transparent 5.5rem),
+    /* Same at the bottom: iOS Safari clips fixed layers above its floating tab
+       bar and fills the strip below with the page colour */
+    linear-gradient(0deg, var(--sky-base), transparent 6rem),
     radial-gradient(60vw 50vh at 8% 0%, var(--sky-pool-a), transparent 70%),
     radial-gradient(55vw 55vh at 100% 100%, var(--sky-pool-b), transparent 70%),
     radial-gradient(80vw 60vh at 60% 40%, var(--sky-pool-c), transparent 75%),
