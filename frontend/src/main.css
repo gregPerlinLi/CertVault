@@ -207,10 +207,16 @@
 /* ───────────── Sky backdrop ───────────── */
 .sky {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  /* Mobile Safari sizes inset: 0 to the small viewport, leaving the area behind
+     its toolbars bare; size to the large viewport instead */
+  height: 100vh;
+  height: 100lvh;
   z-index: -1;
   pointer-events: none;
   background:
+    /* Fade into the base colour at the top so it meets Safari's status bar tint */
+    linear-gradient(180deg, var(--sky-base), transparent 5.5rem),
     radial-gradient(60vw 50vh at 8% 0%, var(--sky-pool-a), transparent 70%),
     radial-gradient(55vw 55vh at 100% 100%, var(--sky-pool-b), transparent 70%),
     radial-gradient(80vw 60vh at 60% 40%, var(--sky-pool-c), transparent 75%),
@@ -464,7 +470,8 @@
   /* Mobile Safari sizes fixed boxes to the small viewport, which leaves the area
      behind its toolbars undimmed; cover the large viewport and pad the sheet so
      its footer stays above the toolbar */
-  .p-dialog-mask.p-dialog-bottom {
+  .p-dialog-mask.p-dialog-bottom,
+  .p-drawer-mask {
     height: 100lvh !important;
   }
   .p-dialog-bottom .p-dialog.glass-dialog {
