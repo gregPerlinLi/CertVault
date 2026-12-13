@@ -136,6 +136,25 @@
     background: var(--sky-base);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* iOS zooms into inputs smaller than 16px on focus */
+  @supports (-webkit-touch-callout: none) {
+    @media (pointer: coarse) {
+      input:not([type="checkbox"], [type="radio"], [type="range"]),
+      textarea,
+      select {
+        font-size: max(16px, 1em) !important;
+      }
+    }
+  }
+
+  /* WebKit dims disabled text on its own; let the theme colour apply */
+  input:disabled,
+  textarea:disabled {
+    -webkit-text-fill-color: currentColor;
+    opacity: 1;
   }
 
   body {
@@ -225,7 +244,8 @@
     background:
       linear-gradient(180deg, var(--glass-tint), transparent 40%),
       var(--glass-bg);
-    -webkit-backdrop-filter: blur(var(--blur)) saturate(170%);
+    /* Older WebKit ignores var() inside -webkit-backdrop-filter */
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
     backdrop-filter: blur(var(--blur)) saturate(170%);
     border: 1px solid var(--glass-border);
     border-radius: var(--island-radius);
@@ -408,6 +428,11 @@
     padding: 1rem 1.5rem 1.25rem;
     border-top: 1px solid var(--hairline);
   }
+  /* Replace PrimeVue's scale keyframes with our own transitions */
+  .p-dialog-enter-active.glass-dialog,
+  .p-dialog-leave-active.glass-dialog {
+    animation: none !important;
+  }
   .p-dialog-mask .p-dialog.glass-dialog {
     transition:
       transform 340ms var(--ease-spring),
@@ -418,15 +443,39 @@
     opacity: 0;
     transform: translateY(14px) scale(0.955) !important;
   }
-  .p-dialog-bottom .p-dialog-enter-from.glass-dialog,
-  .p-dialog-bottom .p-dialog-leave-to.glass-dialog {
-    transform: translateY(100%) !important;
-  }
+
+  /* Phone: a sheet attached to the bottom edge slides up and back down */
   .p-dialog-bottom .p-dialog.glass-dialog {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
+    border-bottom-width: 0;
     margin: 0;
-    max-height: 92dvh;
+    max-height: calc(92dvh - env(safe-area-inset-top));
+    transition: transform 460ms cubic-bezier(0.32, 0.72, 0, 1) !important;
+  }
+  .p-dialog-bottom .p-dialog-leave-active.glass-dialog {
+    transition: transform 300ms cubic-bezier(0.4, 0, 1, 1) !important;
+  }
+  .p-dialog-bottom .p-dialog-enter-from.glass-dialog,
+  .p-dialog-bottom .p-dialog-leave-to.glass-dialog {
+    opacity: 1;
+    transform: translateY(100%) !important;
+  }
+  /* Mobile Safari sizes fixed boxes to the small viewport, which leaves the area
+     behind its toolbars undimmed; cover the large viewport and pad the sheet so
+     its footer stays above the toolbar */
+  .p-dialog-mask.p-dialog-bottom {
+    height: 100lvh !important;
+  }
+  .p-dialog-bottom .p-dialog.glass-dialog {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 100lvh - 100dvh);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .p-dialog-mask .p-dialog.glass-dialog,
+    .p-dialog-bottom .p-dialog.glass-dialog,
+    .p-dialog-bottom .p-dialog-leave-active.glass-dialog {
+      transition-duration: 1ms !important;
+    }
   }
 
   .p-dialog-mask.p-overlay-mask {
