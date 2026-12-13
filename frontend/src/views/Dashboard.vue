@@ -12,7 +12,7 @@ watch(
 </script>
 
 <template>
-  <div class="flex gap-4 min-h-dvh p-3 sm:p-4">
+  <div class="flex gap-4 min-h-dvh p-3 safe-pad sm:p-4">
     <!-- Nav island (desktop) -->
     <aside
       class="glass hidden lg:flex flex-col h-[calc(100dvh-2rem)] p-4 shrink-0 sticky top-4 w-64">
@@ -47,7 +47,7 @@ watch(
     <!-- Work column -->
     <div class="flex flex-col gap-4 grow min-w-0">
       <AppHeader
-        class="glass sticky top-3 z-40 sm:top-4"
+        class="glass safe-top sticky top-3 z-40 sm:top-4"
         @open-menu="drawer = true" />
       <main class="min-w-0">
         <RouterView v-slot="{ Component, route: r }">
@@ -64,6 +64,28 @@ watch(
 </template>
 
 <style>
+.safe-pad {
+  padding-top: max(0.75rem, env(safe-area-inset-top));
+  padding-left: max(0.75rem, env(safe-area-inset-left));
+  padding-right: max(0.75rem, env(safe-area-inset-right));
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
+@media (width >= 40rem) {
+  .safe-pad {
+    padding-top: max(1rem, env(safe-area-inset-top));
+    padding-left: max(1rem, env(safe-area-inset-left));
+    padding-right: max(1rem, env(safe-area-inset-right));
+    padding-bottom: max(1rem, env(safe-area-inset-bottom));
+  }
+}
+.safe-top {
+  top: max(0.75rem, env(safe-area-inset-top));
+}
+@media (width >= 40rem) {
+  .safe-top {
+    top: max(1rem, env(safe-area-inset-top));
+  }
+}
 .p-drawer.glass-drawer {
   margin: 0.75rem;
   height: calc(100dvh - 1.5rem);
