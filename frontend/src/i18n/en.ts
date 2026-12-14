@@ -801,6 +801,17 @@ const en = {
       legendTrusted: "Trusted by the system",
       legendStore: "Completed from the trust store",
       legendBroken: "Signature mismatch",
+      statusPlatform:
+        "Complete chain: every signature verifies up to a root CA on this platform",
+      platformCa: "CertVault CA",
+      addedFromPlatform: "From CertVault",
+      fromPlatform: "Completed from the CAs on this platform",
+      platformCount: "{n} completed from CertVault",
+      platformNote: "Managed on this platform as “{name}”",
+      platformHidden: "A CA on this platform that you cannot access",
+      platformDisabled: "Disabled",
+      legendPlatform: "CertVault CA",
+      legendPlatformLink: "Completed from CertVault",
       hierarchy: "Certificate hierarchy",
       statusComplete:
         "Complete chain: every signature verifies up to a self-signed root",

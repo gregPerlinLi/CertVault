@@ -201,7 +201,7 @@ watch(visible, () => {
   <GlassDialog
     v-model:visible="visible"
     icon="pi-file-export"
-    width="34rem"
+    width="42rem"
     :closable="canClose"
     :subtitle="data?.comment"
     :title="
@@ -226,7 +226,9 @@ watch(visible, () => {
             <i
               class="pi text-accent"
               :class="o.busy ? 'pi-spin pi-spinner' : o.icon"></i>
-            <span class="font-medium text-ink text-sm">{{ o.label }}</span>
+            <span class="font-medium text-ink text-sm whitespace-nowrap">{{
+              o.label
+            }}</span>
             <span class="font-code text-ink-faint text-[0.6875rem]">{{
               o.ext
             }}</span>
@@ -294,6 +296,7 @@ watch(visible, () => {
 
 <style scoped>
 .export-tile {
+  min-width: 0;
   display: flex;
   flex-direction: column;
   align-items: flex-start;

@@ -24,6 +24,9 @@ const current = computed<CertChainItem | undefined>(
 const addedFromStore = computed(
   () => result.chain.filter((c) => c.source === "TRUST_STORE").length
 );
+const addedFromPlatform = computed(
+  () => result.chain.filter((c) => c.source === "PLATFORM").length
+);
 
 /* Helpers */
 const commonName = (c: CertChainItem) => {
@@ -48,9 +51,14 @@ const role = (c: CertChainItem, chainIdx: number | null) => {
   return t("tools.chain.intermediate");
 };
 const where = (c: CertChainItem) =>
-  c.inputIndex === null
-    ? t("tools.chain.fromStore")
-    : t("tools.chain.position", { n: c.inputIndex + 1 });
+  c.source === "PLATFORM"
+    ? t("tools.chain.fromPlatform")
+    : c.inputIndex === null
+      ? t("tools.chain.fromStore")
+      : t("tools.chain.position", { n: c.inputIndex + 1 });
+/** Platform CA name the user may see */
+const platformName = (c: CertChainItem) =>
+  c.platformCa?.accessible ? (c.platformCa.comment ?? null) : null;
 const now = Date.now();
 const validity = (c: CertChainItem) => {
   if (new Date(c.details.notAfter).getTime() < now) {
@@ -69,12 +77,28 @@ const sigState = (c: CertChainItem) =>
       : c.selfSigned
         ? null
         : { tone: "warn" as const, label: t("tools.chain.issuerMissing") };
-const trustPill = (c: CertChainItem) =>
-  c.source === "TRUST_STORE"
-    ? t("tools.chain.addedFromStore")
-    : c.source === "TRUST_STORE_MATCH"
-      ? t("tools.chain.trusted")
-      : null;
+/** Where a CA comes from: this platform (accent) or the system trust store (success) */
+const originPills = (c: CertChainItem) => {
+  const pills: { tone: "accent" | "success"; label: string }[] = [];
+  if (c.platformCa) {
+    pills.push({
+      tone: "accent",
+      label:
+        c.source === "PLATFORM"
+          ? t("tools.chain.addedFromPlatform")
+          : t("tools.chain.platformCa")
+    });
+  }
+  if (c.source === "TRUST_STORE") {
+    pills.push({ tone: "success", label: t("tools.chain.addedFromStore") });
+  } else if (
+    c.source === "TRUST_STORE_MATCH" ||
+    (c.selfSigned && result.rootTrusted && c === result.chain.at(-1))
+  ) {
+    pills.push({ tone: "success", label: t("tools.chain.trusted") });
+  }
+  return pills;
+};
 
 const status = computed(() => {
   switch (result.status) {
@@ -85,11 +109,17 @@ const status = computed(() => {
             icon: "pi-verified",
             label: t("tools.chain.statusTrusted")
           }
-        : {
-            tone: "success" as const,
-            icon: "pi-check-circle",
-            label: t("tools.chain.statusComplete")
-          };
+        : result.rootPlatform
+          ? {
+              tone: "success" as const,
+              icon: "pi-verified",
+              label: t("tools.chain.statusPlatform")
+            }
+          : {
+              tone: "success" as const,
+              icon: "pi-check-circle",
+              label: t("tools.chain.statusComplete")
+            };
     case "INCOMPLETE":
       return {
         tone: "warn" as const,
@@ -123,6 +153,9 @@ const status = computed(() => {
       </p>
       <p class="text-ink-muted text-xs">
         {{ t("tools.chain.count", { n: result.chain.length }) }}
+        <template v-if="addedFromPlatform > 0">
+          · {{ t("tools.chain.platformCount", { n: addedFromPlatform }) }}
+        </template>
         <template v-if="addedFromStore > 0">
           · {{ t("tools.chain.storeCount", { n: addedFromStore }) }}
         </template>
@@ -141,6 +174,7 @@ const status = computed(() => {
       <h3 class="x-heading">{{ t("dashboard.sky.title") }}</h3>
       <ChainConstellation
         :chain="result.chain"
+        :root-trusted="result.rootTrusted"
         :label="commonName"
         :role="role"
         :selected="selected"
@@ -182,13 +216,14 @@ const status = computed(() => {
               </span>
             </span>
             <span
-              v-if="validity(c) || sigState(c) || trustPill(c)"
+              v-if="validity(c) || sigState(c) || originPills(c).length"
               class="chain-pills flex flex-wrap gap-1 ml-auto shrink-0">
               <StatusPill
-                v-if="trustPill(c)"
+                v-for="p in originPills(c)"
+                :key="p.label"
                 dot
-                tone="success"
-                :label="trustPill(c)!" />
+                :label="p.label"
+                :tone="p.tone" />
               <StatusPill
                 v-if="validity(c)"
                 dot
@@ -244,8 +279,29 @@ const status = computed(() => {
       <h3 class="font-semibold mb-1 text-base text-ink">
         {{ commonName(current) }}
       </h3>
-      <p class="mb-4 text-ink-faint text-xs">
+      <p
+        class="text-ink-faint text-xs"
+        :class="current.platformCa ? 'mb-2' : 'mb-4'">
         {{ where(current) }}
+      </p>
+      <p
+        v-if="current.platformCa"
+        class="flex flex-wrap gap-x-2 gap-y-1 items-center mb-4 platform-note text-sm">
+        <i class="pi pi-building-columns text-accent" aria-hidden="true"></i>
+        <template v-if="current.platformCa.accessible">
+          {{
+            t("tools.chain.platformNote", { name: platformName(current) ?? "" })
+          }}
+          <StatusPill
+            v-if="current.platformCa.available === false"
+            dot
+            tone="muted"
+            :label="t('tools.chain.platformDisabled')" />
+          <span class="font-code text-ink-faint text-xs">{{
+            current.platformCa.uuid
+          }}</span>
+        </template>
+        <template v-else>{{ t("tools.chain.platformHidden") }}</template>
       </p>
       <X509Details :key="selected" :details="current.details" />
     </section>
@@ -253,6 +309,12 @@ const status = computed(() => {
 </template>
 
 <style scoped>
+.platform-note {
+  padding: 0.5rem 0.75rem;
+  border-radius: 12px;
+  color: var(--ink);
+  background: var(--accent-soft);
+}
 .chain-tree {
   display: flex;
   flex-direction: column;

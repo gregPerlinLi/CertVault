@@ -6,6 +6,8 @@ import { EXPIRING_DAYS, certPhase, daysLeft, lifeLeft } from "@utils/cert";
 const props = defineProps<{
   /** Leaf first, root last */
   chain: CertChainItem[];
+  /** The root is in the system trust store */
+  rootTrusted?: boolean;
   /** Index into chain */
   selected: number;
   label: (c: CertChainItem) => string;
@@ -40,12 +42,14 @@ interface Star {
   glow: number;
   urgency: number;
   trusted: boolean;
+  platform: boolean;
   missingIssuer: boolean;
   broken: boolean;
 }
 
 const stars = computed<Star[]>(() => {
   const now = Date.now();
+  const rootTrusted = props.rootTrusted ?? false;
   const n = props.chain.length;
   return props.chain.map((c, idx) => {
     // Root sits on the left; a gentle arc keeps neighbours apart
@@ -89,7 +93,11 @@ const stars = computed<Star[]>(() => {
         phase === "expiring"
           ? Math.min(1, Math.max(0, 1 - days / EXPIRING_DAYS))
           : 0,
-      trusted: c.source !== "INPUT",
+      trusted:
+        c.source === "TRUST_STORE" ||
+        c.source === "TRUST_STORE_MATCH" ||
+        (c.selfSigned && rootTrusted && idx === n - 1),
+      platform: !!c.platformCa,
       missingIssuer: idx === n - 1 && c.signatureValid === null,
       broken: c.signatureValid === false
     };
@@ -107,16 +115,24 @@ const links = computed(() =>
         ? `M${p.x},${p.y} C${p.x},${my} ${s.x},${my} ${s.x},${s.y}`
         : `M${p.x},${p.y} C${mx},${p.y} ${mx},${s.y} ${s.x},${s.y}`,
       broken: s.broken,
-      fromStore: p.trusted && props.chain[p.idx]!.source === "TRUST_STORE",
+      fromStore: props.chain[p.idx]!.source === "TRUST_STORE",
+      fromPlatform: props.chain[p.idx]!.source === "PLATFORM",
       hot: props.selected === s.idx || props.selected === p.idx
     };
   })
 );
 
+/** Flat-topped hexagon: the platform mark, distinct from the round trust ring */
+const hexagon = (r: number) =>
+  Array.from({ length: 6 }, (_, i) => {
+    const a = (Math.PI / 3) * i;
+    return `${i ? "L" : "M"}${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`;
+  }).join(" ") + " Z";
 const clip = (v: string) => (v.length > 24 ? `${v.slice(0, 23)}…` : v);
 const ariaFor = (s: Star) => {
   const c = props.chain[s.idx]!;
   const parts = [props.label(c), props.role(c, s.idx)];
+  if (s.platform) parts.push(t("tools.chain.platformCa"));
   if (s.trusted) parts.push(t("tools.chain.trusted"));
   if (s.broken) parts.push(t("tools.chain.badSignature"));
   if (s.missingIssuer) parts.push(t("tools.chain.issuerMissing"));
@@ -189,6 +205,7 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
             :class="{
               'link-broken': l.broken,
               'link-store': l.fromStore,
+              'link-platform': l.fromPlatform,
               'link-hot': l.hot
             }"
             :d="l.d" />
@@ -248,6 +265,13 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
             class="trust"
             fill="none"
             :r="s.r + (s.kind === 'root' ? 8 : 5)" />
+          <path
+            v-if="s.platform"
+            class="platform"
+            fill="none"
+            :d="
+              hexagon(s.r + (s.kind === 'root' ? 8 : 5) + (s.trusted ? 4 : 0))
+            " />
           <circle
             v-if="selected === s.idx"
             class="sel"
@@ -279,6 +303,19 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
           <circle class="g-trust" fill="none" r="6.5" />
         </svg>
         {{ t("tools.chain.legendTrusted") }}
+      </li>
+      <li class="inline-flex gap-1.5 items-center">
+        <svg aria-hidden="true" class="glyph" viewBox="-8 -8 16 16">
+          <circle class="g-core" r="3" />
+          <path class="g-platform" fill="none" :d="hexagon(6.5)" />
+        </svg>
+        {{ t("tools.chain.legendPlatform") }}
+      </li>
+      <li class="inline-flex gap-1.5 items-center">
+        <svg aria-hidden="true" class="glyph" viewBox="-8 -2 16 4">
+          <path class="g-platform-link" d="M-8,0 L8,0" />
+        </svg>
+        {{ t("tools.chain.legendPlatformLink") }}
       </li>
       <li class="inline-flex gap-1.5 items-center">
         <svg aria-hidden="true" class="glyph" viewBox="-8 -2 16 4">
@@ -318,6 +355,12 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
 }
 .link-store {
   stroke-dasharray: 5 4;
+}
+.link-platform {
+  stroke: var(--accent);
+  stroke-opacity: 0.55;
+  stroke-dasharray: 1 3.5;
+  stroke-width: 1.75;
 }
 .link-broken {
   stroke: var(--danger);
@@ -359,6 +402,11 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
   stroke-width: 1.25;
   stroke-opacity: 0.8;
 }
+.star .platform {
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  stroke-linejoin: round;
+}
 .star .sel {
   stroke: var(--accent);
   stroke-width: 1.5;
@@ -394,6 +442,11 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
   .star .flare {
     animation: flare calc(2.6s - var(--urgency, 0) * 1.4s) ease-in-out infinite;
   }
+  .star .platform {
+    stroke: var(--accent);
+    stroke-width: 1.25;
+    stroke-linejoin: round;
+  }
   .star .sel {
     animation: orbit 12s linear infinite;
     transform-box: fill-box;
@@ -422,6 +475,17 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
 .g-trust {
   stroke: var(--success);
   stroke-width: 1.25;
+}
+.g-platform {
+  stroke: var(--accent);
+  stroke-width: 1.25;
+}
+.g-platform-link {
+  stroke: var(--accent);
+  stroke-opacity: 0.7;
+  stroke-width: 1.75;
+  stroke-dasharray: 1 3;
+  stroke-linecap: round;
 }
 .g-store {
   stroke: var(--star-link);

@@ -31,6 +31,10 @@ public class CertChainDTO {
             example = "true", requiredMode = Schema.RequiredMode.REQUIRED)
     private Boolean rootTrusted;
 
+    @Schema(description = "The root is a CA managed by this platform (supplied or completed from it)",
+            example = "false", requiredMode = Schema.RequiredMode.REQUIRED)
+    private Boolean rootPlatform;
+
     @Schema(description = "Number of duplicate certificates that were ignored", example = "0",
             requiredMode = Schema.RequiredMode.REQUIRED)
     private Integer duplicates;
@@ -51,7 +55,8 @@ public class CertChainDTO {
         private Integer inputIndex;
 
         @Schema(description = "INPUT: supplied by the user; TRUST_STORE: completed from the system trust store; "
-                + "TRUST_STORE_MATCH: supplied and also present in the system trust store",
+                + "TRUST_STORE_MATCH: supplied and also present in the system trust store; "
+                + "PLATFORM: completed from this platform's CAs; PLATFORM_MATCH: supplied and also a platform CA",
                 example = "INPUT", requiredMode = Schema.RequiredMode.REQUIRED)
         private String source;
 
@@ -67,5 +72,35 @@ public class CertChainDTO {
 
         @Schema(description = "Decoded certificate", requiredMode = Schema.RequiredMode.REQUIRED)
         private CertificateDetailsDTO details;
+
+        @Schema(description = "Set when the certificate is a CA managed by this platform")
+        private PlatformCa platformCa;
+
+        public ChainCert(Integer inputIndex, String source, Boolean ca, Boolean selfSigned,
+                         Boolean signatureValid, CertificateDetailsDTO details) {
+            this(inputIndex, source, ca, selfSigned, signatureValid, details, null);
+        }
+    }
+
+    /**
+     * A CA managed by this platform. The UUID and comment are only disclosed to users who may access the CA.
+     */
+    @AllArgsConstructor
+    @NoArgsConstructor
+    @Data
+    public static class PlatformCa {
+
+        @Schema(description = "The current user owns or is bound to the CA (or is a superadmin)", example = "true",
+                requiredMode = Schema.RequiredMode.REQUIRED)
+        private Boolean accessible;
+
+        @Schema(description = "CA UUID, only when accessible", example = "a33a8d93-e0a9-4068-90bb-da22395c1f40")
+        private String uuid;
+
+        @Schema(description = "CA comment, only when accessible", example = "GDUTNIC Root CA")
+        private String comment;
+
+        @Schema(description = "Whether the CA is enabled, only when accessible", example = "true")
+        private Boolean available;
     }
 }
