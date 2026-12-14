@@ -305,3 +305,20 @@ export interface AuditLogDTO {
   subject?: string;
   detail?: Record<string, unknown>;
 }
+
+export interface CertChainItem {
+  /** Position in the input, 0-based */
+  inputIndex: number;
+  ca: boolean;
+  selfSigned: boolean;
+  /** null when the issuer is not in the input */
+  signatureValid: boolean | null;
+  details: CertDetailDTO;
+}
+export interface CertChainDTO {
+  status: "COMPLETE" | "INCOMPLETE" | "BROKEN";
+  duplicates: number;
+  /** Leaf first, root last */
+  chain: CertChainItem[];
+  unrelated: CertChainItem[];
+}

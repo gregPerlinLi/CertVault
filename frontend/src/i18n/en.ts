@@ -775,8 +775,11 @@ const en = {
     inspectDesc:
       "Paste a PEM block or choose a file (PEM or DER) to see what is inside. Nothing is stored.",
     tabCert: "Certificate",
+    tabChain: "Chain",
     tabKey: "Private key",
     pastePlaceholderCert: "-----BEGIN CERTIFICATE-----",
+    pastePlaceholderChain:
+      "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\n…",
     pastePlaceholderKey: "-----BEGIN PRIVATE KEY-----",
     chooseFile: "Choose file",
     inspect: "Inspect",
@@ -784,6 +787,30 @@ const en = {
     inputEmpty: "Paste a PEM block or choose a file first",
     inspectFailed: "Failed to parse",
     result: "Result",
+    chain: {
+      hierarchy: "Certificate hierarchy",
+      statusComplete:
+        "Complete chain: every signature verifies up to a self-signed root",
+      statusIncomplete:
+        "Incomplete chain: the issuer of the top certificate is missing",
+      statusBroken: "Broken chain: a signature does not match its issuer",
+      count: "{n} certificates in the chain",
+      unrelatedCount: "{n} not part of the chain",
+      duplicates: "{n} duplicates ignored",
+      root: "Root CA",
+      intermediate: "Intermediate CA",
+      leaf: "End entity",
+      unrelated: "Not in the chain",
+      unrelatedHint:
+        "These certificates neither issued nor were issued by the chain above.",
+      until: "Expires {date}",
+      expired: "Expired",
+      notYetValid: "Not yet valid",
+      badSignature: "Signature invalid",
+      issuerMissing: "Issuer not provided",
+      position: "Certificate #{n} in the input",
+      details: "Details of {name}"
+    },
     convertTitle: "Convert",
     convertDesc:
       "Convert between PEM, DER and PKCS#12 (PFX). The private key is optional.",

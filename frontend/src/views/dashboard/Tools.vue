@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import type { CertDetailDTO, PrivkeyDetailDTO } from "@api/types";
+import type { CertChainDTO, CertDetailDTO, PrivkeyDetailDTO } from "@api/types";
 import {
   analyzeCert,
+  analyzeCertChain,
   analyzePrivkey,
   convertDerToPem,
   convertPemToDer,
@@ -36,14 +37,22 @@ const baseName = (name: string) =>
   name.replace(/\.[^.]+$/, "") || "certificate";
 
 /* Inspect */
+type InspectKind = Kind | "chain";
 const inspect = reactive({
-  kind: "cert" as Kind,
+  kind: "cert" as InspectKind,
   text: "",
   fileName: null as string | null,
   busy: false,
   cert: null as CertDetailDTO | null,
-  key: null as PrivkeyDetailDTO | null
+  key: null as PrivkeyDetailDTO | null,
+  chain: null as CertChainDTO | null
 });
+const KIND_LABEL = {
+  cert: "tools.tabCert",
+  chain: "tools.tabChain",
+  key: "tools.tabKey"
+} as const;
+const pemKind = (k: InspectKind): Kind => (k === "key" ? "key" : "cert");
 const onInspectFile = async (ev: Event) => {
   const input = ev.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -54,7 +63,7 @@ const onInspectFile = async (ev: Event) => {
   const bytes = await fileBytes(file);
   inspect.fileName = file.name;
   inspect.text = new TextDecoder()
-    .decode(b64ToU8Arr(toPemB64(bytes, inspect.kind)))
+    .decode(b64ToU8Arr(toPemB64(bytes, pemKind(inspect.kind))))
     .trim();
   runInspect();
 };
@@ -67,9 +76,12 @@ const runInspect = async () => {
   inspect.busy = true;
   inspect.cert = null;
   inspect.key = null;
+  inspect.chain = null;
   try {
-    const b64 = toPemB64(new TextEncoder().encode(text), inspect.kind);
-    if (inspect.kind === "cert") {
+    const b64 = toPemB64(new TextEncoder().encode(text), pemKind(inspect.kind));
+    if (inspect.kind === "chain") {
+      inspect.chain = await analyzeCertChain({ chain: b64 });
+    } else if (inspect.kind === "cert") {
       inspect.cert = await analyzeCert({ cert: b64 });
     } else {
       inspect.key = await analyzePrivkey({ privkey: b64 });
@@ -84,6 +96,7 @@ const clearInspect = () => {
   inspect.fileName = null;
   inspect.cert = null;
   inspect.key = null;
+  inspect.chain = null;
 };
 watch(
   () => inspect.kind,
@@ -205,30 +218,33 @@ watch(
           :aria-label="t('tools.inspectTitle')"
           :options="[
             { value: 'cert', label: t('tools.tabCert') },
+            { value: 'chain', label: t('tools.tabChain') },
             { value: 'key', label: t('tools.tabKey') }
           ]" />
         <Textarea
           v-model="inspect.text"
           class="font-code text-xs"
-          rows="8"
           spellcheck="false"
-          :aria-label="
-            inspect.kind === 'cert' ? t('tools.tabCert') : t('tools.tabKey')
-          "
+          :aria-label="t(KIND_LABEL[inspect.kind])"
           :placeholder="
-            inspect.kind === 'cert'
-              ? t('tools.pastePlaceholderCert')
-              : t('tools.pastePlaceholderKey')
-          " />
+            inspect.kind === 'key'
+              ? t('tools.pastePlaceholderKey')
+              : inspect.kind === 'chain'
+                ? t('tools.pastePlaceholderChain')
+                : t('tools.pastePlaceholderCert')
+          "
+          :rows="inspect.kind === 'chain' ? 12 : 8" />
         <div class="flex flex-wrap gap-2 items-center">
           <label class="file-btn">
             <input
               class="sr-only"
               type="file"
               :accept="
-                inspect.kind === 'cert'
-                  ? '.pem,.crt,.cer,.der'
-                  : '.pem,.key,.der'
+                inspect.kind === 'key'
+                  ? '.pem,.key,.der'
+                  : inspect.kind === 'chain'
+                    ? '.pem,.crt,.cer,.ca-bundle'
+                    : '.pem,.crt,.cer,.der'
               "
               @change="onInspectFile" />
             <i class="pi pi-folder-open"></i>
@@ -258,6 +274,12 @@ watch(
         class="border-hairline border-t mt-4 pt-4"
         :aria-label="t('tools.result')">
         <X509Details :details="inspect.cert" />
+      </section>
+      <section
+        v-else-if="inspect.chain"
+        class="border-hairline border-t mt-4 pt-4"
+        :aria-label="t('tools.result')">
+        <CertChainView :result="inspect.chain" />
       </section>
       <section
         v-else-if="inspect.key"
