@@ -715,7 +715,8 @@ public class UserController {
                                               @RequestBody JsonNode body) throws Exception {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                CertAnalyzer.inspect(requireField(body, "input", "The input cannot be empty.")));
+                CertAnalyzer.inspect(requireField(body, "input", "The input cannot be empty."),
+                        caService.platformCaLookup(SecurityUtils.currentUsername())));
     }
 
     private static String requireField(JsonNode body, String field, String msg) {
@@ -757,7 +758,8 @@ public class UserController {
                                                           @RequestBody JsonNode chainBase64) throws Exception {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                CertAnalyzer.analyzeChain(requireField(chainBase64, "chain", "The certificate chain cannot be empty.")));
+                CertAnalyzer.analyzeChain(requireField(chainBase64, "chain", "The certificate chain cannot be empty."),
+                        caService.platformCaLookup(SecurityUtils.currentUsername())));
     }
 
     @Operation(

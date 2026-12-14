@@ -394,6 +394,18 @@ public class CertAnalyzer {
      * @throws Exception 解析异常
      */
     public static CertChainDTO analyzeChain(String chainBase64) throws Exception {
+        return analyzeChain(chainBase64, PlatformCaLookup.NONE);
+    }
+
+    /**
+     * 解析证书链，并在链不完整时依次从本平台的 CA 与系统信任库中查找签发者补全
+     *
+     * @param chainBase64 Base64 编码的一个或多个 PEM 证书
+     * @param platform    本平台 CA 查询
+     * @return 证书链分析结果
+     * @throws Exception 解析异常
+     */
+    public static CertChainDTO analyzeChain(String chainBase64, PlatformCaLookup platform) throws Exception {
         String text;
         try {
             text = new String(Base64.getDecoder().decode(chainBase64), StandardCharsets.UTF_8);
@@ -497,11 +509,20 @@ public class CertAnalyzer {
             chain.add(chainCert(certs.get(i), inputIndexes.get(i), selfSigned[i], signatureValid[i]));
         }
 
-        // 5. Complete the chain from the system trust store when its top is not a root
+        // 5. Mark supplied certificates that are platform CAs
+        for (int k = 0; k < chain.size(); k++) {
+            PlatformCaLookup.Match m = platform.identify(certs.get(path.get(k)));
+            if ( m != null ) {
+                chain.get(k).setSource("PLATFORM_MATCH");
+                chain.get(k).setPlatformCa(m.info());
+            }
+        }
+
+        // 6. Complete the chain when its top is not a root: platform CAs first, then the system trust store
         X509CertificateHolder top = certs.get(path.getLast());
-        boolean rootTrusted = false;
         for (int guard = 0; guard < 4 && chain.getLast().getSignatureValid() == null; guard++) {
-            X509CertificateHolder issuer = TrustStore.findIssuer(top);
+            PlatformCaLookup.Match m = platform.findIssuer(top);
+            X509CertificateHolder issuer = m != null ? m.cert() : TrustStore.findIssuer(top);
             if ( issuer == null ) {
                 break;
             }
@@ -509,13 +530,25 @@ public class CertAnalyzer {
             boolean issuerSelfSigned = issuer.getSubject().equals(issuer.getIssuer());
             CertChainDTO.ChainCert added = chainCert(issuer, null, issuerSelfSigned,
                     issuerSelfSigned ? verifySignature(issuer, issuer) : null);
-            added.setSource("TRUST_STORE");
+            if ( m != null ) {
+                added.setSource("PLATFORM");
+                added.setPlatformCa(m.info());
+            } else {
+                added.setSource("TRUST_STORE");
+            }
             chain.add(added);
             top = issuer;
-            rootTrusted = true;
         }
-        if ( !rootTrusted && chain.getLast().getSelfSigned() && TrustStore.contains(top) ) {
-            chain.getLast().setSource("TRUST_STORE_MATCH");
+
+        // 7. Where the root comes from
+        CertChainDTO.ChainCert last = chain.getLast();
+        boolean rootPlatform = last.getSelfSigned() && last.getPlatformCa() != null;
+        // A trust store entry is a trust anchor even when it is not self-signed
+        boolean rootTrusted = "TRUST_STORE".equals(last.getSource());
+        if ( last.getSelfSigned() && !rootTrusted && TrustStore.contains(top) ) {
+            if ( "INPUT".equals(last.getSource()) ) {
+                last.setSource("TRUST_STORE_MATCH");
+            }
             rootTrusted = true;
         }
         List<CertChainDTO.ChainCert> unrelated = new ArrayList<>();
@@ -532,7 +565,7 @@ public class CertAnalyzer {
         } else {
             status = "COMPLETE";
         }
-        return new CertChainDTO(status, rootTrusted, duplicates, chain, unrelated);
+        return new CertChainDTO(status, rootTrusted, rootPlatform, duplicates, chain, unrelated);
     }
 
     private static final int MAX_CHAIN_LENGTH = 20;
@@ -545,6 +578,18 @@ public class CertAnalyzer {
      * @throws Exception 解析异常
      */
     public static InspectResultDTO inspect(String inputBase64) throws Exception {
+        return inspect(inputBase64, PlatformCaLookup.NONE);
+    }
+
+    /**
+     * 自动识别输入内容，证书链会同时查询本平台的 CA
+     *
+     * @param inputBase64 Base64 编码的 PEM 文本或 DER 字节
+     * @param platform    本平台 CA 查询
+     * @return 解析结果
+     * @throws Exception 解析异常
+     */
+    public static InspectResultDTO inspect(String inputBase64, PlatformCaLookup platform) throws Exception {
         byte[] raw;
         try {
             raw = Base64.getMimeDecoder().decode(inputBase64 == null ? "" : inputBase64.trim());
@@ -572,7 +617,7 @@ public class CertAnalyzer {
                 throw chainError("Invalid PEM format: check that every BEGIN line has a matching END line.");
             }
             if ( certs > 1 ) {
-                return new InspectResultDTO("CHAIN", null, analyzeChain(inputBase64), null);
+                return new InspectResultDTO("CHAIN", null, analyzeChain(inputBase64, platform), null);
             }
             if ( certs == 1 ) {
                 return new InspectResultDTO("CERTIFICATE",
@@ -612,7 +657,7 @@ public class CertAnalyzer {
         return path;
     }
 
-    static boolean verifySignature(X509CertificateHolder cert, X509CertificateHolder issuer) {
+    public static boolean verifySignature(X509CertificateHolder cert, X509CertificateHolder issuer) {
         try {
             return cert.isSignatureValid(new JcaContentVerifierProviderBuilder().setProvider("BC").build(issuer));
         } catch (Exception e) {

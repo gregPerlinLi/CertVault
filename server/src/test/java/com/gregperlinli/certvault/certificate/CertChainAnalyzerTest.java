@@ -133,6 +133,68 @@ class CertChainAnalyzerTest {
         assertTrue(top.getSelfSigned());
     }
 
+    /** A lookup over the test root and intermediate, accessible or not */
+    private static PlatformCaLookup platform(boolean accessible) throws Exception {
+        List<X509CertificateHolder> cas = List.of(holder(root), holder(intermediate));
+        return new PlatformCaLookup() {
+            private Match m(X509CertificateHolder c) {
+                return new Match(c, accessible
+                        ? new CertChainDTO.PlatformCa(true, "uuid-" + c.getSerialNumber(), "QA CA", true)
+                        : new CertChainDTO.PlatformCa(false, null, null, null));
+            }
+
+            @Override
+            public Match findIssuer(X509CertificateHolder cert) {
+                return cas.stream().filter(c -> c.getSubject().equals(cert.getIssuer())
+                        && CertAnalyzer.verifySignature(cert, c)).findFirst().map(this::m).orElse(null);
+            }
+
+            @Override
+            public Match identify(X509CertificateHolder cert) {
+                return cas.stream().filter(cert::equals).findFirst().map(this::m).orElse(null);
+            }
+        };
+    }
+
+    private static X509CertificateHolder holder(String pem) throws Exception {
+        return new X509CertificateHolder(new org.bouncycastle.util.io.pem.PemReader(new java.io.StringReader(pem))
+                .readPemObject().getContent());
+    }
+
+    private static CertChainDTO analyzeWith(PlatformCaLookup lookup, String... pems) throws Exception {
+        return CertAnalyzer.analyzeChain(Base64.getEncoder().encodeToString(
+                String.join("", pems).getBytes(StandardCharsets.UTF_8)), lookup);
+    }
+
+    @Test
+    void completesFromPlatformCas() throws Exception {
+        CertChainDTO dto = analyzeWith(platform(true), leaf);
+        assertEquals("COMPLETE", dto.getStatus());
+        assertTrue(dto.getRootPlatform());
+        assertFalse(dto.getRootTrusted());
+        assertEquals(List.of("INPUT", "PLATFORM", "PLATFORM"),
+                dto.getChain().stream().map(CertChainDTO.ChainCert::getSource).toList());
+        assertEquals("QA CA", dto.getChain().getLast().getPlatformCa().getComment());
+    }
+
+    @Test
+    void marksSuppliedPlatformCas() throws Exception {
+        CertChainDTO dto = analyzeWith(platform(true), leaf, intermediate);
+        assertEquals(List.of("INPUT", "PLATFORM_MATCH", "PLATFORM"),
+                dto.getChain().stream().map(CertChainDTO.ChainCert::getSource).toList());
+        assertNull(dto.getChain().getFirst().getPlatformCa());
+    }
+
+    @Test
+    void hidesInaccessiblePlatformCas() throws Exception {
+        CertChainDTO dto = analyzeWith(platform(false), leaf);
+        CertChainDTO.PlatformCa ca = dto.getChain().getLast().getPlatformCa();
+        assertFalse(ca.getAccessible());
+        assertNull(ca.getUuid());
+        assertNull(ca.getComment());
+        assertTrue(dto.getRootPlatform());
+    }
+
     @Test
     void privateRootIsNotTrusted() throws Exception {
         CertChainDTO dto = analyze(leaf, intermediate, root);

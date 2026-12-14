@@ -309,8 +309,23 @@ export interface AuditLogDTO {
 export interface CertChainItem {
   /** Position in the input, 0-based; null when taken from the trust store */
   inputIndex: number | null;
-  /** INPUT, TRUST_STORE (completed from it) or TRUST_STORE_MATCH (supplied and trusted) */
-  source: "INPUT" | "TRUST_STORE" | "TRUST_STORE_MATCH";
+  /**
+   * INPUT; TRUST_STORE / PLATFORM: completed from the system trust store / this platform's CAs;
+   * TRUST_STORE_MATCH / PLATFORM_MATCH: supplied and also found there
+   */
+  source:
+    | "INPUT"
+    | "TRUST_STORE"
+    | "TRUST_STORE_MATCH"
+    | "PLATFORM"
+    | "PLATFORM_MATCH";
+  /** Set when the certificate is a CA on this platform; details only when accessible */
+  platformCa?: {
+    accessible: boolean;
+    uuid?: string | null;
+    comment?: string | null;
+    available?: boolean | null;
+  } | null;
   ca: boolean;
   selfSigned: boolean;
   /** null when the issuer is not in the input */
@@ -321,6 +336,8 @@ export interface CertChainDTO {
   status: "COMPLETE" | "INCOMPLETE" | "BROKEN";
   /** The root is in the server's system trust store */
   rootTrusted: boolean;
+  /** The root is a CA on this platform */
+  rootPlatform: boolean;
   duplicates: number;
   /** Leaf first, root last */
   chain: CertChainItem[];

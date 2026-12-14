@@ -1,0 +1,52 @@
+package com.gregperlinli.certvault.certificate;
+
+import com.gregperlinli.certvault.domain.dto.CertChainDTO;
+import org.bouncycastle.cert.X509CertificateHolder;
+
+/**
+ * Finds CAs managed by this platform while analysing a certificate chain
+ *
+ * @author gregPerlinLi
+ */
+public interface PlatformCaLookup {
+
+    /**
+     * A platform CA certificate together with what the current user may see of it
+     *
+     * @param cert the CA certificate
+     * @param info shown to the user
+     */
+    record Match(X509CertificateHolder cert, CertChainDTO.PlatformCa info) {
+    }
+
+    /**
+     * A platform CA whose key verifies the certificate's signature
+     *
+     * @param cert certificate to find the issuer of
+     * @return the issuer, or {@code null}
+     */
+    Match findIssuer(X509CertificateHolder cert);
+
+    /**
+     * The platform CA that is exactly this certificate
+     *
+     * @param cert certificate supplied by the user
+     * @return the CA, or {@code null}
+     */
+    Match identify(X509CertificateHolder cert);
+
+    /**
+     * No platform CAs
+     */
+    PlatformCaLookup NONE = new PlatformCaLookup() {
+        @Override
+        public Match findIssuer(X509CertificateHolder cert) {
+            return null;
+        }
+
+        @Override
+        public Match identify(X509CertificateHolder cert) {
+            return null;
+        }
+    };
+}

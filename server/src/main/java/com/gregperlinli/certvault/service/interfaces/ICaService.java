@@ -178,4 +178,13 @@ public interface ICaService extends IService<Ca> {
      */
     Long countAllCa(Integer status);
 
+
+    /**
+     * Platform CAs for certificate chain analysis. Every CA is matched, but its UUID and comment are only
+     * disclosed when the user owns it, is bound to it while it is enabled, or is a superadmin.
+     *
+     * @param username current user
+     * @return lookup that loads the CAs on first use
+     */
+    com.gregperlinli.certvault.certificate.PlatformCaLookup platformCaLookup(String username);
 }

@@ -5,6 +5,7 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.gregperlinli.certvault.certificate.CaGenerator;
 import com.gregperlinli.certvault.certificate.CertAnalyzer;
+import com.gregperlinli.certvault.certificate.PlatformCaLookup;
 import com.gregperlinli.certvault.constant.AccountTypeConstant;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
@@ -21,6 +22,8 @@ import com.gregperlinli.certvault.utils.CertUtils;
 import com.gregperlinli.certvault.utils.EncryptAndDecryptUtils;
 import com.gregperlinli.certvault.utils.QueryUtils;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.bouncycastle.cert.X509CertificateHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,6 +40,7 @@ import java.util.stream.Collectors;
  * @author gregPerlinLi
  * @since 2025-03-03
  */
+@Slf4j
 @Service
 public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaService {
 
@@ -662,5 +666,68 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
                     "EC CA keys must use P-384 or P-521.");
         }
+    }
+
+    @Override
+    public PlatformCaLookup platformCaLookup(String username) {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", username).eq("deleted", false));
+        if ( user == null ) {
+            return PlatformCaLookup.NONE;
+        }
+        boolean superadmin = Objects.equals(user.getRole(), AccountTypeConstant.SUPERADMIN.getAccountType());
+        return new PlatformCaLookup() {
+            private record Entry(X509CertificateHolder cert, Ca ca, boolean accessible) {
+            }
+
+            private List<Entry> entries;
+
+            private List<Entry> entries() {
+                if ( entries != null ) {
+                    return entries;
+                }
+                Set<String> bound = caBindingService.list(new QueryWrapper<CaBinding>().select("ca_uuid").eq("uid", user.getId()))
+                        .stream().map(CaBinding::getCaUuid).collect(Collectors.toSet());
+                entries = new ArrayList<>();
+                for (Ca ca : list(new QueryWrapper<Ca>()
+                        .select("uuid", "cert", "owner", "comment", "available")
+                        .eq("deleted", false))) {
+                    try {
+                        entries.add(new Entry(CertUtils.parseCertificate(ca.getCert()), ca,
+                                superadmin || Objects.equals(ca.getOwner(), user.getId())
+                                        || (Boolean.TRUE.equals(ca.getAvailable()) && bound.contains(ca.getUuid()))));
+                    } catch (Exception e) {
+                        log.warn("Skipping CA {} with an unreadable certificate", ca.getUuid());
+                    }
+                }
+                return entries;
+            }
+
+            private Match match(Entry e) {
+                return new Match(e.cert(), e.accessible()
+                        ? new CertChainDTO.PlatformCa(true, e.ca().getUuid(), e.ca().getComment(), e.ca().getAvailable())
+                        : new CertChainDTO.PlatformCa(false, null, null, null));
+            }
+
+            @Override
+            public Match findIssuer(X509CertificateHolder cert) {
+                for (Entry e : entries()) {
+                    if ( e.cert().getSubject().equals(cert.getIssuer())
+                            && CertAnalyzer.verifySignature(cert, e.cert()) ) {
+                        return match(e);
+                    }
+                }
+                return null;
+            }
+
+            @Override
+            public Match identify(X509CertificateHolder cert) {
+                for (Entry e : entries()) {
+                    if ( e.cert().equals(cert) ) {
+                        return match(e);
+                    }
+                }
+                return null;
+            }
+        };
     }
 }
