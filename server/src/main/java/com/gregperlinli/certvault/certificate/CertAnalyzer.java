@@ -5,6 +5,8 @@ import com.gregperlinli.certvault.domain.entities.CertificateDetails.*;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.CertChainDTO;
 import com.gregperlinli.certvault.domain.dto.CertificateDetailsDTO;
+import com.gregperlinli.certvault.domain.dto.InspectResultDTO;
+import com.gregperlinli.certvault.domain.dto.PrivkeyDetailsDTO;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.utils.CertUtils;
 import org.bouncycastle.asn1.*;
@@ -494,6 +496,28 @@ public class CertAnalyzer {
         for (int i : path) {
             chain.add(chainCert(certs.get(i), inputIndexes.get(i), selfSigned[i], signatureValid[i]));
         }
+
+        // 5. Complete the chain from the system trust store when its top is not a root
+        X509CertificateHolder top = certs.get(path.getLast());
+        boolean rootTrusted = false;
+        for (int guard = 0; guard < 4 && chain.getLast().getSignatureValid() == null; guard++) {
+            X509CertificateHolder issuer = TrustStore.findIssuer(top);
+            if ( issuer == null ) {
+                break;
+            }
+            chain.getLast().setSignatureValid(true);
+            boolean issuerSelfSigned = issuer.getSubject().equals(issuer.getIssuer());
+            CertChainDTO.ChainCert added = chainCert(issuer, null, issuerSelfSigned,
+                    issuerSelfSigned ? verifySignature(issuer, issuer) : null);
+            added.setSource("TRUST_STORE");
+            chain.add(added);
+            top = issuer;
+            rootTrusted = true;
+        }
+        if ( !rootTrusted && chain.getLast().getSelfSigned() && TrustStore.contains(top) ) {
+            chain.getLast().setSource("TRUST_STORE_MATCH");
+            rootTrusted = true;
+        }
         List<CertChainDTO.ChainCert> unrelated = new ArrayList<>();
         for (int i = 0; i < n; i++) {
             if ( !path.contains(i) ) {
@@ -508,10 +532,71 @@ public class CertAnalyzer {
         } else {
             status = "COMPLETE";
         }
-        return new CertChainDTO(status, duplicates, chain, unrelated);
+        return new CertChainDTO(status, rootTrusted, duplicates, chain, unrelated);
     }
 
     private static final int MAX_CHAIN_LENGTH = 20;
+
+    /**
+     * 自动识别输入内容（证书、证书链或私钥，PEM 或 DER）并返回对应的解析结果
+     *
+     * @param inputBase64 Base64 编码的 PEM 文本或 DER 字节
+     * @return 解析结果
+     * @throws Exception 解析异常
+     */
+    public static InspectResultDTO inspect(String inputBase64) throws Exception {
+        byte[] raw;
+        try {
+            raw = Base64.getMimeDecoder().decode(inputBase64 == null ? "" : inputBase64.trim());
+        } catch (IllegalArgumentException e) {
+            throw chainError("The input is not valid Base64.");
+        }
+        if ( raw.length == 0 ) {
+            throw chainError("The input cannot be empty.");
+        }
+        String text = new String(raw, StandardCharsets.UTF_8);
+        if ( text.contains("-----BEGIN") ) {
+            int certs = 0;
+            boolean key = false;
+            try (PemReader reader = new PemReader(new StringReader(text))) {
+                PemObject obj;
+                while ( (obj = reader.readPemObject()) != null ) {
+                    String type = obj.getType();
+                    if ( type.endsWith("PRIVATE KEY") ) {
+                        key = true;
+                    } else if ( type.endsWith("CERTIFICATE") ) {
+                        certs++;
+                    }
+                }
+            } catch (java.io.IOException e) {
+                throw chainError("Invalid PEM format: check that every BEGIN line has a matching END line.");
+            }
+            if ( certs > 1 ) {
+                return new InspectResultDTO("CHAIN", null, analyzeChain(inputBase64), null);
+            }
+            if ( certs == 1 ) {
+                return new InspectResultDTO("CERTIFICATE",
+                        new CertificateDetailsDTO(analyzeCertificate(inputBase64)), null, null);
+            }
+            if ( key ) {
+                return new InspectResultDTO("PRIVATE_KEY", null, null, new PrivkeyDetailsDTO(analyzePrivkey(inputBase64)));
+            }
+            throw chainError("Unsupported PEM content: expected a certificate, certificate chain or private key.");
+        }
+        // DER: try a certificate first, then a private key
+        try {
+            X509CertificateHolder holder = new X509CertificateHolder(raw);
+            return new InspectResultDTO("CERTIFICATE", new CertificateDetailsDTO(analyzeCertificate(holder)), null, null);
+        } catch (Exception ignored) {
+            // not a certificate
+        }
+        try {
+            return new InspectResultDTO("PRIVATE_KEY", null, null, new PrivkeyDetailsDTO(analyzePrivkey(inputBase64)));
+        } catch (Exception ignored) {
+            // not a private key either
+        }
+        throw chainError("Unrecognised format: expected a PEM or DER encoded certificate, certificate chain or private key.");
+    }
 
     private static ParamValidateException chainError(String msg) {
         return new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), msg);
@@ -527,7 +612,7 @@ public class CertAnalyzer {
         return path;
     }
 
-    private static boolean verifySignature(X509CertificateHolder cert, X509CertificateHolder issuer) {
+    static boolean verifySignature(X509CertificateHolder cert, X509CertificateHolder issuer) {
         try {
             return cert.isSignatureValid(new JcaContentVerifierProviderBuilder().setProvider("BC").build(issuer));
         } catch (Exception e) {
@@ -535,14 +620,14 @@ public class CertAnalyzer {
         }
     }
 
-    private static CertChainDTO.ChainCert chainCert(X509CertificateHolder cert, int inputIndex,
+    private static CertChainDTO.ChainCert chainCert(X509CertificateHolder cert, Integer inputIndex,
                                                     boolean selfSigned, Boolean signatureValid) throws Exception {
         boolean ca = false;
         Extension bc = cert.getExtension(Extension.basicConstraints);
         if ( bc != null ) {
             ca = BasicConstraints.getInstance(bc.getParsedValue()).isCA();
         }
-        return new CertChainDTO.ChainCert(inputIndex, ca, selfSigned, signatureValid,
+        return new CertChainDTO.ChainCert(inputIndex, "INPUT", ca, selfSigned, signatureValid,
                 new CertificateDetailsDTO(analyzeCertificate(cert)));
     }
 

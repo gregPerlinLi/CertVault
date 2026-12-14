@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import type { CertChainDTO, CertDetailDTO, PrivkeyDetailDTO } from "@api/types";
+import type { InspectResultDTO } from "@api/types";
 import {
-  analyzeCert,
-  analyzeCertChain,
-  analyzePrivkey,
   convertDerToPem,
   convertPemToDer,
-  convertPemToPfx
+  convertPemToPfx,
+  inspectInput
 } from "@api/user/cert";
 import { b64ToU8Arr, readFileAsB64, saveFile, textToB64 } from "@utils/index";
 
@@ -36,23 +34,48 @@ const fileBytes = async (file: File) =>
 const baseName = (name: string) =>
   name.replace(/\.[^.]+$/, "") || "certificate";
 
-/* Inspect */
-type InspectKind = Kind | "chain";
+/* Inspect: one input, the server tells certificate, chain and private key apart */
 const inspect = reactive({
-  kind: "cert" as InspectKind,
   text: "",
+  /** Raw bytes of a binary (DER) file, BASE64 encoded */
+  binary: null as string | null,
   fileName: null as string | null,
   busy: false,
-  cert: null as CertDetailDTO | null,
-  key: null as PrivkeyDetailDTO | null,
-  chain: null as CertChainDTO | null
+  result: null as InspectResultDTO | null
 });
-const KIND_LABEL = {
-  cert: "tools.tabCert",
-  chain: "tools.tabChain",
-  key: "tools.tabKey"
-} as const;
-const pemKind = (k: InspectKind): Kind => (k === "key" ? "key" : "cert");
+/** Quick local guess shown while typing */
+const guess = computed(() => {
+  if (inspect.binary !== null) {
+    return t("tools.detect.binary");
+  }
+  const text = inspect.text;
+  const certs =
+    text.match(/-----BEGIN [A-Z0-9 ]*CERTIFICATE-----/g)?.length ?? 0;
+  if (certs > 1) {
+    return t("tools.detect.chain", { n: certs });
+  }
+  if (certs === 1) {
+    return t("tools.detect.cert");
+  }
+  if (/-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----/.test(text)) {
+    return t("tools.detect.key");
+  }
+  return null;
+});
+const resultType = computed(() => {
+  switch (inspect.result?.type) {
+    case "CHAIN":
+      return t("tools.detect.chain", {
+        n: inspect.result.chain?.chain.length ?? 0
+      });
+    case "CERTIFICATE":
+      return t("tools.detect.cert");
+    case "PRIVATE_KEY":
+      return t("tools.detect.key");
+    default:
+      return null;
+  }
+});
 const onInspectFile = async (ev: Event) => {
   const input = ev.target as HTMLInputElement;
   const file = input.files?.[0];
@@ -61,31 +84,29 @@ const onInspectFile = async (ev: Event) => {
     return;
   }
   const bytes = await fileBytes(file);
+  const text = new TextDecoder().decode(bytes);
   inspect.fileName = file.name;
-  inspect.text = new TextDecoder()
-    .decode(b64ToU8Arr(toPemB64(bytes, pemKind(inspect.kind))))
-    .trim();
+  if (text.includes("-----BEGIN")) {
+    inspect.binary = null;
+    inspect.text = text.slice(text.indexOf("-----BEGIN")).trim();
+  } else {
+    inspect.text = "";
+    inspect.binary = await readFileAsB64(file);
+  }
   runInspect();
 };
 const runInspect = async () => {
   const text = inspect.text.trim();
-  if (text.length === 0) {
+  if (text.length === 0 && inspect.binary === null) {
     warn(t("tools.inputEmpty"));
     return;
   }
   inspect.busy = true;
-  inspect.cert = null;
-  inspect.key = null;
-  inspect.chain = null;
+  inspect.result = null;
   try {
-    const b64 = toPemB64(new TextEncoder().encode(text), pemKind(inspect.kind));
-    if (inspect.kind === "chain") {
-      inspect.chain = await analyzeCertChain({ chain: b64 });
-    } else if (inspect.kind === "cert") {
-      inspect.cert = await analyzeCert({ cert: b64 });
-    } else {
-      inspect.key = await analyzePrivkey({ privkey: b64 });
-    }
+    inspect.result = await inspectInput({
+      input: inspect.binary ?? textToB64(text)
+    });
   } catch (err: unknown) {
     error((err as Error).message, t("tools.inspectFailed"));
   }
@@ -93,14 +114,18 @@ const runInspect = async () => {
 };
 const clearInspect = () => {
   inspect.text = "";
+  inspect.binary = null;
   inspect.fileName = null;
-  inspect.cert = null;
-  inspect.key = null;
-  inspect.chain = null;
+  inspect.result = null;
 };
 watch(
-  () => inspect.kind,
-  () => clearInspect()
+  () => inspect.text,
+  (v) => {
+    if (v !== "" && inspect.binary !== null) {
+      inspect.binary = null;
+      inspect.fileName = null;
+    }
+  }
 );
 
 /* Convert */
@@ -209,43 +234,37 @@ watch(
       :description="t('tools.inspectDesc')"
       :title="t('tools.inspectTitle')">
       <form class="flex flex-col gap-3" @submit.prevent="runInspect">
-        <SlideSelect
-          v-model="inspect.kind"
-          class="self-start"
-          option-label="label"
-          option-value="value"
-          :allow-empty="false"
-          :aria-label="t('tools.inspectTitle')"
-          :options="[
-            { value: 'cert', label: t('tools.tabCert') },
-            { value: 'chain', label: t('tools.tabChain') },
-            { value: 'key', label: t('tools.tabKey') }
-          ]" />
-        <Textarea
-          v-model="inspect.text"
-          class="font-code text-xs"
-          spellcheck="false"
-          :aria-label="t(KIND_LABEL[inspect.kind])"
-          :placeholder="
-            inspect.kind === 'key'
-              ? t('tools.pastePlaceholderKey')
-              : inspect.kind === 'chain'
-                ? t('tools.pastePlaceholderChain')
-                : t('tools.pastePlaceholderCert')
-          "
-          :rows="inspect.kind === 'chain' ? 12 : 8" />
+        <div class="relative">
+          <Textarea
+            v-model="inspect.text"
+            class="font-code text-xs w-full"
+            rows="10"
+            spellcheck="false"
+            :aria-describedby="guess ? 'inspect-guess' : undefined"
+            :aria-label="t('tools.inspectTitle')"
+            :disabled="inspect.binary !== null && inspect.busy"
+            :placeholder="t('tools.pastePlaceholder')" />
+          <p
+            v-if="inspect.binary !== null && inspect.text === ''"
+            class="absolute flex gap-2 inset-x-3 items-center pointer-events-none text-ink-muted text-sm top-3">
+            <i class="pi pi-file" aria-hidden="true"></i>
+            {{ t("tools.binaryLoaded", { name: inspect.fileName ?? "" }) }}
+          </p>
+        </div>
+        <p
+          v-if="guess"
+          id="inspect-guess"
+          class="flex gap-1.5 items-center text-ink-faint text-xs"
+          aria-live="polite">
+          <i class="pi pi-sparkles text-[0.6875rem]" aria-hidden="true"></i>
+          {{ t("tools.detect.looksLike", { type: guess }) }}
+        </p>
         <div class="flex flex-wrap gap-2 items-center">
           <label class="file-btn">
             <input
               class="sr-only"
               type="file"
-              :accept="
-                inspect.kind === 'key'
-                  ? '.pem,.key,.der'
-                  : inspect.kind === 'chain'
-                    ? '.pem,.crt,.cer,.ca-bundle'
-                    : '.pem,.crt,.cer,.der'
-              "
+              accept=".pem,.crt,.cer,.der,.key,.ca-bundle"
               @change="onInspectFile" />
             <i class="pi pi-folder-open"></i>
             {{ t("tools.chooseFile") }}
@@ -259,7 +278,10 @@ watch(
             class="ml-auto"
             severity="secondary"
             variant="text"
-            :disabled="inspect.text.length === 0 || inspect.busy"
+            :disabled="
+              (inspect.text.length === 0 && inspect.binary === null) ||
+              inspect.busy
+            "
             :label="t('tools.clear')"
             @click="clearInspect"></Button>
           <Button
@@ -270,22 +292,22 @@ watch(
         </div>
       </form>
       <section
-        v-if="inspect.cert"
-        class="border-hairline border-t mt-4 pt-4"
+        v-if="inspect.result"
+        class="border-hairline border-t flex flex-col gap-4 mt-4 pt-4"
         :aria-label="t('tools.result')">
-        <X509Details :details="inspect.cert" />
-      </section>
-      <section
-        v-else-if="inspect.chain"
-        class="border-hairline border-t mt-4 pt-4"
-        :aria-label="t('tools.result')">
-        <CertChainView :result="inspect.chain" />
-      </section>
-      <section
-        v-else-if="inspect.key"
-        class="border-hairline border-t mt-4 pt-4"
-        :aria-label="t('tools.result')">
-        <PrivkeyDetails :details="inspect.key" />
+        <p class="flex gap-2 items-center text-ink-muted text-xs">
+          {{ t("tools.detect.detected") }}
+          <StatusPill tone="accent" :label="resultType ?? ''" />
+        </p>
+        <CertChainView
+          v-if="inspect.result.chain"
+          :result="inspect.result.chain" />
+        <X509Details
+          v-else-if="inspect.result.certificate"
+          :details="inspect.result.certificate" />
+        <PrivkeyDetails
+          v-else-if="inspect.result.privateKey"
+          :details="inspect.result.privateKey" />
       </section>
     </Island>
 

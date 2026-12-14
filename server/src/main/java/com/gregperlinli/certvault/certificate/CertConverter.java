@@ -89,6 +89,8 @@ public class CertConverter {
             );
 
             return Base64.getEncoder().encodeToString(pfx.getEncoded());
+        } catch (ParamValidateException e) {
+            throw e;
         } catch (Exception e) {
             throw new CertificateException("PFX conversion failed: " + e.getMessage(), e);
         }
@@ -238,15 +240,15 @@ public class CertConverter {
         }
 
         // 2. 处理证书部分（必选）
-        byte[] certDerBytes = Base64.getDecoder().decode(encodedCertDer);
-        X509CertificateHolder certHolder = new X509CertificateHolder(certDerBytes);
+        X509CertificateHolder certHolder = CertUtils.parseCertificate(encodedCertDer);
         String pemCert = CertUtils.generatePemCertificate(certHolder);
         String certBase64 = CertUtils.encodeBase64(pemCert.getBytes());
 
         // 3. 处理私钥部分（可选）
         String keyBase64 = null;
         if (encodedKeyDer != null && !encodedKeyDer.isEmpty()) {
-            byte[] keyDerBytes = Base64.getDecoder().decode(encodedKeyDer);
+            // Validate and normalise to PKCS#8 before re-encoding
+            byte[] keyDerBytes = CertUtils.parsePrivateKeyInfo(encodedKeyDer).info().getEncoded();
             try (StringWriter keyWriter = new StringWriter()) {
                 try (PemWriter pemWriter = new PemWriter(keyWriter)) {
                     pemWriter.writeObject(new PemObject("PRIVATE KEY", keyDerBytes));

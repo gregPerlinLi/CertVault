@@ -766,14 +766,17 @@ const zh: typeof en = {
   tools: {
     inspectTitle: "解析",
     inspectDesc:
-      "粘贴 PEM 内容或选择文件（PEM 或 DER），查看其中的信息。不会保存任何内容。",
-    tabCert: "证书",
-    tabChain: "证书链",
-    tabKey: "私钥",
-    pastePlaceholderCert: "-----BEGIN CERTIFICATE-----",
-    pastePlaceholderChain:
-      "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\n…",
-    pastePlaceholderKey: "-----BEGIN PRIVATE KEY-----",
+      "粘贴或选择证书、证书链或私钥（PEM 或 DER），自动识别类型并解析。不会保存任何内容。",
+    pastePlaceholder: "粘贴证书、证书链（多段 PEM）或私钥",
+    binaryLoaded: "已载入二进制文件：{name}",
+    detect: {
+      looksLike: "看起来是{type}",
+      detected: "识别为",
+      cert: "证书",
+      chain: "证书链（{n} 张证书）",
+      key: "私钥",
+      binary: "二进制（DER）文件"
+    },
     chooseFile: "选择文件",
     inspect: "解析",
     clear: "清空",
@@ -781,9 +784,18 @@ const zh: typeof en = {
     inspectFailed: "解析失败",
     result: "结果",
     chain: {
+      statusTrusted: "受信任的证书链：签名逐级验证通过，根证书在系统信任库中",
+      trusted: "系统信任",
+      addedFromStore: "来自系统信任库",
+      fromStore: "由系统信任库补全",
+      storeCount: "其中 {n} 张由系统信任库补全",
+      legendTrusted: "系统信任",
+      legendStore: "由信任库补全",
+      legendBroken: "签名不匹配",
       hierarchy: "证书层次结构",
       statusComplete: "证书链完整：签名逐级验证通过，直至自签名根证书",
-      statusIncomplete: "证书链不完整：缺少最上层证书的签发者",
+      statusIncomplete:
+        "证书链不完整：最上层证书的签发者既未提供，也不在系统信任库中",
       statusBroken: "证书链断裂：有证书的签名与其签发者不匹配",
       count: "证书链共 {n} 张证书",
       unrelatedCount: "{n} 张不属于此链",

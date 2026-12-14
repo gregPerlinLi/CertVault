@@ -120,6 +120,62 @@ class CertChainAnalyzerTest {
     }
 
     @Test
+    void completesFromTrustStore() throws Exception {
+        // A real public chain without its root: github.com <- Sectigo DV E36 (root E46 is in cacerts)
+        String pem = new String(CertChainAnalyzerTest.class.getResourceAsStream("/chain/github.pem").readAllBytes(),
+                StandardCharsets.UTF_8);
+        CertChainDTO dto = analyze(pem);
+        assertTrue(dto.getRootTrusted(), "root should be completed from cacerts");
+        assertEquals("COMPLETE", dto.getStatus());
+        CertChainDTO.ChainCert top = dto.getChain().getLast();
+        assertEquals("TRUST_STORE", top.getSource());
+        assertNull(top.getInputIndex());
+        assertTrue(top.getSelfSigned());
+    }
+
+    @Test
+    void privateRootIsNotTrusted() throws Exception {
+        CertChainDTO dto = analyze(leaf, intermediate, root);
+        assertFalse(dto.getRootTrusted());
+        assertEquals("INPUT", dto.getChain().getLast().getSource());
+    }
+
+    @Test
+    void inspectDetectsType() throws Exception {
+        assertEquals("CERTIFICATE", inspect(leaf).getType());
+        assertEquals("CHAIN", inspect(leaf + intermediate).getType());
+        KeyPairGenerator gen = KeyPairGenerator.getInstance("EC");
+        gen.initialize(256);
+        StringWriter sw = new StringWriter();
+        try (PemWriter w = new PemWriter(sw)) {
+            w.writeObject(new PemObject("PRIVATE KEY", gen.generateKeyPair().getPrivate().getEncoded()));
+        }
+        assertEquals("PRIVATE_KEY", inspect(sw.toString()).getType());
+        // DER certificate
+        byte[] der = new org.bouncycastle.util.io.pem.PemReader(new java.io.StringReader(leaf)).readPemObject().getContent();
+        assertEquals("CERTIFICATE", CertAnalyzer.inspect(Base64.getEncoder().encodeToString(der)).getType());
+    }
+
+    @Test
+    void invalidInputIsAParameterError() {
+        assertThrows(ParamValidateException.class, () -> inspect("not a certificate"));
+        assertThrows(ParamValidateException.class,
+                () -> inspect("-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"));
+        assertThrows(ParamValidateException.class,
+                () -> inspect("-----BEGIN CERTIFICATE-----\nMIIB\n"));
+        assertThrows(ParamValidateException.class,
+                () -> CertAnalyzer.analyzeCertificate(Base64.getEncoder().encodeToString("garbage".getBytes())));
+        assertThrows(ParamValidateException.class,
+                () -> CertAnalyzer.analyzeCertificate("%%%"));
+        assertThrows(ParamValidateException.class,
+                () -> CertAnalyzer.analyzePrivkey(Base64.getEncoder().encodeToString(leaf.getBytes())));
+    }
+
+    private static com.gregperlinli.certvault.domain.dto.InspectResultDTO inspect(String text) throws Exception {
+        return CertAnalyzer.inspect(Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8)));
+    }
+
+    @Test
     void rejectsEmptyAndGarbage() {
         assertThrows(ParamValidateException.class, () -> analyze("hello"));
         assertThrows(ParamValidateException.class,
