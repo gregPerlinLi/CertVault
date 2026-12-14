@@ -681,7 +681,50 @@ public class UserController {
                                                                      @RequestBody JsonNode certBase64) throws Exception {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                new CertificateDetailsDTO(CertAnalyzer.analyzeCertificate(certBase64.get("cert").asString())));
+                new CertificateDetailsDTO(CertAnalyzer.analyzeCertificate(
+                        requireField(certBase64, "cert", "The certificate cannot be empty."))));
+    }
+
+    /**
+     * Inspect a certificate, certificate chain or private key, detecting the type
+     *
+     * @param body {@code {"input": base64}} of PEM text or DER bytes
+     * @return {@link ResultVO} detected type and analysis
+     * @throws Exception e exception
+     */
+    @Operation(
+            summary = "Inspect (auto-detect)",
+            description = "Detects whether the input is a certificate, a certificate chain or a private key "
+                    + "(PEM or DER) and returns the matching analysis"
+    )
+    @SuccessApiResponse
+    @ParamNotNullApiResponse
+    @PostMapping(value = "/cert/inspect")
+    public ResultVO<InspectResultDTO> inspect(@io.swagger.v3.oas.annotations.parameters.RequestBody(
+                                                      description = "Base64 of PEM text or DER bytes",
+                                                      content = @Content(
+                                                              examples = {@ExampleObject(value =
+                                                                      """
+                                                                      {
+                                                                          "input": "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t..."
+                                                                      }
+                                                                      """
+                                                              )}
+                                                      )
+                                              )
+                                              @RequestBody JsonNode body) throws Exception {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
+                "success",
+                CertAnalyzer.inspect(requireField(body, "input", "The input cannot be empty.")));
+    }
+
+    private static String requireField(JsonNode body, String field, String msg) {
+        JsonNode node = body == null ? null : body.get(field);
+        if ( node == null || node.isNull() || node.asString().isBlank() ) {
+            throw new com.gregperlinli.certvault.domain.exception.ParamValidateException(
+                    ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), msg);
+        }
+        return node.asString();
     }
 
     /**
@@ -712,14 +755,9 @@ public class UserController {
                                                                     )
                                                             )
                                                           @RequestBody JsonNode chainBase64) throws Exception {
-        JsonNode chain = chainBase64.get("chain");
-        if ( chain == null || chain.isNull() || chain.asString().isBlank() ) {
-            throw new com.gregperlinli.certvault.domain.exception.ParamValidateException(
-                    ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The certificate chain cannot be empty.");
-        }
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                CertAnalyzer.analyzeChain(chain.asString()));
+                CertAnalyzer.analyzeChain(requireField(chainBase64, "chain", "The certificate chain cannot be empty.")));
     }
 
     @Operation(
@@ -743,7 +781,8 @@ public class UserController {
                                                              @RequestBody JsonNode privkeyBase64) throws Exception {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
-                new PrivkeyDetailsDTO(CertAnalyzer.analyzePrivkey(privkeyBase64.get("privkey").asString())));
+                new PrivkeyDetailsDTO(CertAnalyzer.analyzePrivkey(
+                        requireField(privkeyBase64, "privkey", "The private key cannot be empty."))));
     }
 
     /**
@@ -778,7 +817,7 @@ public class UserController {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "Success",
                 CertConverter.convertFromPemToPfx(
-                        pemCertPrivkeyPassword.get("cert").asString(),
+                        requireField(pemCertPrivkeyPassword, "cert", "At least a certificate must be provided."),
                         ( pemCertPrivkeyPassword.get("privkey") != null ) ? pemCertPrivkeyPassword.get("privkey").asString() : null,
                         ( pemCertPrivkeyPassword.get("password") != null) ? pemCertPrivkeyPassword.get("password").asString() : null
                 )

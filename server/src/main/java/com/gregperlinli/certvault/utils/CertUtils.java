@@ -90,15 +90,47 @@ public class CertUtils {
      * @throws Exception 抛出异常
      */
     public static X509CertificateHolder parseCertificate(String certBase64) throws Exception {
-        String pemCert = new String(java.util.Base64.getDecoder().decode(certBase64));
-        try (PemReader pemReader = new PemReader(new StringReader(pemCert))) {
-            PemObject pemObject = pemReader.readPemObject();
-            if (pemObject == null) {
-                throw new CertificateException("无效的 PEM 证书内容");
-            }
-            // 直接使用 DER 编码字节创建证书对象
-            return new X509CertificateHolder(pemObject.getContent());
+        byte[] raw;
+        try {
+            raw = java.util.Base64.getMimeDecoder().decode(certBase64 == null ? "" : certBase64.trim());
+        } catch (IllegalArgumentException e) {
+            throw invalidCert("The certificate is not valid Base64.");
         }
+        String text = new String(raw, StandardCharsets.UTF_8);
+        if (!text.contains("-----BEGIN")) {
+            // Raw DER
+            try {
+                return new X509CertificateHolder(raw);
+            } catch (Exception e) {
+                throw invalidCert("Invalid certificate format: expected a PEM or DER encoded X.509 certificate.");
+            }
+        }
+        try (PemReader pemReader = new PemReader(new StringReader(text))) {
+            PemObject pemObject;
+            while ((pemObject = pemReader.readPemObject()) != null) {
+                String type = pemObject.getType();
+                if (type.endsWith("PRIVATE KEY")) {
+                    throw invalidCert("This is a private key, not a certificate.");
+                }
+                if ("CERTIFICATE".equals(type) || "X509 CERTIFICATE".equals(type) || "TRUSTED CERTIFICATE".equals(type)) {
+                    try {
+                        return new X509CertificateHolder(pemObject.getContent());
+                    } catch (Exception e) {
+                        throw invalidCert("Invalid certificate format: the certificate content is malformed.");
+                    }
+                }
+            }
+        } catch (IOException e) {
+            throw invalidCert("Invalid certificate format: the PEM content is malformed.");
+        }
+        throw invalidCert("No certificate found in the PEM content.");
+    }
+
+    /**
+     * Parameter error for a certificate that cannot be read
+     */
+    public static ParamValidateException invalidCert(String msg) {
+        return new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), msg);
     }
 
     /**

@@ -307,8 +307,10 @@ export interface AuditLogDTO {
 }
 
 export interface CertChainItem {
-  /** Position in the input, 0-based */
-  inputIndex: number;
+  /** Position in the input, 0-based; null when taken from the trust store */
+  inputIndex: number | null;
+  /** INPUT, TRUST_STORE (completed from it) or TRUST_STORE_MATCH (supplied and trusted) */
+  source: "INPUT" | "TRUST_STORE" | "TRUST_STORE_MATCH";
   ca: boolean;
   selfSigned: boolean;
   /** null when the issuer is not in the input */
@@ -317,8 +319,17 @@ export interface CertChainItem {
 }
 export interface CertChainDTO {
   status: "COMPLETE" | "INCOMPLETE" | "BROKEN";
+  /** The root is in the server's system trust store */
+  rootTrusted: boolean;
   duplicates: number;
   /** Leaf first, root last */
   chain: CertChainItem[];
   unrelated: CertChainItem[];
+}
+
+export interface InspectResultDTO {
+  type: "CERTIFICATE" | "CHAIN" | "PRIVATE_KEY";
+  certificate?: CertDetailDTO | null;
+  chain?: CertChainDTO | null;
+  privateKey?: PrivkeyDetailDTO | null;
 }

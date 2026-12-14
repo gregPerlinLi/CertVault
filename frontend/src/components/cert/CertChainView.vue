@@ -21,6 +21,10 @@ const current = computed<CertChainItem | undefined>(
     result.unrelated[selected.value - result.chain.length]
 );
 
+const addedFromStore = computed(
+  () => result.chain.filter((c) => c.source === "TRUST_STORE").length
+);
+
 /* Helpers */
 const commonName = (c: CertChainItem) => {
   const s = c.details.subject;
@@ -43,6 +47,10 @@ const role = (c: CertChainItem, chainIdx: number | null) => {
   }
   return t("tools.chain.intermediate");
 };
+const where = (c: CertChainItem) =>
+  c.inputIndex === null
+    ? t("tools.chain.fromStore")
+    : t("tools.chain.position", { n: c.inputIndex + 1 });
 const now = Date.now();
 const validity = (c: CertChainItem) => {
   if (new Date(c.details.notAfter).getTime() < now) {
@@ -58,16 +66,30 @@ const sigState = (c: CertChainItem) =>
     ? null
     : c.signatureValid === false
       ? { tone: "danger" as const, label: t("tools.chain.badSignature") }
-      : { tone: "warn" as const, label: t("tools.chain.issuerMissing") };
+      : c.selfSigned
+        ? null
+        : { tone: "warn" as const, label: t("tools.chain.issuerMissing") };
+const trustPill = (c: CertChainItem) =>
+  c.source === "TRUST_STORE"
+    ? t("tools.chain.addedFromStore")
+    : c.source === "TRUST_STORE_MATCH"
+      ? t("tools.chain.trusted")
+      : null;
 
 const status = computed(() => {
   switch (result.status) {
     case "COMPLETE":
-      return {
-        tone: "success" as const,
-        icon: "pi-verified",
-        label: t("tools.chain.statusComplete")
-      };
+      return result.rootTrusted
+        ? {
+            tone: "success" as const,
+            icon: "pi-verified",
+            label: t("tools.chain.statusTrusted")
+          }
+        : {
+            tone: "success" as const,
+            icon: "pi-check-circle",
+            label: t("tools.chain.statusComplete")
+          };
     case "INCOMPLETE":
       return {
         tone: "warn" as const,
@@ -101,6 +123,9 @@ const status = computed(() => {
       </p>
       <p class="text-ink-muted text-xs">
         {{ t("tools.chain.count", { n: result.chain.length }) }}
+        <template v-if="addedFromStore > 0">
+          · {{ t("tools.chain.storeCount", { n: addedFromStore }) }}
+        </template>
         <template v-if="result.unrelated.length > 0">
           ·
           {{ t("tools.chain.unrelatedCount", { n: result.unrelated.length }) }}
@@ -111,6 +136,17 @@ const status = computed(() => {
       </p>
     </div>
 
+    <!-- Trust star map -->
+    <section :aria-label="t('dashboard.sky.title')">
+      <h3 class="x-heading">{{ t("dashboard.sky.title") }}</h3>
+      <ChainConstellation
+        :chain="result.chain"
+        :label="commonName"
+        :role="role"
+        :selected="selected"
+        @select="selected = $event" />
+    </section>
+
     <!-- Hierarchy -->
     <section :aria-label="t('tools.chain.hierarchy')">
       <h3 class="x-heading">{{ t("tools.chain.hierarchy") }}</h3>
@@ -120,7 +156,7 @@ const status = computed(() => {
         :aria-label="t('tools.chain.hierarchy')">
         <li
           v-for="(c, depth) in hierarchy"
-          :key="c.inputIndex"
+          :key="`${c.inputIndex}-${depth}`"
           :style="{ '--depth': depth }">
           <button
             class="chain-node"
@@ -146,8 +182,13 @@ const status = computed(() => {
               </span>
             </span>
             <span
-              v-if="validity(c) || sigState(c)"
+              v-if="validity(c) || sigState(c) || trustPill(c)"
               class="chain-pills flex flex-wrap gap-1 ml-auto shrink-0">
+              <StatusPill
+                v-if="trustPill(c)"
+                dot
+                tone="success"
+                :label="trustPill(c)!" />
               <StatusPill
                 v-if="validity(c)"
                 dot
@@ -174,7 +215,7 @@ const status = computed(() => {
         class="chain-tree well"
         role="listbox"
         :aria-label="t('tools.chain.unrelated')">
-        <li v-for="(c, i) in result.unrelated" :key="c.inputIndex">
+        <li v-for="(c, i) in result.unrelated" :key="c.inputIndex ?? i">
           <button
             class="chain-node"
             role="option"
@@ -187,7 +228,7 @@ const status = computed(() => {
                 {{ commonName(c) }}
               </span>
               <span class="text-ink-faint text-xs">
-                {{ t("tools.chain.position", { n: c.inputIndex + 1 }) }}
+                {{ where(c) }}
               </span>
             </span>
           </button>
@@ -204,9 +245,9 @@ const status = computed(() => {
         {{ commonName(current) }}
       </h3>
       <p class="mb-4 text-ink-faint text-xs">
-        {{ t("tools.chain.position", { n: current.inputIndex + 1 }) }}
+        {{ where(current) }}
       </p>
-      <X509Details :key="current.inputIndex" :details="current.details" />
+      <X509Details :key="selected" :details="current.details" />
     </section>
   </div>
 </template>

@@ -1,0 +1,436 @@
+<script setup lang="ts">
+import type { CertChainItem } from "@api/types";
+import { EXPIRING_DAYS, certPhase, daysLeft, lifeLeft } from "@utils/cert";
+
+// A certificate chain drawn as the trust star map: root on the left, leaf on the right
+const props = defineProps<{
+  /** Leaf first, root last */
+  chain: CertChainItem[];
+  /** Index into chain */
+  selected: number;
+  label: (c: CertChainItem) => string;
+  role: (c: CertChainItem, idx: number) => string;
+}>();
+const emit = defineEmits<{ select: [idx: number] }>();
+
+/* Services */
+const { t } = useI18n();
+
+/* Layout: horizontal on wide screens, vertical (root on top) on phones */
+const vertical = useMediaQuery("(max-width: 639px)");
+const STEP = 150;
+const VSTEP = 92;
+const PAD = 54;
+const width = computed(() =>
+  vertical.value
+    ? 300
+    : Math.max(360, PAD * 2 + STEP * Math.max(1, props.chain.length - 1))
+);
+const height = computed(() =>
+  vertical.value ? PAD * 2 + VSTEP * Math.max(1, props.chain.length - 1) : 150
+);
+
+interface Star {
+  idx: number;
+  x: number;
+  y: number;
+  r: number;
+  kind: "root" | "mid" | "leaf";
+  phase: ReturnType<typeof certPhase>;
+  glow: number;
+  urgency: number;
+  trusted: boolean;
+  missingIssuer: boolean;
+  broken: boolean;
+}
+
+const stars = computed<Star[]>(() => {
+  const now = Date.now();
+  const n = props.chain.length;
+  return props.chain.map((c, idx) => {
+    // Root sits on the left; a gentle arc keeps neighbours apart
+    const pos = n - 1 - idx;
+    const wave = (pos % 2 === 0 ? -12 : 12) * (n > 2 ? 1 : 0);
+    const x = vertical.value
+      ? 96 + wave
+      : n === 1
+        ? width.value / 2
+        : PAD + pos * STEP;
+    const y = vertical.value
+      ? n === 1
+        ? height.value / 2
+        : PAD + pos * VSTEP
+      : height.value / 2 + wave;
+    const range = {
+      notBefore: c.details.notBefore,
+      notAfter: c.details.notAfter
+    };
+    const phase = certPhase(range, now);
+    const days = daysLeft(range, now);
+    const kind: Star["kind"] = c.selfSigned
+      ? "root"
+      : idx === 0 && !c.ca
+        ? "leaf"
+        : "mid";
+    return {
+      idx,
+      x,
+      y,
+      r: kind === "root" ? 8 : kind === "mid" ? 6 : 4.5,
+      kind,
+      phase,
+      glow:
+        phase === "expiring"
+          ? 1
+          : phase === "live"
+            ? 0.45 + lifeLeft(range, now) * 0.55
+            : 0.3,
+      urgency:
+        phase === "expiring"
+          ? Math.min(1, Math.max(0, 1 - days / EXPIRING_DAYS))
+          : 0,
+      trusted: c.source !== "INPUT",
+      missingIssuer: idx === n - 1 && c.signatureValid === null,
+      broken: c.signatureValid === false
+    };
+  });
+});
+
+const links = computed(() =>
+  stars.value.slice(0, -1).map((s) => {
+    const p = stars.value[s.idx + 1]!;
+    const mx = (p.x + s.x) / 2;
+    const my = (p.y + s.y) / 2;
+    return {
+      id: s.idx,
+      d: vertical.value
+        ? `M${p.x},${p.y} C${p.x},${my} ${s.x},${my} ${s.x},${s.y}`
+        : `M${p.x},${p.y} C${mx},${p.y} ${mx},${s.y} ${s.x},${s.y}`,
+      broken: s.broken,
+      fromStore: p.trusted && props.chain[p.idx]!.source === "TRUST_STORE",
+      hot: props.selected === s.idx || props.selected === p.idx
+    };
+  })
+);
+
+const clip = (v: string) => (v.length > 24 ? `${v.slice(0, 23)}…` : v);
+const ariaFor = (s: Star) => {
+  const c = props.chain[s.idx]!;
+  const parts = [props.label(c), props.role(c, s.idx)];
+  if (s.trusted) parts.push(t("tools.chain.trusted"));
+  if (s.broken) parts.push(t("tools.chain.badSignature"));
+  if (s.missingIssuer) parts.push(t("tools.chain.issuerMissing"));
+  return parts.join(" · ");
+};
+
+const onKey = (ev: KeyboardEvent, idx: number) => {
+  // Arrow keys walk the chain in visual order (root on the left)
+  const towardRoot = vertical.value ? "ArrowUp" : "ArrowLeft";
+  const towardLeaf = vertical.value ? "ArrowDown" : "ArrowRight";
+  if (ev.key === towardRoot && idx < props.chain.length - 1) {
+    emit("select", idx + 1);
+  } else if (ev.key === towardLeaf && idx > 0) {
+    emit("select", idx - 1);
+  } else {
+    return;
+  }
+  ev.preventDefault();
+  nextTick(() =>
+    (ev.currentTarget as Element | null)?.parentElement
+      ?.querySelector<SVGGElement>('[aria-pressed="true"]')
+      ?.focus()
+  );
+};
+</script>
+
+<template>
+  <div class="chain-sky">
+    <div class="overflow-x-auto">
+      <svg
+        class="block h-auto mx-auto"
+        role="group"
+        :aria-label="t('dashboard.sky.title')"
+        :style="
+          vertical
+            ? { width: '100%', maxWidth: '22rem' }
+            : {
+                minWidth: `${Math.min(width, 520)}px`,
+                width: '100%',
+                maxWidth: `${width * 1.6}px`
+              }
+        "
+        :viewBox="`0 0 ${width} ${height}`">
+        <defs>
+          <radialGradient id="chain-halo">
+            <stop offset="0%" stop-color="var(--star-halo)" />
+            <stop
+              offset="100%"
+              stop-color="var(--star-halo)"
+              stop-opacity="0" />
+          </radialGradient>
+          <radialGradient id="chain-halo-warn">
+            <stop
+              offset="0%"
+              stop-color="var(--star-warn)"
+              stop-opacity="0.6" />
+            <stop
+              offset="100%"
+              stop-color="var(--star-warn)"
+              stop-opacity="0" />
+          </radialGradient>
+        </defs>
+
+        <!-- Trust links -->
+        <g fill="none" stroke-linecap="round">
+          <path
+            v-for="l in links"
+            :key="l.id"
+            class="link"
+            :class="{
+              'link-broken': l.broken,
+              'link-store': l.fromStore,
+              'link-hot': l.hot
+            }"
+            :d="l.d" />
+        </g>
+
+        <!-- Missing issuer: a faint question mark where the next star would be -->
+        <g
+          v-if="stars.length && stars[stars.length - 1]!.missingIssuer"
+          aria-hidden="true"
+          class="ghost"
+          :transform="
+            vertical
+              ? `translate(${stars[stars.length - 1]!.x} ${Math.max(14, stars[stars.length - 1]!.y - 40)})`
+              : `translate(${Math.max(18, stars[stars.length - 1]!.x - 46)} ${stars[stars.length - 1]!.y})`
+          ">
+          <circle fill="none" r="7" />
+          <text dy="3.5" text-anchor="middle">?</text>
+        </g>
+
+        <!-- Stars -->
+        <g
+          v-for="s in stars"
+          :key="s.idx"
+          class="star"
+          role="button"
+          tabindex="0"
+          :aria-label="ariaFor(s)"
+          :aria-pressed="selected === s.idx"
+          :data-kind="s.kind"
+          :data-phase="s.phase"
+          :data-selected="selected === s.idx || undefined"
+          :style="s.urgency ? { '--urgency': s.urgency } : undefined"
+          :transform="`translate(${s.x} ${s.y})`"
+          @click="emit('select', s.idx)"
+          @keydown="onKey($event, s.idx)"
+          @keydown.enter.prevent="emit('select', s.idx)"
+          @keydown.space.prevent="emit('select', s.idx)">
+          <circle
+            v-if="s.phase === 'expiring'"
+            class="flare"
+            fill="url(#chain-halo-warn)"
+            :r="s.r * 3.4" />
+          <circle
+            v-else
+            fill="url(#chain-halo)"
+            :opacity="s.glow"
+            :r="s.r * 3.2" />
+          <circle class="hit" fill="transparent" :r="s.r + 10" />
+          <circle class="core" :opacity="s.glow" :r="s.r" />
+          <circle
+            v-if="s.kind === 'root'"
+            class="ring"
+            fill="none"
+            :r="s.r + 4" />
+          <circle
+            v-if="s.trusted"
+            class="trust"
+            fill="none"
+            :r="s.r + (s.kind === 'root' ? 8 : 5)" />
+          <circle
+            v-if="selected === s.idx"
+            class="sel"
+            fill="none"
+            :r="s.r + (s.kind === 'root' ? 12 : 9)" />
+          <text
+            v-if="!vertical"
+            class="caption"
+            text-anchor="middle"
+            :y="s.r + 24">
+            {{ role(chain[s.idx]!, s.idx) }}
+          </text>
+          <template v-else>
+            <text class="caption" dy="-2" text-anchor="start" :x="s.r + 18">
+              {{ role(chain[s.idx]!, s.idx) }}
+            </text>
+            <text class="name" dy="11" text-anchor="start" :x="s.r + 18">
+              {{ clip(label(chain[s.idx]!)) }}
+            </text>
+          </template>
+        </g>
+      </svg>
+    </div>
+    <ul
+      class="flex flex-wrap gap-x-4 gap-y-1 px-3 pb-2.5 text-ink-muted text-xs">
+      <li class="inline-flex gap-1.5 items-center">
+        <svg aria-hidden="true" class="glyph" viewBox="-8 -8 16 16">
+          <circle class="g-core" r="3" />
+          <circle class="g-trust" fill="none" r="6.5" />
+        </svg>
+        {{ t("tools.chain.legendTrusted") }}
+      </li>
+      <li class="inline-flex gap-1.5 items-center">
+        <svg aria-hidden="true" class="glyph" viewBox="-8 -2 16 4">
+          <path class="g-store" d="M-8,0 L8,0" />
+        </svg>
+        {{ t("tools.chain.legendStore") }}
+      </li>
+      <li class="inline-flex gap-1.5 items-center">
+        <svg aria-hidden="true" class="glyph" viewBox="-8 -2 16 4">
+          <path class="g-broken" d="M-8,0 L8,0" />
+        </svg>
+        {{ t("tools.chain.legendBroken") }}
+      </li>
+    </ul>
+  </div>
+</template>
+
+<style scoped>
+.chain-sky {
+  border-radius: var(--island-radius-sm);
+  background:
+    radial-gradient(90% 120% at 0% 50%, var(--accent-soft), transparent 60%),
+    var(--well);
+  border: 1px solid var(--hairline);
+  overflow: hidden;
+}
+.link {
+  stroke: var(--star-link);
+  stroke-width: 1.25;
+  transition:
+    stroke var(--dur-fast) ease,
+    stroke-width var(--dur-fast) ease;
+}
+.link-hot {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+.link-store {
+  stroke-dasharray: 5 4;
+}
+.link-broken {
+  stroke: var(--danger);
+  stroke-dasharray: 2 4;
+  stroke-width: 1.5;
+}
+.ghost circle {
+  stroke: var(--star-dead);
+  stroke-dasharray: 2 2.5;
+}
+.ghost text {
+  fill: var(--star-dead);
+  font-size: 9px;
+  font-weight: 650;
+}
+.star {
+  cursor: pointer;
+  outline: none;
+}
+.star .core {
+  fill: var(--star-live);
+  transition: transform var(--dur) var(--ease-spring);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.star[data-phase="expiring"] .core {
+  fill: var(--star-warn);
+}
+.star[data-phase="expired"] .core,
+.star[data-phase="pending"] .core {
+  fill: var(--star-dead);
+}
+.star .ring {
+  stroke: var(--star-live);
+  stroke-opacity: 0.35;
+}
+.star .trust {
+  stroke: var(--success);
+  stroke-width: 1.25;
+  stroke-opacity: 0.8;
+}
+.star .sel {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.star .caption {
+  fill: var(--ink-faint);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+}
+.star .name {
+  fill: var(--ink-muted);
+  font-size: 11px;
+}
+.star[data-selected] .caption {
+  fill: var(--accent);
+}
+.star:hover .core,
+.star:focus-visible .core {
+  transform: scale(1.4);
+}
+.star:focus-visible .hit {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+.star .flare {
+  opacity: calc(0.55 + var(--urgency, 0) * 0.45);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .star .flare {
+    animation: flare calc(2.6s - var(--urgency, 0) * 1.4s) ease-in-out infinite;
+  }
+  .star .sel {
+    animation: orbit 12s linear infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+}
+@keyframes flare {
+  50% {
+    opacity: 0.25;
+    transform: scale(0.85);
+  }
+}
+@keyframes orbit {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.glyph {
+  width: 0.875rem;
+  height: 0.875rem;
+  overflow: visible;
+}
+.g-core {
+  fill: var(--star-live);
+}
+.g-trust {
+  stroke: var(--success);
+  stroke-width: 1.25;
+}
+.g-store {
+  stroke: var(--star-link);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 2.5;
+}
+.g-broken {
+  stroke: var(--danger);
+  stroke-width: 1.5;
+  stroke-dasharray: 1.5 2.5;
+}
+</style>

@@ -773,14 +773,18 @@ const en = {
   tools: {
     inspectTitle: "Inspect",
     inspectDesc:
-      "Paste a PEM block or choose a file (PEM or DER) to see what is inside. Nothing is stored.",
-    tabCert: "Certificate",
-    tabChain: "Chain",
-    tabKey: "Private key",
-    pastePlaceholderCert: "-----BEGIN CERTIFICATE-----",
-    pastePlaceholderChain:
-      "-----BEGIN CERTIFICATE-----\n…\n-----END CERTIFICATE-----\n-----BEGIN CERTIFICATE-----\n…",
-    pastePlaceholderKey: "-----BEGIN PRIVATE KEY-----",
+      "Paste or choose a certificate, certificate chain or private key (PEM or DER). The type is detected automatically. Nothing is stored.",
+    pastePlaceholder:
+      "Paste a certificate, a certificate chain (several PEM blocks) or a private key",
+    binaryLoaded: "Binary file loaded: {name}",
+    detect: {
+      looksLike: "Looks like {type}",
+      detected: "Detected",
+      cert: "a certificate",
+      chain: "a certificate chain ({n} certificates)",
+      key: "a private key",
+      binary: "a binary (DER) file"
+    },
     chooseFile: "Choose file",
     inspect: "Inspect",
     clear: "Clear",
@@ -788,6 +792,15 @@ const en = {
     inspectFailed: "Failed to parse",
     result: "Result",
     chain: {
+      statusTrusted:
+        "Trusted chain: every signature verifies up to a root in the system trust store",
+      trusted: "System trusted",
+      addedFromStore: "From system trust store",
+      fromStore: "Completed from the system trust store",
+      storeCount: "{n} completed from the system trust store",
+      legendTrusted: "Trusted by the system",
+      legendStore: "Completed from the trust store",
+      legendBroken: "Signature mismatch",
       hierarchy: "Certificate hierarchy",
       statusComplete:
         "Complete chain: every signature verifies up to a self-signed root",

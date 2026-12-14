@@ -16,6 +16,7 @@ declare module 'vue' {
     Button: typeof import('primevue/button')['default']
     CertChainView: typeof import('./src/components/cert/CertChainView.vue')['default']
     CertMgr: typeof import('./src/components/CertMgr.vue')['default']
+    ChainConstellation: typeof import('./src/components/cert/ChainConstellation.vue')['default']
     Checkbox: typeof import('primevue/checkbox')['default']
     Column: typeof import('primevue/column')['default']
     ConfirmDialog: typeof import('primevue/confirmdialog')['default']
