@@ -1,5 +1,6 @@
 import type {
   BaseParams,
+  CertChainDTO,
   CertDetailDTO,
   CertPrivkeyDTO,
   PrivkeyDetailDTO
@@ -13,6 +14,18 @@ export const analyzeCert = (params: AnalyzeCertParams) =>
   callRestfulApi<CertDetailDTO>({
     method: "POST",
     baseUrl: "/api/v1/user/cert/analyze",
+    payload: { ...params, abort: undefined },
+    abort: params.abort
+  });
+
+export interface AnalyzeCertChainParams extends BaseParams {
+  /** BASE64 encoded PEM text with one or more certificates */
+  chain: string;
+}
+export const analyzeCertChain = (params: AnalyzeCertChainParams) =>
+  callRestfulApi<CertChainDTO>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/chain/analyze",
     payload: { ...params, abort: undefined },
     abort: params.abort
   });

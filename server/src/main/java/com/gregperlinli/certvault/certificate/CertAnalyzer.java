@@ -2,6 +2,10 @@ package com.gregperlinli.certvault.certificate;
 
 import com.gregperlinli.certvault.domain.entities.*;
 import com.gregperlinli.certvault.domain.entities.CertificateDetails.*;
+import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
+import com.gregperlinli.certvault.domain.dto.CertChainDTO;
+import com.gregperlinli.certvault.domain.dto.CertificateDetailsDTO;
+import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.utils.CertUtils;
 import org.bouncycastle.asn1.*;
 import org.bouncycastle.asn1.nist.NISTNamedCurves;
@@ -25,6 +29,10 @@ import org.bouncycastle.util.BigIntegers;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
 import org.bouncycastle.operator.DefaultAlgorithmNameFinder;
+import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder;
+import org.bouncycastle.util.io.pem.PemObject;
+import org.bouncycastle.util.io.pem.PemReader;
+import java.io.StringReader;
 
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
@@ -140,7 +148,17 @@ public class CertAnalyzer {
      * @throws Exception 解析异常
      */
     public static CertificateDetails analyzeCertificate(String certBase64) throws Exception {
-        X509CertificateHolder certHolder = CertUtils.parseCertificate(certBase64);
+        return analyzeCertificate(CertUtils.parseCertificate(certBase64));
+    }
+
+    /**
+     * 解析证书详细信息
+     *
+     * @param certHolder 已解析的证书
+     * @return 证书详细信息对象
+     * @throws Exception 解析异常
+     */
+    public static CertificateDetails analyzeCertificate(X509CertificateHolder certHolder) throws Exception {
         CertificateDetails details = new CertificateDetails();
 
         details.setVersion(certHolder.getVersionNumber());
@@ -364,6 +382,168 @@ public class CertAnalyzer {
         }
 
         return false;
+    }
+
+    /**
+     * 解析证书链：拆分 PEM 块，按签名关系找出每张证书的签发者，并按叶子到根排序
+     *
+     * @param chainBase64 Base64 编码的一个或多个 PEM 证书
+     * @return 证书链分析结果
+     * @throws Exception 解析异常
+     */
+    public static CertChainDTO analyzeChain(String chainBase64) throws Exception {
+        String text;
+        try {
+            text = new String(Base64.getDecoder().decode(chainBase64), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw chainError("The input is not valid Base64.");
+        }
+
+        // 1. Split into certificates, skipping other PEM blocks and duplicates
+        List<X509CertificateHolder> certs = new ArrayList<>();
+        List<Integer> inputIndexes = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        int index = 0;
+        int duplicates = 0;
+        try (PemReader reader = new PemReader(new StringReader(text))) {
+            PemObject obj;
+            while ( (obj = reader.readPemObject()) != null ) {
+                if ( !"CERTIFICATE".equals(obj.getType()) && !"X509 CERTIFICATE".equals(obj.getType()) ) {
+                    continue;
+                }
+                X509CertificateHolder holder;
+                try {
+                    holder = new X509CertificateHolder(obj.getContent());
+                } catch (Exception e) {
+                    throw chainError("Certificate #" + (index + 1) + " is malformed.");
+                }
+                if ( seen.add(HEX.formatHex(MessageDigest.getInstance("SHA-256").digest(holder.getEncoded()))) ) {
+                    certs.add(holder);
+                    inputIndexes.add(index);
+                } else {
+                    duplicates++;
+                }
+                index++;
+                if ( certs.size() > MAX_CHAIN_LENGTH ) {
+                    throw chainError("A chain may contain at most " + MAX_CHAIN_LENGTH + " certificates.");
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw chainError("Malformed PEM content.");
+        }
+        if ( certs.isEmpty() ) {
+            throw chainError("No certificate found.");
+        }
+
+        // 2. Link every certificate to its issuer, preferring one whose key verifies the signature
+        int n = certs.size();
+        Integer[] parent = new Integer[n];
+        Boolean[] signatureValid = new Boolean[n];
+        boolean[] selfSigned = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            X509CertificateHolder cert = certs.get(i);
+            if ( cert.getSubject().equals(cert.getIssuer()) ) {
+                selfSigned[i] = true;
+                signatureValid[i] = verifySignature(cert, cert);
+                continue;
+            }
+            Integer nameMatch = null;
+            for (int j = 0; j < n; j++) {
+                if ( j == i || !certs.get(j).getSubject().equals(cert.getIssuer()) ) {
+                    continue;
+                }
+                if ( verifySignature(cert, certs.get(j)) ) {
+                    parent[i] = j;
+                    signatureValid[i] = true;
+                    break;
+                }
+                if ( nameMatch == null ) {
+                    nameMatch = j;
+                }
+            }
+            if ( parent[i] == null && nameMatch != null ) {
+                parent[i] = nameMatch;
+                signatureValid[i] = false;
+            }
+        }
+
+        // 3. The leaf issues nothing; take the one with the longest path (input order breaks ties)
+        boolean[] issuesOther = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            if ( parent[i] != null ) {
+                issuesOther[parent[i]] = true;
+            }
+        }
+        List<Integer> path = null;
+        for (int i = 0; i < n; i++) {
+            if ( issuesOther[i] ) {
+                continue;
+            }
+            List<Integer> candidate = walk(i, parent);
+            if ( path == null || candidate.size() > path.size() ) {
+                path = candidate;
+            }
+        }
+        if ( path == null ) {
+            // Every certificate issues another one (a loop); start from the first
+            path = walk(0, parent);
+        }
+
+        // 4. Assemble
+        List<CertChainDTO.ChainCert> chain = new ArrayList<>();
+        for (int i : path) {
+            chain.add(chainCert(certs.get(i), inputIndexes.get(i), selfSigned[i], signatureValid[i]));
+        }
+        List<CertChainDTO.ChainCert> unrelated = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            if ( !path.contains(i) ) {
+                unrelated.add(chainCert(certs.get(i), inputIndexes.get(i), selfSigned[i], signatureValid[i]));
+            }
+        }
+        String status;
+        if ( chain.stream().anyMatch(c -> Boolean.FALSE.equals(c.getSignatureValid())) ) {
+            status = "BROKEN";
+        } else if ( !chain.getLast().getSelfSigned() ) {
+            status = "INCOMPLETE";
+        } else {
+            status = "COMPLETE";
+        }
+        return new CertChainDTO(status, duplicates, chain, unrelated);
+    }
+
+    private static final int MAX_CHAIN_LENGTH = 20;
+
+    private static ParamValidateException chainError(String msg) {
+        return new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), msg);
+    }
+
+    private static List<Integer> walk(int start, Integer[] parent) {
+        List<Integer> path = new ArrayList<>();
+        Integer cur = start;
+        while ( cur != null && !path.contains(cur) ) {
+            path.add(cur);
+            cur = parent[cur];
+        }
+        return path;
+    }
+
+    private static boolean verifySignature(X509CertificateHolder cert, X509CertificateHolder issuer) {
+        try {
+            return cert.isSignatureValid(new JcaContentVerifierProviderBuilder().setProvider("BC").build(issuer));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static CertChainDTO.ChainCert chainCert(X509CertificateHolder cert, int inputIndex,
+                                                    boolean selfSigned, Boolean signatureValid) throws Exception {
+        boolean ca = false;
+        Extension bc = cert.getExtension(Extension.basicConstraints);
+        if ( bc != null ) {
+            ca = BasicConstraints.getInstance(bc.getParsedValue()).isCA();
+        }
+        return new CertChainDTO.ChainCert(inputIndex, ca, selfSigned, signatureValid,
+                new CertificateDetailsDTO(analyzeCertificate(cert)));
     }
 
     private static List<NameAttribute> nameAttributes(X500Name name) {

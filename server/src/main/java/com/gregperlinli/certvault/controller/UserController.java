@@ -684,6 +684,44 @@ public class UserController {
                 new CertificateDetailsDTO(CertAnalyzer.analyzeCertificate(certBase64.get("cert").asString())));
     }
 
+    /**
+     * Analyze a certificate chain
+     *
+     * @param chainBase64 Base64 of one or more PEM certificates
+     * @return {@link ResultVO} chain ordered from the leaf to the root
+     * @throws Exception e exception
+     */
+    @Operation(
+            summary = "Analyze Certificate Chain",
+            description = "Splits concatenated PEM certificates, links each to its issuer by signature "
+                    + "and returns them ordered from the leaf to the root"
+    )
+    @SuccessApiResponse
+    @ParamNotNullApiResponse
+    @PostMapping(value = "/cert/chain/analyze")
+    public ResultVO<CertChainDTO> analyzeCertificateChain(@io.swagger.v3.oas.annotations.parameters.RequestBody(
+                                                                    description = "Certificate chain Base64",
+                                                                    content = @Content(
+                                                                            examples = {@ExampleObject(value =
+                                                                                    """
+                                                                                    {
+                                                                                        "chain": "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t..."
+                                                                                    }
+                                                                                    """
+                                                                            )}
+                                                                    )
+                                                            )
+                                                          @RequestBody JsonNode chainBase64) throws Exception {
+        JsonNode chain = chainBase64.get("chain");
+        if ( chain == null || chain.isNull() || chain.asString().isBlank() ) {
+            throw new com.gregperlinli.certvault.domain.exception.ParamValidateException(
+                    ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The certificate chain cannot be empty.");
+        }
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
+                "success",
+                CertAnalyzer.analyzeChain(chain.asString()));
+    }
+
     @Operation(
             summary = "Analyze Private Key",
             description = "Private key parser, used for parsing private key information"
