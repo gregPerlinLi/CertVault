@@ -9,6 +9,7 @@ import org.bouncycastle.asn1.DERBMPString;
 import org.bouncycastle.asn1.DERNull;
 import org.bouncycastle.asn1.DEROctetString;
 import org.bouncycastle.asn1.nist.NISTObjectIdentifiers;
+import org.bouncycastle.asn1.oiw.OIWObjectIdentifiers;
 import org.bouncycastle.asn1.x500.RDN;
 import org.bouncycastle.asn1.x500.X500Name;
 import org.bouncycastle.asn1.x500.style.BCStyle;
@@ -84,6 +85,20 @@ public class CertConverter {
      * @return Base64 编码的 PFX 字节数组
      */
     public static String convertFromPemToPfx(String encodedCertPem, String encodedKeyPem, String password) throws Exception {
+        return convertFromPemToPfx(encodedCertPem, encodedKeyPem, password, false);
+    }
+
+    /**
+     * 将 Base64 编码的 PEM 证书/私钥转换为 Base64 编码的 PKCS12 (PFX)
+     *
+     * @param encodedCertPem Base64 编码的完整 PEM 证书（包含头尾）
+     * @param encodedKeyPem  Base64 编码的完整 PEM 私钥（包含头尾）
+     * @param password       密码（可为空）
+     * @param compatible     兼容模式：使用 PBE-SHA1-3DES 加密与 HMAC-SHA1 校验，供不支持 AES 的旧系统导入
+     * @return Base64 编码的 PFX 字节数组
+     */
+    public static String convertFromPemToPfx(String encodedCertPem, String encodedKeyPem, String password,
+                                             boolean compatible) throws Exception {
         try {
             // 1. 参数基础校验
             if ( encodedCertPem == null || encodedCertPem.isEmpty() ) {
@@ -96,13 +111,19 @@ public class CertConverter {
             //    (PBKDF2 refuses empty passwords) and only the MAC is kept
             boolean protect = password != null && !password.isEmpty();
             char[] pwd = protect ? password.toCharArray() : new char[0];
-            OutputEncryptor encryptor = protect
-                    ? new JcePKCSPBEOutputEncryptorBuilder(NISTObjectIdentifiers.id_aes256_CBC)
+            //    Compatible mode: PBE-SHA1-3DES and HMAC-SHA1, which older Windows and macOS can import
+            OutputEncryptor encryptor = !protect
+                    ? null
+                    : compatible
+                    ? new JcePKCSPBEOutputEncryptorBuilder(PKCSObjectIdentifiers.pbeWithSHAAnd3_KeyTripleDES_CBC)
+                            .setProvider("BC")
+                            .setIterationCount(PFX_ITERATIONS)
+                            .build(pwd)
+                    : new JcePKCSPBEOutputEncryptorBuilder(NISTObjectIdentifiers.id_aes256_CBC)
                             .setProvider("BC")
                             .setPRF(new AlgorithmIdentifier(PKCSObjectIdentifiers.id_hmacWithSHA256, DERNull.INSTANCE))
                             .setIterationCount(PFX_ITERATIONS)
-                            .build(pwd)
-                    : null;
+                            .build(pwd);
 
             // 3. Certificate, tied to its key by the local key ID
             X509Certificate certificate = new JcaX509CertificateConverter()
@@ -132,7 +153,8 @@ public class CertConverter {
             }
 
             // 5. Integrity
-            PKCS12MacCalculatorBuilder macCalculatorBuilder = new JcePKCS12MacCalculatorBuilder(NISTObjectIdentifiers.id_sha256)
+            PKCS12MacCalculatorBuilder macCalculatorBuilder = new JcePKCS12MacCalculatorBuilder(
+                    compatible ? OIWObjectIdentifiers.idSHA1 : NISTObjectIdentifiers.id_sha256)
                     .setProvider("BC")
                     .setIterationCount(PFX_ITERATIONS);
             PKCS12PfxPdu pfx = pfxBuilder.build(macCalculatorBuilder, pwd);

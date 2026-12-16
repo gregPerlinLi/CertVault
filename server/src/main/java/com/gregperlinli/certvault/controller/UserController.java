@@ -799,7 +799,9 @@ public class UserController {
      */
     @Operation(
             summary = "Convert PEM to PFX(PKCS12)",
-            description = "Convert PEM format certificate and private key to PFX(PKCS12) format"
+            description = "Convert PEM format certificate and private key to PFX(PKCS12) format. Protected with "
+                    + "AES-256-CBC (PBKDF2-HMAC-SHA256) and an HMAC-SHA256 MAC; set `compatible` to true for "
+                    + "PBE-SHA1-3DES and HMAC-SHA1, which older Windows and macOS versions can import."
     )
     @ParamNotNullApiResponse
     @SuccessApiResponse
@@ -812,7 +814,8 @@ public class UserController {
                                                                     {
                                                                         "cert": "MIIB+zCCAVigAwIBAgIQJz+JlZg97kbB6ZnzUfe8pYDANBgk...",
                                                                         "privkey": "LS0tLS1CRUdJTiBQUklWQVRFIEtFWS0tLS0tCk1JSUV2Z0lCQU...",
-                                                                        "password": "password"
+                                                                        "password": "password",
+                                                                        "compatible": false
                                                                     }
                                                                     """
                                                             )}
@@ -824,7 +827,8 @@ public class UserController {
                 CertConverter.convertFromPemToPfx(
                         requireField(pemCertPrivkeyPassword, "cert", "At least a certificate must be provided."),
                         ( pemCertPrivkeyPassword.get("privkey") != null ) ? pemCertPrivkeyPassword.get("privkey").asString() : null,
-                        ( pemCertPrivkeyPassword.get("password") != null) ? pemCertPrivkeyPassword.get("password").asString() : null
+                        ( pemCertPrivkeyPassword.get("password") != null) ? pemCertPrivkeyPassword.get("password").asString() : null,
+                        pemCertPrivkeyPassword.hasNonNull("compatible") && pemCertPrivkeyPassword.get("compatible").asBoolean()
                 )
         );
     }
