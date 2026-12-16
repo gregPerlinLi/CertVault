@@ -93,6 +93,45 @@ class Pkcs12InspectTest {
         assertEquals(3, p.getChain().getChain().size());
     }
 
+    /** PFX files exported by CertVault use modern protection and open in the JDK key store */
+    @Test
+    void exportsModernPfx() throws Exception {
+        String certPem = Base64.getEncoder().encodeToString(
+                Pkcs12InspectTest.class.getResourceAsStream("/pfx/leaf.pem").readAllBytes());
+        String keyPem = Base64.getEncoder().encodeToString(
+                Pkcs12InspectTest.class.getResourceAsStream("/pfx/leaf.key").readAllBytes());
+        String pfx = CertConverter.convertFromPemToPfx(certPem, keyPem, PASSWORD);
+
+        Pkcs12DTO p = CertAnalyzer.inspect(pfx, PASSWORD, PlatformCaLookup.NONE).getPkcs12();
+        assertFalse(p.getLegacy());
+        assertEquals("SHA-256", p.getMacAlgorithm());
+        assertEquals(10_000, p.getMacIterations());
+        assertTrue(p.getEncryption().stream().allMatch(e -> e.startsWith("PBES2 (AES-256-CBC, PBKDF2-SHA-256)")));
+        assertEquals(1, p.getKeys().size());
+        assertEquals("www.example.test", p.getKeys().getFirst().getFriendlyName());
+        assertEquals(0, p.getKeys().getFirst().getCertificateIndex());
+        assertTrue(CertAnalyzer.inspect(pfx, null, PlatformCaLookup.NONE).getPkcs12().getPasswordRequired());
+
+        java.security.KeyStore ks = java.security.KeyStore.getInstance("PKCS12");
+        ks.load(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(pfx)), PASSWORD.toCharArray());
+        String alias = ks.aliases().nextElement();
+        assertTrue(ks.isKeyEntry(alias));
+        assertNotNull(ks.getKey(alias, PASSWORD.toCharArray()));
+        assertNotNull(ks.getCertificate(alias));
+
+        // Without a password the file still opens and the certificate alone also works
+        Pkcs12DTO open = CertAnalyzer.inspect(CertConverter.convertFromPemToPfx(certPem, keyPem, null), null,
+                PlatformCaLookup.NONE).getPkcs12();
+        assertFalse(open.getPasswordRequired());
+        assertFalse(open.getLegacy());
+        assertEquals("SHA-256", open.getMacAlgorithm());
+        assertEquals(1, open.getKeys().size());
+        Pkcs12DTO certOnly = CertAnalyzer.inspect(CertConverter.convertFromPemToPfx(certPem, null, PASSWORD), PASSWORD,
+                PlatformCaLookup.NONE).getPkcs12();
+        assertTrue(certOnly.getKeys().isEmpty());
+        assertFalse(certOnly.getLegacy());
+    }
+
     @Test
     void rejectsTruncatedFiles() throws Exception {
         byte[] raw = Base64.getDecoder().decode(b64("modern.pfx"));
