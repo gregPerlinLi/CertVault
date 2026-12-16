@@ -116,6 +116,14 @@ auth:
     # Comma separated origin patterns, e.g. https://certvault.example.com. Leave empty to disable CORS.
     allowed-origins: ${AUTH_CORS_ALLOWED_ORIGINS:}
 
+pki:
+  # Public base URL for the CA issuers link (Authority Information Access) in issued certificates;
+  # defaults to SERVER_BASE_URL, set to an empty value to omit AIA
+  base-url: ${PKI_BASE_URL:${SERVER_BASE_URL:}}
+  # Certificate policy OIDs of end-entity certificates, comma separated (default: CA/B Forum OV)
+  policy-oids: ${PKI_POLICY_OIDS:2.23.140.1.2.2}
+  # Certification Practice Statement URL added as a policy qualifier, empty for none
+  cps-url: ${PKI_CPS_URL:}
 audit:
   # Days to keep audit entries, 0 keeps them forever
   retention-days: ${AUDIT_RETENTION_DAYS:180}

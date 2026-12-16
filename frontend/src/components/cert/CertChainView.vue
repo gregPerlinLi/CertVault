@@ -10,6 +10,37 @@ const { t, fmtDateTime } = useI18n();
 // Root first, like a browser's certificate hierarchy
 const hierarchy = computed(() => [...result.chain].reverse());
 const selected = ref(0);
+/** Direction of the last move, for the details transition: 1 toward the root, -1 toward the leaf */
+const direction = ref(1);
+watch(selected, (to, from) => (direction.value = to > from ? 1 : -1));
+
+/* Sliding highlight behind the selected node */
+const treeRef = useTemplateRef<HTMLElement>("tree");
+const thumb = reactive({ y: 0, h: 0, x: 0, w: 0, shown: false, ready: false });
+const placeThumb = () => {
+  const el = treeRef.value?.querySelector<HTMLElement>(
+    '.chain-node[aria-selected="true"]'
+  );
+  if (!el || !treeRef.value) {
+    thumb.shown = false;
+    return;
+  }
+  const base = treeRef.value.getBoundingClientRect();
+  const r = el.getBoundingClientRect();
+  Object.assign(thumb, {
+    y: r.top - base.top,
+    x: r.left - base.left,
+    h: r.height,
+    w: r.width,
+    shown: true
+  });
+  if (!thumb.ready) {
+    requestAnimationFrame(() => (thumb.ready = true));
+  }
+};
+watch(selected, () => nextTick(placeThumb), { flush: "post" });
+onMounted(() => nextTick(placeThumb));
+useResizeObserver(treeRef, placeThumb);
 watch(
   () => result,
   () => (selected.value = 0),
@@ -185,9 +216,20 @@ const status = computed(() => {
     <section :aria-label="t('tools.chain.hierarchy')">
       <h3 class="x-heading">{{ t("tools.chain.hierarchy") }}</h3>
       <ol
+        ref="tree"
         class="chain-tree well"
         role="listbox"
         :aria-label="t('tools.chain.hierarchy')">
+        <span
+          aria-hidden="true"
+          class="chain-thumb"
+          :data-ready="thumb.ready || undefined"
+          :style="{
+            transform: `translate(${thumb.x}px, ${thumb.y}px)`,
+            width: `${thumb.w}px`,
+            height: `${thumb.h}px`,
+            opacity: thumb.shown ? 1 : 0
+          }"></span>
         <li
           v-for="(c, depth) in hierarchy"
           :key="`${c.inputIndex}-${depth}`"
@@ -272,39 +314,44 @@ const status = computed(() => {
     </section>
 
     <!-- Details of the selected certificate -->
-    <section
-      v-if="current"
-      class="border-hairline border-t pt-4"
-      :aria-label="t('tools.chain.details', { name: commonName(current) })">
-      <h3 class="font-semibold mb-1 text-base text-ink">
-        {{ commonName(current) }}
-      </h3>
-      <p
-        class="text-ink-faint text-xs"
-        :class="current.platformCa ? 'mb-2' : 'mb-4'">
-        {{ where(current) }}
-      </p>
-      <p
-        v-if="current.platformCa"
-        class="flex flex-wrap gap-x-2 gap-y-1 items-center mb-4 platform-note text-sm">
-        <i class="pi pi-building-columns text-accent" aria-hidden="true"></i>
-        <template v-if="current.platformCa.accessible">
-          {{
-            t("tools.chain.platformNote", { name: platformName(current) ?? "" })
-          }}
-          <StatusPill
-            v-if="current.platformCa.available === false"
-            dot
-            tone="muted"
-            :label="t('tools.chain.platformDisabled')" />
-          <span class="font-code text-ink-faint text-xs">{{
-            current.platformCa.uuid
-          }}</span>
-        </template>
-        <template v-else>{{ t("tools.chain.platformHidden") }}</template>
-      </p>
-      <X509Details :key="selected" :details="current.details" />
-    </section>
+    <Transition mode="out-in" :name="direction > 0 ? 'cert-up' : 'cert-down'">
+      <section
+        v-if="current"
+        :key="selected"
+        class="border-hairline border-t pt-4"
+        :aria-label="t('tools.chain.details', { name: commonName(current) })">
+        <h3 class="font-semibold mb-1 text-base text-ink">
+          {{ commonName(current) }}
+        </h3>
+        <p
+          class="text-ink-faint text-xs"
+          :class="current.platformCa ? 'mb-2' : 'mb-4'">
+          {{ where(current) }}
+        </p>
+        <p
+          v-if="current.platformCa"
+          class="flex flex-wrap gap-x-2 gap-y-1 items-center mb-4 platform-note text-sm">
+          <i class="pi pi-building-columns text-accent" aria-hidden="true"></i>
+          <template v-if="current.platformCa.accessible">
+            {{
+              t("tools.chain.platformNote", {
+                name: platformName(current) ?? ""
+              })
+            }}
+            <StatusPill
+              v-if="current.platformCa.available === false"
+              dot
+              tone="muted"
+              :label="t('tools.chain.platformDisabled')" />
+            <span class="font-code text-ink-faint text-xs">{{
+              current.platformCa.uuid
+            }}</span>
+          </template>
+          <template v-else>{{ t("tools.chain.platformHidden") }}</template>
+        </p>
+        <X509Details :details="current.details" />
+      </section>
+    </Transition>
   </div>
 </template>
 
@@ -355,9 +402,54 @@ ul.chain-tree > li + li::before {
 .chain-node:hover {
   background: color-mix(in srgb, var(--accent-soft), transparent 40%);
 }
-.chain-node[aria-selected="true"] {
+/* The highlight is drawn by .chain-thumb so it can slide between nodes */
+.chain-tree {
+  position: relative;
+  isolation: isolate;
+}
+ul.chain-tree .chain-node[aria-selected="true"] {
   background: var(--accent-soft);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent), transparent 60%);
+}
+.chain-thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: -1;
+  border-radius: 12px;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--accent), transparent 60%);
+  pointer-events: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .chain-thumb[data-ready] {
+    transition:
+      transform 420ms var(--ease-spring),
+      width 420ms var(--ease-spring),
+      height 420ms var(--ease-spring);
+  }
+  .cert-up-enter-active,
+  .cert-down-enter-active {
+    transition:
+      opacity 260ms var(--ease-out),
+      transform 360ms var(--ease-spring);
+  }
+  .cert-up-leave-active,
+  .cert-down-leave-active {
+    transition:
+      opacity 140ms ease-in,
+      transform 140ms ease-in;
+  }
+  .cert-up-enter-from,
+  .cert-down-leave-to {
+    opacity: 0;
+    transform: translateY(-10px);
+  }
+  .cert-down-enter-from,
+  .cert-up-leave-to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
 }
 .chain-node:focus-visible {
   outline: 2px solid var(--accent);

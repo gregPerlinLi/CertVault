@@ -82,6 +82,8 @@ public class WebSecurityConfig {
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS).permitAll()
+                        // Public CA certificates linked from issued certificates (Authority Information Access)
+                        .requestMatchers(HttpMethod.GET, "/pki/**").permitAll()
                         .requestMatchers("/oauth2/**", "/api/v1/auth/oauth/callback/**")
                             .access((authentication, context) ->
                                     new org.springframework.security.authorization.AuthorizationDecision(oidcEnabled))

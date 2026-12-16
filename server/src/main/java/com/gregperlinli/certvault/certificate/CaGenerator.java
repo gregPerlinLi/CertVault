@@ -187,6 +187,12 @@ public class CaGenerator {
                 // 根 CA：允许无限层级
                 certBuilder.addExtension(Extension.basicConstraints, true, new BasicConstraints(true));
             }
+            // Key identifiers; intermediates also link to the parent certificate and carry anyPolicy
+            CertExtensions.keyIdentifiers(certBuilder, caKeyPair.getPublic(), parentCert, parentPublicKey);
+            if (isIntermediate) {
+                CertExtensions.authorityInfoAccess(certBuilder, request.getExtensions(), request.getParentCaUuid());
+                CertExtensions.certificatePolicies(certBuilder, request.getExtensions(), true);
+            }
 
             // 12. 签名算法选择
             String signerAlg = switch (algorithm) {
@@ -318,6 +324,14 @@ public class CaGenerator {
                 certBuilder.addExtension(Extension.basicConstraints, true, new BasicConstraints(pathLen));
             } else {
                 certBuilder.addExtension(Extension.basicConstraints, true, new BasicConstraints(true));
+            }
+            PublicKey parentPublicKey = isIntermediate
+                    ? new JcaX509CertificateConverter().setProvider("BC").getCertificate(parentCert).getPublicKey()
+                    : null;
+            CertExtensions.keyIdentifiers(certBuilder, publicKey, parentCert, parentPublicKey);
+            if (isIntermediate) {
+                CertExtensions.authorityInfoAccess(certBuilder, request.getExtensions(), request.getParentCaUuid());
+                CertExtensions.certificatePolicies(certBuilder, request.getExtensions(), true);
             }
 
             // 12. 签名算法选择

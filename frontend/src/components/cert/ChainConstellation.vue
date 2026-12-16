@@ -129,6 +129,51 @@ const hexagon = (r: number) =>
     return `${i ? "L" : "M"}${(r * Math.cos(a)).toFixed(2)},${(r * Math.sin(a)).toFixed(2)}`;
   }).join(" ") + " Z";
 const clip = (v: string) => (v.length > 24 ? `${v.slice(0, 23)}…` : v);
+/* Selection motion */
+const selStar = computed(() => stars.value[props.selected]);
+const pulse = ref<{ key: number; d: string } | null>(null);
+let pulseKey = 0;
+watch(
+  () => props.selected,
+  (to, from) => {
+    if (
+      from === undefined ||
+      from === to ||
+      !stars.value[from] ||
+      !stars.value[to]
+    ) {
+      return;
+    }
+    // Follow the trust links between the two stars, so the light runs along the chain
+    const lo = Math.min(from, to);
+    const hi = Math.max(from, to);
+    const path = links.value
+      .filter((l) => l.id >= lo && l.id < hi)
+      .sort((a, b) => (to > from ? b.id - a.id : a.id - b.id))
+      .map((l) => (to > from ? l.d : reversePath(l.d)))
+      .join(" ");
+    pulse.value = { key: ++pulseKey, d: path };
+  }
+);
+/** Reverses a single cubic "M x,y C ..." path so the light can run the other way */
+const reversePath = (d: string) => {
+  const n = d.match(/-?\d+(\.\d+)?/g)?.map(Number) ?? [];
+  if (n.length < 8) {
+    return d;
+  }
+  const [x0, y0, x1, y1, x2, y2, x3, y3] = n as [
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number,
+    number
+  ];
+  return `M${x3},${y3} C${x2},${y2} ${x1},${y1} ${x0},${y0}`;
+};
+
 const ariaFor = (s: Star) => {
   const c = props.chain[s.idx]!;
   const parts = [props.label(c), props.role(c, s.idx)];
@@ -225,6 +270,16 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
           <text dy="3.5" text-anchor="middle">?</text>
         </g>
 
+        <!-- Light travelling along the link to the newly selected star -->
+        <path
+          v-if="pulse"
+          :key="pulse.key"
+          aria-hidden="true"
+          class="pulse"
+          fill="none"
+          pathLength="1"
+          :d="pulse.d" />
+
         <!-- Stars -->
         <g
           v-for="s in stars"
@@ -272,11 +327,6 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
             :d="
               hexagon(s.r + (s.kind === 'root' ? 8 : 5) + (s.trusted ? 4 : 0))
             " />
-          <circle
-            v-if="selected === s.idx"
-            class="sel"
-            fill="none"
-            :r="s.r + (s.kind === 'root' ? 12 : 9)" />
           <text
             v-if="!vertical"
             class="caption"
@@ -292,6 +342,21 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
               {{ clip(label(chain[s.idx]!)) }}
             </text>
           </template>
+        </g>
+        <!-- Selection ring: one element that glides from star to star -->
+        <g
+          v-if="selStar"
+          aria-hidden="true"
+          class="sel-move"
+          pointer-events="none"
+          :style="{ transform: `translate(${selStar.x}px, ${selStar.y}px)` }">
+          <g class="sel-spin">
+            <circle
+              :key="pulse?.key ?? 'sel'"
+              class="sel"
+              fill="none"
+              :r="selStar.r + (selStar.kind === 'root' ? 12 : 9)" />
+          </g>
         </g>
       </svg>
     </div>
@@ -407,10 +472,29 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
   stroke-width: 1.25;
   stroke-linejoin: round;
 }
-.star .sel {
+@media (prefers-reduced-motion: no-preference) {
+  .sel-move {
+    transition: transform 460ms var(--ease-spring);
+  }
+}
+.sel {
   stroke: var(--accent);
   stroke-width: 1.5;
   stroke-dasharray: 3 3;
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.pulse {
+  stroke: var(--accent);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 0.18 1;
+  stroke-dashoffset: 0.18;
+  opacity: 0;
+  pointer-events: none;
+}
+.star[data-selected] .core {
+  transform: scale(1.25);
 }
 .star .caption {
   fill: var(--ink-faint);
@@ -447,16 +531,55 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
     stroke-width: 1.25;
     stroke-linejoin: round;
   }
-  .star .sel {
+  .sel {
+    animation: sel-in 460ms var(--ease-spring);
+  }
+  .sel-spin {
     animation: orbit 12s linear infinite;
     transform-box: fill-box;
     transform-origin: center;
+  }
+  .pulse {
+    animation: pulse 620ms cubic-bezier(0.4, 0, 0.2, 1) forwards;
+  }
+  .star[data-selected] .core {
+    animation: pop 520ms var(--ease-spring);
   }
 }
 @keyframes flare {
   50% {
     opacity: 0.25;
     transform: scale(0.85);
+  }
+}
+@keyframes sel-in {
+  from {
+    opacity: 0.2;
+    transform: scale(1.6);
+  }
+}
+@keyframes pulse {
+  0% {
+    opacity: 0.95;
+    stroke-dashoffset: 0.18;
+  }
+  80% {
+    opacity: 0.95;
+  }
+  100% {
+    opacity: 0;
+    stroke-dashoffset: -1;
+  }
+}
+@keyframes pop {
+  0% {
+    transform: scale(1);
+  }
+  45% {
+    transform: scale(1.7);
+  }
+  100% {
+    transform: scale(1.25);
   }
 }
 @keyframes orbit {

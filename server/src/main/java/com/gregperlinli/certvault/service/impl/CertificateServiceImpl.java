@@ -38,6 +38,9 @@ import java.util.stream.Collectors;
 public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certificate> implements ICertificateService {
 
     @Resource
+    com.gregperlinli.certvault.certificate.PkiExtensions pkiExtensions;
+
+    @Resource
     IUserService userService;
 
     @Resource
@@ -339,7 +342,10 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                 Objects.equals( ca.getOwner(), user.getId() ) ||
                 user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
         ) {
-            GenResponse genResponse = SslCertGenerator.generateSslCertificate(new CertGenRequest(requestCertDTO, EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), user.getEmail()));
+            GenResponse genResponse = SslCertGenerator.generateSslCertificate(
+                    new CertGenRequest(requestCertDTO, EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), user.getEmail())
+                            .setExtensions(pkiExtensions.options())
+                            .setCaUuid(ca.getUuid()));
             LocalDateTime now = LocalDateTime.now();
             Certificate certificate = genResponse.toCert(ca.getUuid(), user.getId(), now, now);
             if ( this.save(certificate) ) {
@@ -392,7 +398,16 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                     Objects.equals( ca.getOwner(), user.getId() ) ||
                     user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
             ) {
-                GenResponse genResponse = SslCertGenerator.renewSslCertificate(new CertRenewRequest(EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), oldCertUuid, EncryptAndDecryptUtils.decrypt(certificate.getPrivkey()), certificate.getCert(), expiry, certificate.getComment()));
+                GenResponse genResponse = SslCertGenerator.renewSslCertificate(new CertRenewRequest()
+                        .setCaKey(EncryptAndDecryptUtils.decrypt(ca.getPrivkey()))
+                        .setCa(ca.getCert())
+                        .setUuid(oldCertUuid)
+                        .setOldPrivkey(EncryptAndDecryptUtils.decrypt(certificate.getPrivkey()))
+                        .setOldCert(certificate.getCert())
+                        .setNewExpiry(expiry)
+                        .setComment(certificate.getComment())
+                        .setExtensions(pkiExtensions.options())
+                        .setCaUuid(ca.getUuid()));
                 certificate.setCert(genResponse.getCert());
                 certificate.setNotBefore(genResponse.getNotBefore());
                 certificate.setNotAfter(genResponse.getNotAfter());

@@ -42,6 +42,16 @@ import java.util.UUID;
 public class SslCertGenerator {
 
     /**
+     * Key usage for TLS certificates: key encipherment only applies to RSA key transport,
+     * EC and EdDSA keys only sign
+     */
+    static KeyUsage endEntityKeyUsage(String algorithm) {
+        return "RSA".equals(algorithm)
+                ? new KeyUsage(KeyUsage.digitalSignature | KeyUsage.keyEncipherment)
+                : new KeyUsage(KeyUsage.digitalSignature);
+    }
+
+    /**
      * 生成SSL证书
      * @param request 包含SSL证书信息的请求
      * @return 生成的SSL证书和私钥
@@ -151,10 +161,11 @@ public class SslCertGenerator {
             }
 
             // 10. 添加其他扩展字段
+            certBuilder.addExtension(Extension.basicConstraints, true, new BasicConstraints(false));
             certBuilder.addExtension(
                     Extension.keyUsage,
                     true,
-                    new KeyUsage(KeyUsage.digitalSignature | KeyUsage.keyEncipherment)
+                    endEntityKeyUsage(algorithm)
             );
             certBuilder.addExtension(
                     Extension.extendedKeyUsage,
@@ -166,6 +177,11 @@ public class SslCertGenerator {
                             }
                     )
             );
+
+            // Key identifiers, CA issuers link and certificate policies, as public certificates have
+            CertExtensions.keyIdentifiers(certBuilder, sslKeyPair.getPublic(), caCert, caPublicKey);
+            CertExtensions.authorityInfoAccess(certBuilder, request.getExtensions(), request.getCaUuid());
+            CertExtensions.certificatePolicies(certBuilder, request.getExtensions(), false);
 
             // 11. 签名算法选择
             String signerAlg = switch (algorithm) {
@@ -249,16 +265,21 @@ public class SslCertGenerator {
                     publicKey
             );
 
-            // 7. 复制原证书的扩展字段（如 SAN、KeyUsage 等）
+            // 7. 复制原证书的扩展字段（SAN、KeyUsage、EKU 等），由 CertExtensions 管理的扩展重新生成
             Extensions oldExtensions = oldCertHolder.getExtensions();
             if (oldExtensions != null) {
-                // 将 Extensions 转换为 ASN.1 序列并遍历
-                ASN1Sequence extensionsSeq = (ASN1Sequence) oldExtensions.toASN1Primitive();
-                for (ASN1Encodable obj : extensionsSeq) {
-                    Extension extension = Extension.getInstance(obj);
-                    certBuilder.addExtension(extension);
+                for (ASN1ObjectIdentifier oid : oldExtensions.getExtensionOIDs()) {
+                    if ( !CertExtensions.managed(oid) ) {
+                        certBuilder.addExtension(oldExtensions.getExtension(oid));
+                    }
                 }
             }
+            certBuilder.addExtension(Extension.basicConstraints, true, new BasicConstraints(false));
+            PublicKey caPublicKey = new JcaX509CertificateConverter().setProvider("BC")
+                    .getCertificate(caCertHolder).getPublicKey();
+            CertExtensions.keyIdentifiers(certBuilder, publicKey, caCertHolder, caPublicKey);
+            CertExtensions.authorityInfoAccess(certBuilder, request.getExtensions(), request.getCaUuid());
+            CertExtensions.certificatePolicies(certBuilder, request.getExtensions(), false);
 
             // 8. 添加关键扩展字段（如 KeyUsage 和 ExtendedKeyUsage）
             // 如果旧证书未包含，则补充默认值（如服务器/客户端认证）
@@ -266,7 +287,7 @@ public class SslCertGenerator {
                 certBuilder.addExtension(
                         Extension.keyUsage,
                         true,
-                        new KeyUsage(KeyUsage.digitalSignature | KeyUsage.keyEncipherment)
+                        endEntityKeyUsage(publicKey.getAlgorithm())
                 );
             }
             if (!certBuilder.hasExtension(Extension.extendedKeyUsage)) {

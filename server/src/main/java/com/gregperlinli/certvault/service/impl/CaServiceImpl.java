@@ -45,6 +45,9 @@ import java.util.stream.Collectors;
 public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaService {
 
     @Resource
+    com.gregperlinli.certvault.certificate.PkiExtensions pkiExtensions;
+
+    @Resource
     IUserService userService;
 
     @Resource
@@ -512,7 +515,8 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         GenResponse genResponse = null;
         if ( requestCertDTO.getCaUuid() == null || requestCertDTO.getCaUuid().isEmpty() ) {
             checkCaKey(requestCertDTO.getAlgorithm(), requestCertDTO.getKeySize());
-            genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, user.getEmail()));
+            genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, user.getEmail())
+                    .setExtensions(pkiExtensions.options()));
             result = this.save(genResponse.toCa(user.getId(), now, now));
         } else {
             QueryWrapper<Ca> caQueryWrapper = new QueryWrapper<>();
@@ -535,7 +539,9 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                     Objects.equals( ca.getOwner(), user.getId() ) ||
                     user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
             ) {
-                genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), requestCertDTO.getAllowSubCa(), user.getEmail()));
+                genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), requestCertDTO.getAllowSubCa(), user.getEmail())
+                        .setExtensions(pkiExtensions.options())
+                        .setParentCaUuid(ca.getUuid()));
                 result = this.save(genResponse.toIntCa(ca.getUuid(), requestCertDTO.getAllowSubCa(), user.getId(), now, now));
             } else {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
@@ -574,7 +580,9 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         ) {
             throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
         }
-        CaRenewRequest caRenewRequest = new CaRenewRequest(ca, expiry);
+        CaRenewRequest caRenewRequest = new CaRenewRequest(ca, expiry)
+                .setExtensions(pkiExtensions.options())
+                .setParentCaUuid(ca.getParentCa());
         if ( ca.getParentCa() != null ) {
             caQueryWrapper.clear();
             caQueryWrapper.eq("uuid", ca.getParentCa())
