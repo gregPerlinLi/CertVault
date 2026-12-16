@@ -132,6 +132,28 @@ class Pkcs12InspectTest {
         assertFalse(certOnly.getLegacy());
     }
 
+    /** Compatible mode still encrypts the key, with algorithms older systems support */
+    @Test
+    void exportsCompatiblePfx() throws Exception {
+        String certPem = Base64.getEncoder().encodeToString(
+                Pkcs12InspectTest.class.getResourceAsStream("/pfx/leaf.pem").readAllBytes());
+        String keyPem = Base64.getEncoder().encodeToString(
+                Pkcs12InspectTest.class.getResourceAsStream("/pfx/leaf.key").readAllBytes());
+        String pfx = CertConverter.convertFromPemToPfx(certPem, keyPem, PASSWORD, true);
+
+        Pkcs12DTO p = CertAnalyzer.inspect(pfx, PASSWORD, PlatformCaLookup.NONE).getPkcs12();
+        assertTrue(p.getLegacy());
+        assertEquals("SHA-1", p.getMacAlgorithm());
+        assertEquals(java.util.List.of("PBE-SHA1-3DES"), p.getEncryption());
+        assertEquals(1, p.getKeys().size());
+        assertEquals(0, p.getKeys().getFirst().getCertificateIndex());
+        assertTrue(CertAnalyzer.inspect(pfx, "nope", PlatformCaLookup.NONE).getPkcs12().getWrongPassword());
+
+        java.security.KeyStore ks = java.security.KeyStore.getInstance("PKCS12");
+        ks.load(new java.io.ByteArrayInputStream(Base64.getDecoder().decode(pfx)), PASSWORD.toCharArray());
+        assertNotNull(ks.getKey(ks.aliases().nextElement(), PASSWORD.toCharArray()));
+    }
+
     @Test
     void rejectsTruncatedFiles() throws Exception {
         byte[] raw = Base64.getDecoder().decode(b64("modern.pfx"));

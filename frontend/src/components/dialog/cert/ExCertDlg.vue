@@ -33,6 +33,8 @@ const busy = reactive({
 const password = ref("");
 const keyFormat = ref<"pem" | "pfx">("pem");
 const pfxPassword = ref("");
+const pfxCompatible = ref(false);
+const compatId = useId();
 
 /* Computed */
 const canClose = computed(
@@ -159,7 +161,8 @@ const onSubmit = async () => {
       const pfx = await convertPemToPfx({
         cert,
         privkey: key,
-        password: pfxPassword.value
+        password: pfxPassword.value,
+        compatible: pfxCompatible.value
       });
       saveFile(
         `${data!.uuid}.pfx`,
@@ -192,6 +195,7 @@ watch(visible, () => {
     busy.exportPrivKey = false;
     password.value = "";
     pfxPassword.value = "";
+    pfxCompatible.value = false;
     keyFormat.value = "pem";
   }
 });
@@ -275,6 +279,10 @@ watch(visible, () => {
             :input-props="{ autocomplete: 'new-password' }"
             :placeholder="t('exportDlg.pfxPassword')"
             toggle-mask />
+          <PfxCompatSwitch
+            v-if="keyFormat === 'pfx'"
+            v-model="pfxCompatible"
+            :input-id="compatId" />
           <Button
             class="self-end"
             icon="pi pi-key"

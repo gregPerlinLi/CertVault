@@ -165,6 +165,7 @@ const convert = reactive({
   cert: null as File | null,
   key: null as File | null,
   password: "",
+  compatible: false,
   busy: false
 });
 const modeOptions = computed(() =>
@@ -199,6 +200,7 @@ const runConvert = async () => {
         cert: toPemB64(certBytes, "cert"),
         privkey: keyBytes ? toPemB64(keyBytes, "key") : undefined,
         password: convert.password,
+        compatible: convert.compatible,
         abort: { timeout: 30000 }
       });
       saveFile(
@@ -438,6 +440,10 @@ watch(
             :input-props="{ autocomplete: 'new-password' }"
             toggle-mask />
         </Field>
+        <PfxCompatSwitch
+          v-if="convert.mode === 'pemToPfx'"
+          v-model="convert.compatible"
+          input-id="tools-pfx-compat" />
         <Button
           class="self-end"
           icon="pi pi-download"

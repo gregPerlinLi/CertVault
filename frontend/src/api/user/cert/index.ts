@@ -64,6 +64,8 @@ export interface ConvertPemToPfxParams extends BaseParams {
   /** BASE64 encoded PEM private key */
   privkey?: string;
   password?: string;
+  /** PBE-SHA1-3DES + HMAC-SHA1 for older systems instead of AES-256 + HMAC-SHA256 */
+  compatible?: boolean;
 }
 /** Returns the BASE64 encoded PKCS#12 file */
 export const convertPemToPfx = (params: ConvertPemToPfxParams) =>

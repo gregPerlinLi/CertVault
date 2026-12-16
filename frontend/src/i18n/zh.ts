@@ -305,6 +305,11 @@ const zh: typeof en = {
     done: "备注已更新",
     failed: "更新备注失败"
   },
+  pfxCompat: {
+    label: "兼容模式",
+    desc: "适用于无法导入 PFX 的旧版 Windows、macOS 或设备。改用 3DES 与 SHA-1，而非 AES-256 与 SHA-256。",
+    warn: "3DES 与 SHA-1 已过时，安全性较弱。仅在默认格式无法导入时使用，并为文件设置强密码。"
+  },
   exportDlg: {
     titleCa: "导出 CA 证书",
     titleSsl: "导出 SSL 证书",

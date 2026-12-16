@@ -305,6 +305,11 @@ const en = {
     done: "Comment updated",
     failed: "Failed to update comment"
   },
+  pfxCompat: {
+    label: "Compatibility mode",
+    desc: "For older Windows, macOS or devices that fail to import the PFX. Uses 3DES and SHA-1 instead of AES-256 and SHA-256.",
+    warn: "3DES and SHA-1 are outdated and weaker. Use this only when the default PFX cannot be imported, and protect the file with a strong password."
+  },
   exportDlg: {
     titleCa: "Export CA certificate",
     titleSsl: "Export SSL certificate",
