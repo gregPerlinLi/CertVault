@@ -60,6 +60,14 @@ public class CaRenewRequest {
      */
     private String comment;
 
+    /**
+     * Extensions to add and the UUID of the parent CA (for its certificate URL)
+     */
+    private com.gregperlinli.certvault.certificate.CertExtensions.Options extensions =
+            com.gregperlinli.certvault.certificate.CertExtensions.Options.NONE;
+    private String parentCaUuid;
+
+
     public CaRenewRequest(Ca ca, Integer newExpiry) throws Exception {
         this.uuid = ca.getUuid();
         this.allowSubCa = ca.getAllowSubCa();

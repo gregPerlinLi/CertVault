@@ -91,6 +91,14 @@ public class CaGenRequest {
      */
     private String comment;
 
+    /**
+     * Extensions to add and the UUID of the parent CA (for its certificate URL)
+     */
+    private com.gregperlinli.certvault.certificate.CertExtensions.Options extensions =
+            com.gregperlinli.certvault.certificate.CertExtensions.Options.NONE;
+    private String parentCaUuid;
+
+
     public CaGenRequest(RequestCertDTO requestCertDTO, String ownerEmail) {
         this.algorithm = requestCertDTO.getAlgorithm();
         this.keySize = requestCertDTO.getKeySize();
