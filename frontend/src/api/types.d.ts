@@ -344,9 +344,30 @@ export interface CertChainDTO {
   unrelated: CertChainItem[];
 }
 
+export interface Pkcs12DTO {
+  /** Protected and no password given */
+  passwordRequired: boolean;
+  /** The password does not open the file */
+  wrongPassword: boolean;
+  macAlgorithm?: string | null;
+  macIterations?: number | null;
+  encryption: string[];
+  /** RC2, RC4, 3DES or SHA-1 protection */
+  legacy: boolean;
+  chain?: CertChainDTO | null;
+  certificateNames: (string | null)[];
+  keys: {
+    friendlyName?: string | null;
+    /** inputIndex of the certificate with the matching public key */
+    certificateIndex?: number | null;
+    details: PrivkeyDetailDTO;
+  }[];
+}
+
 export interface InspectResultDTO {
-  type: "CERTIFICATE" | "CHAIN" | "PRIVATE_KEY";
+  type: "CERTIFICATE" | "CHAIN" | "PRIVATE_KEY" | "PKCS12";
   certificate?: CertDetailDTO | null;
   chain?: CertChainDTO | null;
   privateKey?: PrivkeyDetailDTO | null;
+  pkcs12?: Pkcs12DTO | null;
 }

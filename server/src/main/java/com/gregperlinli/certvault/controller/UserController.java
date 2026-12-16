@@ -694,8 +694,9 @@ public class UserController {
      */
     @Operation(
             summary = "Inspect (auto-detect)",
-            description = "Detects whether the input is a certificate, a certificate chain or a private key "
-                    + "(PEM or DER) and returns the matching analysis"
+            description = "Detects whether the input is a certificate, a certificate chain, a private key "
+                    + "(PEM or DER) or a PKCS#12 (PFX) file and returns the matching analysis. For a protected PFX "
+                    + "send the password in `password`; without it the result only says that a password is required."
     )
     @SuccessApiResponse
     @ParamNotNullApiResponse
@@ -706,7 +707,8 @@ public class UserController {
                                                               examples = {@ExampleObject(value =
                                                                       """
                                                                       {
-                                                                          "input": "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t..."
+                                                                          "input": "LS0tLS1CRUdJTiBDRVJUSUZJQ0FURS0tLS0t...",
+                                                                          "password": "optional, for PFX files"
                                                                       }
                                                                       """
                                                               )}
@@ -716,6 +718,7 @@ public class UserController {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(),
                 "success",
                 CertAnalyzer.inspect(requireField(body, "input", "The input cannot be empty."),
+                        body.hasNonNull("password") ? body.get("password").asString() : null,
                         caService.platformCaLookup(SecurityUtils.currentUsername())));
     }
 

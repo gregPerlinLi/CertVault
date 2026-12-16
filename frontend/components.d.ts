@@ -49,6 +49,7 @@ declare module 'vue' {
     OperationButton: typeof import('./src/components/button/OperationButton.vue')['default']
     Paginator: typeof import('primevue/paginator')['default']
     Password: typeof import('primevue/password')['default']
+    Pkcs12View: typeof import('./src/components/cert/Pkcs12View.vue')['default']
     PrivkeyDetails: typeof import('./src/components/cert/PrivkeyDetails.vue')['default']
     RenewCertDlg: typeof import('./src/components/dialog/cert/RenewCertDlg.vue')['default']
     ReqNewCertDlg: typeof import('./src/components/dialog/cert/ReqNewCertDlg.vue')['default']
