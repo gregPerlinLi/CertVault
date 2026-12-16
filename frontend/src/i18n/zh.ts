@@ -766,8 +766,8 @@ const zh: typeof en = {
   tools: {
     inspectTitle: "解析",
     inspectDesc:
-      "粘贴或选择证书、证书链或私钥（PEM 或 DER），自动识别类型并解析。不会保存任何内容。",
-    pastePlaceholder: "粘贴证书、证书链（多段 PEM）或私钥",
+      "粘贴或选择证书、证书链、私钥（PEM 或 DER）或 PFX 证书包，自动识别类型并解析。不会保存任何内容。",
+    pastePlaceholder: "粘贴证书、证书链（多段 PEM）或私钥；PFX 请选择文件",
     binaryLoaded: "已载入二进制文件：{name}",
     detect: {
       looksLike: "看起来是{type}",
@@ -775,6 +775,7 @@ const zh: typeof en = {
       cert: "证书",
       chain: "证书链（{n} 张证书）",
       key: "私钥",
+      pfx: "PFX / PKCS#12 证书包",
       binary: "二进制（DER）文件"
     },
     chooseFile: "选择文件",
@@ -783,6 +784,24 @@ const zh: typeof en = {
     inputEmpty: "请先粘贴 PEM 内容或选择文件",
     inspectFailed: "解析失败",
     result: "结果",
+    pfx: {
+      password: "{name} 的密码",
+      passwordHint: "这个 PFX 文件设置了密码。密码只用于本次打开，不会保存。",
+      wrongPassword: "密码错误，请重试",
+      summary: "PFX 证书包",
+      certs: "证书",
+      keys: "私钥",
+      keyN: "私钥 {n}",
+      protection: "保护方式",
+      unencrypted: "未加密",
+      mac: "完整性：HMAC-{alg}，{n} 次迭代",
+      noMac: "无完整性校验",
+      legacy:
+        "该文件使用了过时的保护算法（RC2、RC4、3DES 或 SHA-1），建议改用 AES-256 与 SHA-256 重新导出。",
+      unprotected: "该文件中的私钥既未加密，也没有完整性保护。",
+      pairs: "与 {name} 配对",
+      noPair: "没有匹配的证书"
+    },
     chain: {
       statusTrusted: "受信任的证书链：签名逐级验证通过，根证书在系统信任库中",
       trusted: "系统信任",

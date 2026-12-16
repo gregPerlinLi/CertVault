@@ -6,6 +6,7 @@ import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.CertChainDTO;
 import com.gregperlinli.certvault.domain.dto.CertificateDetailsDTO;
 import com.gregperlinli.certvault.domain.dto.InspectResultDTO;
+import com.gregperlinli.certvault.domain.dto.Pkcs12DTO;
 import com.gregperlinli.certvault.domain.dto.PrivkeyDetailsDTO;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.utils.CertUtils;
@@ -590,6 +591,19 @@ public class CertAnalyzer {
      * @throws Exception 解析异常
      */
     public static InspectResultDTO inspect(String inputBase64, PlatformCaLookup platform) throws Exception {
+        return inspect(inputBase64, null, platform);
+    }
+
+    /**
+     * 自动识别输入内容（证书、证书链、私钥或 PKCS#12 证书包）
+     *
+     * @param inputBase64 Base64 编码的 PEM 文本或 DER 字节
+     * @param password    PKCS#12 证书包的密码，可为空
+     * @param platform    本平台 CA 查询
+     * @return 解析结果
+     * @throws Exception 解析异常
+     */
+    public static InspectResultDTO inspect(String inputBase64, String password, PlatformCaLookup platform) throws Exception {
         byte[] raw;
         try {
             raw = Base64.getMimeDecoder().decode(inputBase64 == null ? "" : inputBase64.trim());
@@ -628,7 +642,10 @@ public class CertAnalyzer {
             }
             throw chainError("Unsupported PEM content: expected a certificate, certificate chain or private key.");
         }
-        // DER: try a certificate first, then a private key
+        // DER: PKCS#12 first, then a certificate, then a private key
+        if ( Pkcs12Reader.looksLikePkcs12(raw) ) {
+            return new InspectResultDTO("PKCS12", null, null, null, analyzePkcs12(raw, password, platform));
+        }
         try {
             X509CertificateHolder holder = new X509CertificateHolder(raw);
             return new InspectResultDTO("CERTIFICATE", new CertificateDetailsDTO(analyzeCertificate(holder)), null, null);
@@ -640,7 +657,60 @@ public class CertAnalyzer {
         } catch (Exception ignored) {
             // not a private key either
         }
-        throw chainError("Unrecognised format: expected a PEM or DER encoded certificate, certificate chain or private key.");
+        throw chainError("Unrecognised format: expected a certificate, certificate chain, private key (PEM or DER) "
+                + "or a PKCS#12 (PFX) file.");
+    }
+
+    /**
+     * 解析 PKCS#12 证书包：证书按证书链分析，私钥逐个解析并与证书配对
+     */
+    private static Pkcs12DTO analyzePkcs12(byte[] der, String password, PlatformCaLookup platform) throws Exception {
+        Pkcs12Reader.Result r = Pkcs12Reader.read(der, password);
+        if ( r.passwordRequired() || r.wrongPassword() ) {
+            return new Pkcs12DTO(r.passwordRequired(), r.wrongPassword(), r.macAlgorithm(), r.macIterations(),
+                    List.of(), false, null, List.of(), List.of());
+        }
+        CertChainDTO chain = null;
+        List<String> names = new ArrayList<>();
+        List<String> spkis = new ArrayList<>();
+        if ( !r.certificates().isEmpty() ) {
+            StringBuilder pem = new StringBuilder();
+            for (Pkcs12Reader.CertEntry c : r.certificates()) {
+                pem.append("-----BEGIN CERTIFICATE-----\n")
+                        .append(Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
+                                .encodeToString(c.cert().getEncoded()))
+                        .append("\n-----END CERTIFICATE-----\n");
+                names.add(c.friendlyName());
+                spkis.add(Base64.getEncoder().encodeToString(c.cert().getSubjectPublicKeyInfo().getEncoded()));
+            }
+            chain = analyzeChain(Base64.getEncoder().encodeToString(pem.toString().getBytes(StandardCharsets.US_ASCII)),
+                    platform);
+        }
+        List<Pkcs12DTO.Key> keys = new ArrayList<>();
+        for (Pkcs12Reader.KeyEntry k : r.keys()) {
+            PrivkeyDetailsDTO details = new PrivkeyDetailsDTO(
+                    analyzePrivkey(Base64.getEncoder().encodeToString(k.key().getEncoded())));
+            Integer match = null;
+            String spki = details.getPublicKey() == null ? null : details.getPublicKey().encoded();
+            for (int i = 0; spki != null && i < spkis.size(); i++) {
+                if ( spki.equals(spkis.get(i)) ) {
+                    match = i;
+                    break;
+                }
+            }
+            if ( match == null && k.localKeyId() != null ) {
+                // Fall back to the local key ID that ties a key to its certificate in the file
+                for (int i = 0; i < r.certificates().size(); i++) {
+                    if ( Arrays.equals(k.localKeyId(), r.certificates().get(i).localKeyId()) ) {
+                        match = i;
+                        break;
+                    }
+                }
+            }
+            keys.add(new Pkcs12DTO.Key(k.friendlyName(), match, details));
+        }
+        return new Pkcs12DTO(false, false, r.macAlgorithm(), r.macIterations(), r.encryption(), r.legacy(),
+                chain, names, keys);
     }
 
     private static ParamValidateException chainError(String msg) {

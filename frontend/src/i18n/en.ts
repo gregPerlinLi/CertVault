@@ -773,9 +773,9 @@ const en = {
   tools: {
     inspectTitle: "Inspect",
     inspectDesc:
-      "Paste or choose a certificate, certificate chain or private key (PEM or DER). The type is detected automatically. Nothing is stored.",
+      "Paste or choose a certificate, certificate chain, private key (PEM or DER) or a PFX package. The type is detected automatically. Nothing is stored.",
     pastePlaceholder:
-      "Paste a certificate, a certificate chain (several PEM blocks) or a private key",
+      "Paste a certificate, a certificate chain (several PEM blocks) or a private key. Choose a file for PFX.",
     binaryLoaded: "Binary file loaded: {name}",
     detect: {
       looksLike: "Looks like {type}",
@@ -783,6 +783,7 @@ const en = {
       cert: "a certificate",
       chain: "a certificate chain ({n} certificates)",
       key: "a private key",
+      pfx: "a PFX / PKCS#12 package",
       binary: "a binary (DER) file"
     },
     chooseFile: "Choose file",
@@ -791,6 +792,26 @@ const en = {
     inputEmpty: "Paste a PEM block or choose a file first",
     inspectFailed: "Failed to parse",
     result: "Result",
+    pfx: {
+      password: "Password for {name}",
+      passwordHint:
+        "This PFX file is password protected. The password is only used to open it and is not stored.",
+      wrongPassword: "Wrong password, try again",
+      summary: "PFX package",
+      certs: "Certificates",
+      keys: "Private keys",
+      keyN: "Private key {n}",
+      protection: "Protection",
+      unencrypted: "Not encrypted",
+      mac: "Integrity: HMAC-{alg}, {n} iterations",
+      noMac: "No integrity check",
+      legacy:
+        "This file uses outdated protection (RC2, RC4, 3DES or SHA-1). Re-export it with AES-256 and SHA-256 when you can.",
+      unprotected:
+        "The private key in this file is neither encrypted nor integrity protected.",
+      pairs: "Pairs with {name}",
+      noPair: "No matching certificate"
+    },
     chain: {
       statusTrusted:
         "Trusted chain: every signature verifies up to a root in the system trust store",

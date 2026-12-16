@@ -16,7 +16,7 @@ import lombok.NoArgsConstructor;
 @Data
 public class InspectResultDTO {
 
-    @Schema(description = "CERTIFICATE, CHAIN or PRIVATE_KEY", example = "CHAIN", requiredMode = Schema.RequiredMode.REQUIRED)
+    @Schema(description = "CERTIFICATE, CHAIN, PRIVATE_KEY or PKCS12", example = "CHAIN", requiredMode = Schema.RequiredMode.REQUIRED)
     private String type;
 
     @Schema(description = "Set when type is CERTIFICATE")
@@ -27,4 +27,11 @@ public class InspectResultDTO {
 
     @Schema(description = "Set when type is PRIVATE_KEY")
     private PrivkeyDetailsDTO privateKey;
+
+    @Schema(description = "Set when type is PKCS12")
+    private Pkcs12DTO pkcs12;
+
+    public InspectResultDTO(String type, CertificateDetailsDTO certificate, CertChainDTO chain, PrivkeyDetailsDTO privateKey) {
+        this(type, certificate, chain, privateKey, null);
+    }
 }

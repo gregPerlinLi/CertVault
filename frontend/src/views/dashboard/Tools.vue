@@ -41,12 +41,19 @@ const inspect = reactive({
   binary: null as string | null,
   fileName: null as string | null,
   busy: false,
-  result: null as InspectResultDTO | null
+  result: null as InspectResultDTO | null,
+  /** PFX password, asked for once the server says the file is locked */
+  password: "",
+  needsPassword: false,
+  wrongPassword: false
 });
+const refPfxPassword = useTemplateRef<{ $el: HTMLElement }>("pfx-password");
 /** Quick local guess shown while typing */
 const guess = computed(() => {
   if (inspect.binary !== null) {
-    return t("tools.detect.binary");
+    return /\.(pfx|p12)$/i.test(inspect.fileName ?? "")
+      ? t("tools.detect.pfx")
+      : t("tools.detect.binary");
   }
   const text = inspect.text;
   const certs =
@@ -72,6 +79,8 @@ const resultType = computed(() => {
       return t("tools.detect.cert");
     case "PRIVATE_KEY":
       return t("tools.detect.key");
+    case "PKCS12":
+      return t("tools.detect.pfx");
     default:
       return null;
   }
@@ -86,6 +95,9 @@ const onInspectFile = async (ev: Event) => {
   const bytes = await fileBytes(file);
   const text = new TextDecoder().decode(bytes);
   inspect.fileName = file.name;
+  inspect.password = "";
+  inspect.needsPassword = false;
+  inspect.wrongPassword = false;
   if (text.includes("-----BEGIN")) {
     inspect.binary = null;
     inspect.text = text.slice(text.indexOf("-----BEGIN")).trim();
@@ -104,9 +116,23 @@ const runInspect = async () => {
   inspect.busy = true;
   inspect.result = null;
   try {
-    inspect.result = await inspectInput({
-      input: inspect.binary ?? textToB64(text)
+    const res = await inspectInput({
+      input: inspect.binary ?? textToB64(text),
+      password: inspect.needsPassword ? inspect.password : undefined
     });
+    const locked =
+      res.pkcs12?.passwordRequired === true ||
+      res.pkcs12?.wrongPassword === true;
+    if (locked) {
+      // Keep the form open and ask (again) for the password
+      inspect.wrongPassword =
+        res.pkcs12!.wrongPassword && inspect.needsPassword;
+      inspect.needsPassword = true;
+      await nextTick();
+      refPfxPassword.value?.$el.querySelector("input")?.focus();
+    } else {
+      inspect.result = res;
+    }
   } catch (err: unknown) {
     error((err as Error).message, t("tools.inspectFailed"));
   }
@@ -117,6 +143,9 @@ const clearInspect = () => {
   inspect.binary = null;
   inspect.fileName = null;
   inspect.result = null;
+  inspect.password = "";
+  inspect.needsPassword = false;
+  inspect.wrongPassword = false;
 };
 watch(
   () => inspect.text,
@@ -124,6 +153,7 @@ watch(
     if (v !== "" && inspect.binary !== null) {
       inspect.binary = null;
       inspect.fileName = null;
+      inspect.needsPassword = false;
     }
   }
 );
@@ -243,7 +273,9 @@ watch(
             :aria-describedby="guess ? 'inspect-guess' : undefined"
             :aria-label="t('tools.inspectTitle')"
             :disabled="inspect.binary !== null && inspect.busy"
-            :placeholder="t('tools.pastePlaceholder')" />
+            :placeholder="
+              inspect.binary !== null ? undefined : t('tools.pastePlaceholder')
+            " />
           <p
             v-if="inspect.binary !== null && inspect.text === ''"
             class="absolute flex gap-2 inset-x-3 items-center pointer-events-none text-ink-muted text-sm top-3">
@@ -259,12 +291,43 @@ watch(
           <i class="pi pi-sparkles text-[0.6875rem]" aria-hidden="true"></i>
           {{ t("tools.detect.looksLike", { type: guess }) }}
         </p>
+        <Field
+          v-if="inspect.needsPassword"
+          for="pfx-password"
+          :hint="
+            inspect.wrongPassword ? undefined : t('tools.pfx.passwordHint')
+          "
+          :label="t('tools.pfx.password', { name: inspect.fileName ?? '' })">
+          <Password
+            ref="pfx-password"
+            v-model="inspect.password"
+            input-class="w-full"
+            input-id="pfx-password"
+            :feedback="false"
+            :input-props="{
+              autocomplete: 'off',
+              'aria-describedby': inspect.wrongPassword
+                ? 'pfx-password-error'
+                : undefined
+            }"
+            :invalid="inspect.wrongPassword"
+            toggle-mask
+            @update:model-value="inspect.wrongPassword = false" />
+          <p
+            v-if="inspect.wrongPassword"
+            id="pfx-password-error"
+            class="flex gap-1.5 items-center mt-1.5 text-danger text-xs"
+            role="alert">
+            <i class="pi pi-times-circle" aria-hidden="true"></i>
+            {{ t("tools.pfx.wrongPassword") }}
+          </p>
+        </Field>
         <div class="flex flex-wrap gap-2 items-center">
           <label class="file-btn">
             <input
               class="sr-only"
               type="file"
-              accept=".pem,.crt,.cer,.der,.key,.ca-bundle"
+              accept=".pem,.crt,.cer,.der,.key,.ca-bundle,.pfx,.p12"
               @change="onInspectFile" />
             <i class="pi pi-folder-open"></i>
             {{ t("tools.chooseFile") }}
@@ -299,8 +362,11 @@ watch(
           {{ t("tools.detect.detected") }}
           <StatusPill tone="accent" :label="resultType ?? ''" />
         </p>
+        <Pkcs12View
+          v-if="inspect.result.pkcs12"
+          :result="inspect.result.pkcs12" />
         <CertChainView
-          v-if="inspect.result.chain"
+          v-else-if="inspect.result.chain"
           :result="inspect.result.chain" />
         <X509Details
           v-else-if="inspect.result.certificate"

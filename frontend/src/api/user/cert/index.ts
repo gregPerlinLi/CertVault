@@ -22,6 +22,8 @@ export const analyzeCert = (params: AnalyzeCertParams) =>
 export interface InspectParams extends BaseParams {
   /** BASE64 encoded PEM text or DER bytes */
   input: string;
+  /** Password of a PKCS#12 (PFX) file */
+  password?: string;
 }
 /** Detects certificate, chain or private key and returns the matching analysis */
 export const inspectInput = (params: InspectParams) =>
