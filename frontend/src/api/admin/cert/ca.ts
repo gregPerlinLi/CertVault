@@ -5,7 +5,8 @@ import type {
   CertOrderBy,
   PageParams,
   PageVO,
-  ResponseCaDTO
+  ResponseCaDTO,
+  RevocationReason
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
@@ -116,5 +117,20 @@ export const deleteCaCert = (params: DeleteCaCertParams) =>
     method: "DELETE",
     baseUrl: "/api/v1/admin/cert/ca/{uuid}",
     pathNames: params,
+    abort: params.abort
+  });
+
+export interface RevokeCaCertParams extends BaseParams {
+  uuid: string;
+  reason: RevocationReason;
+  invalidityDate?: string;
+}
+/** Puts every version of an intermediate CA on its parent's CRL and disables it */
+export const revokeCaCert = (params: RevokeCaCertParams) =>
+  callRestfulApi<string[]>({
+    method: "POST",
+    baseUrl: "/api/v1/admin/cert/ca/{uuid}/revoke",
+    pathNames: params,
+    payload: { ...params, uuid: undefined, abort: undefined },
     abort: params.abort
   });

@@ -32,4 +32,17 @@ public class PkiProperties {
      * Certification Practice Statement URL added as a policy qualifier, empty for none
      */
     private String cpsUrl = "";
+
+    /**
+     * Base URL written into the CRL Distribution Points of issued certificates, e.g.
+     * {@code http://pki.example.com}. It stays in every certificate until it expires, so use a stable address;
+     * the CA/Browser Forum requires plain http. Empty: CRLs are still published at /pki/crl/{uuid}.crl but no
+     * certificate points at them.
+     */
+    private String crlBaseUrl = "";
+
+    /**
+     * Validity of each CRL (thisUpdate to nextUpdate); it is re-signed when less than half remains
+     */
+    private java.time.Duration crlValidity = java.time.Duration.ofDays(7);
 }

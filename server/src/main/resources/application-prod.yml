@@ -130,6 +130,13 @@ pki:
   policy-oids: ${PKI_POLICY_OIDS:2.23.140.1.2.2}
   # Certification Practice Statement URL added as a policy qualifier, empty for none
   cps-url: ${PKI_CPS_URL:}
+  # Base URL written into the CRL Distribution Points of issued certificates, e.g. http://pki.example.com.
+  # It stays in each certificate until it expires: use a stable address, plain http, not redirected to https.
+  # Empty: CRLs are still published at /pki/crl/{uuid}.crl, but certificates do not point at them.
+  crl-base-url: ${PKI_CRL_BASE_URL:}
+  # Validity of each CRL; it is re-signed when less than half remains, and right after every revocation
+  crl-validity: ${PKI_CRL_VALIDITY:7d}
+
 audit:
   # Days to keep audit entries, 0 keeps them forever
   retention-days: ${AUDIT_RETENTION_DAYS:180}

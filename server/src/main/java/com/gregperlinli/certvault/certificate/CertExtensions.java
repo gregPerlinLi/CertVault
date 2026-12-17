@@ -15,8 +15,8 @@ import java.util.List;
 
 /**
  * Extensions that public certificates carry and CertVault adds to the ones it issues:
- * Subject / Authority Key Identifier, Authority Information Access (CA issuers) and Certificate Policies.
- * Revocation (CRL distribution points, OCSP) is not covered yet.
+ * Subject / Authority Key Identifier, Authority Information Access (CA issuers), Certificate Policies and
+ * CRL Distribution Points.
  *
  * @author gregPerlinLi
  * @since 2026-12-16
@@ -32,13 +32,22 @@ public final class CertExtensions {
      * @param caIssuersUrl URL template for the issuing CA certificate with {@code {uuid}}, null to skip AIA
      * @param policyOids   end-entity policy OIDs, empty to skip the extension on end-entity certificates
      * @param cpsUrl       CPS URL, null for none
+     * @param crlUrl       URL template for the issuing CA's CRL with {@code {uuid}}, null to skip CRL DP
      */
-    public record Options(String caIssuersUrl, List<String> policyOids, String cpsUrl) {
+    public record Options(String caIssuersUrl, List<String> policyOids, String cpsUrl, String crlUrl) {
 
-        public static final Options NONE = new Options(null, List.of(), null);
+        public static final Options NONE = new Options(null, List.of(), null, null);
+
+        public Options(String caIssuersUrl, List<String> policyOids, String cpsUrl) {
+            this(caIssuersUrl, policyOids, cpsUrl, null);
+        }
 
         String caIssuers(String issuerUuid) {
             return caIssuersUrl == null || issuerUuid == null ? null : caIssuersUrl.replace("{uuid}", issuerUuid);
+        }
+
+        String crl(String issuerUuid) {
+            return crlUrl == null || issuerUuid == null ? null : crlUrl.replace("{uuid}", issuerUuid);
         }
     }
 
@@ -85,6 +94,22 @@ public final class CertExtensions {
     }
 
     /**
+     * CRL Distribution Points pointing at the issuing CA's CRL. Non-critical (RFC 5280 §4.2.1.13).
+     *
+     * @param issuerUuid UUID of the issuing platform CA, null for self-signed roots
+     */
+    public static void crlDistributionPoints(X509v3CertificateBuilder builder, Options options, String issuerUuid)
+            throws Exception {
+        String url = options.crl(issuerUuid);
+        if ( url == null ) {
+            return;
+        }
+        GeneralNames names = new GeneralNames(new GeneralName(GeneralName.uniformResourceIdentifier, url));
+        builder.addExtension(Extension.cRLDistributionPoints, false, new CRLDistPoint(new DistributionPoint[]{
+                new DistributionPoint(new DistributionPointName(names), null, null)}));
+    }
+
+    /**
      * Certificate Policies: end entities get the configured policies, intermediate CAs {@code anyPolicy}
      * so they do not narrow what their subordinates may assert. Roots carry no policies.
      */
@@ -113,7 +138,7 @@ public final class CertExtensions {
     public static boolean managed(ASN1ObjectIdentifier oid) {
         return oid.equals(Extension.subjectKeyIdentifier) || oid.equals(Extension.authorityKeyIdentifier)
                 || oid.equals(Extension.authorityInfoAccess) || oid.equals(Extension.certificatePolicies)
-                || oid.equals(Extension.basicConstraints);
+                || oid.equals(Extension.basicConstraints) || oid.equals(Extension.cRLDistributionPoints);
     }
 
     private static JcaX509ExtensionUtils utils() throws NoSuchAlgorithmException {

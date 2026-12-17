@@ -22,8 +22,17 @@ const { success, info, error, remove } = useNotify();
 /* Reactive */
 const busy = ref(false);
 const expiry = ref(30);
+const revokeOld = ref(false);
 
 /* Computed */
+/** Only an SSL certificate that is still valid and not revoked can be superseded */
+const canRevokeOld = computed(
+  () =>
+    variant === "ssl" &&
+    !!data &&
+    !data.revokedAt &&
+    new Date(data.notAfter).getTime() > Date.now()
+);
 const renewCertFn = computed(() =>
   variant === "ca" ? renewCaCert : renewSslCert
 );
@@ -37,7 +46,11 @@ const onSubmit = async () => {
   busy.value = true;
   const msg = info(t("renew.progress"));
   try {
-    await renewCertFn.value({ uuid: data!.uuid, expiry: expiry.value });
+    await renewCertFn.value({
+      uuid: data!.uuid,
+      expiry: expiry.value,
+      revokeOld: canRevokeOld.value && revokeOld.value ? true : undefined
+    });
 
     emits("success");
     visible.value = false;
@@ -55,6 +68,7 @@ watch(visible, () => {
   if (!visible.value) {
     busy.value = false;
     expiry.value = 30;
+    revokeOld.value = false;
   }
 });
 </script>
@@ -107,6 +121,18 @@ watch(visible, () => {
           rounded
           @click="expiry = p"></Button>
       </div>
+      <label
+        v-if="canRevokeOld"
+        class="cursor-pointer flex gap-2 items-start text-sm"
+        for="renew-revoke-old">
+        <Checkbox v-model="revokeOld" binary input-id="renew-revoke-old" />
+        <span class="flex flex-col">
+          <span class="text-ink">{{ t("renew.revokeOld") }}</span>
+          <span class="text-ink-faint text-xs">{{
+            t("renew.revokeOldHint")
+          }}</span>
+        </span>
+      </label>
     </form>
     <template #footer>
       <Button

@@ -204,6 +204,7 @@ const en = {
       leaf: "No sub-CA",
       notYet: "Not yet valid",
       expired: "Expired",
+      revoked: "Revoked",
       active: "Valid",
       expiring: "Expiring"
     },
@@ -214,6 +215,7 @@ const en = {
       enable: "Enable",
       disable: "Disable",
       editComment: "Edit comment",
+      revoke: "Revoke",
       delete: "Delete"
     },
     toggle: {
@@ -230,7 +232,10 @@ const en = {
       message: 'Delete "{name}"? This cannot be undone.',
       progress: "Deleting",
       done: "Certificate deleted",
-      failed: "Failed to delete"
+      failed: "Failed to delete",
+      alsoRevoke: "Also revoke",
+      alsoRevokeHint:
+        "The certificate has not expired yet. Put it on the CRL first (reason: cessation of operation) so relying parties stop trusting it."
     }
   },
   request: {
@@ -294,7 +299,52 @@ const en = {
     progress: "Renewing",
     done: "Certificate renewed",
     failed: "Renewal failed",
-    submit: "Renew"
+    submit: "Renew",
+    revokeOld: "Renew and revoke the old certificate",
+    revokeOldHint:
+      "The previous version goes on the CRL as superseded. Services still using it fail right away."
+  },
+  revoke: {
+    titleSsl: "Revoke SSL certificate",
+    titleCa: "Revoke intermediate CA",
+    noteSsl:
+      "The certificate goes on its CA's CRL, and clients that check revocation will reject it. Revocation cannot be undone.",
+    noteCa:
+      "Every version of this CA goes on its parent's CRL, and the CA is disabled. Certificates it issued fail on clients that check revocation. Revocation cannot be undone.",
+    reason: "Reason",
+    reasons: {
+      r0: "Unspecified",
+      r1: "Key compromise",
+      r2: "CA compromise",
+      r3: "Affiliation changed",
+      r4: "Superseded",
+      r5: "Cessation of operation",
+      r9: "Privilege withdrawn"
+    },
+    reasonHints: {
+      r0: "When no other reason applies",
+      r1: "The private key is or may be compromised",
+      r2: "The CA private key is or may be compromised",
+      r3: "Subject name or organization changed",
+      r4: "A replacement has been issued",
+      r5: "The domain or service is retired",
+      r9: "An administrator withdrew the authorization"
+    },
+    invalidityDate: "Compromise time",
+    invalidityHint:
+      "When the key is known or suspected to have been compromised. Optional.",
+    allVersions: "Also revoke earlier versions",
+    allVersionsHint: "Versions before a renewal share the current private key.",
+    allVersionsForced:
+      "Key compromise revokes every version of this certificate, since they share the private key.",
+    confirm: "Confirm name",
+    confirmHint: 'Type "{name}" to confirm.',
+    submit: "Revoke",
+    progress: "Revoking",
+    done: "Revoked {n} serial number(s)",
+    failed: "Revocation failed",
+    crl: "Download CRL",
+    crlHint: "Current certificate revocation list of this CA (DER)"
   },
   comment: {
     titleCa: "Edit CA comment",
@@ -1004,6 +1054,7 @@ const en = {
       SSL_RENEW: "Renewed SSL certificate",
       SSL_COMMENT: "Renamed SSL certificate",
       SSL_DELETE: "Deleted SSL certificate",
+      SSL_REVOKE: "Revoked SSL certificate",
       SSL_PRIVKEY_EXPORT: "Exported SSL private key",
       CA_CREATE: "Created CA",
       CA_RENEW: "Renewed CA",
@@ -1011,6 +1062,7 @@ const en = {
       CA_COMMENT: "Renamed CA",
       CA_AVAILABILITY: "Changed CA availability",
       CA_DELETE: "Deleted CA",
+      CA_REVOKE: "Revoked CA",
       CA_PRIVKEY_EXPORT: "Exported CA private key",
       CA_BIND: "Bound CA to user",
       CA_UNBIND: "Unbound CA from user",

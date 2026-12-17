@@ -181,6 +181,7 @@ public class SslCertGenerator {
             // Key identifiers, CA issuers link and certificate policies, as public certificates have
             CertExtensions.keyIdentifiers(certBuilder, sslKeyPair.getPublic(), caCert, caPublicKey);
             CertExtensions.authorityInfoAccess(certBuilder, request.getExtensions(), request.getCaUuid());
+            CertExtensions.crlDistributionPoints(certBuilder, request.getExtensions(), request.getCaUuid());
             CertExtensions.certificatePolicies(certBuilder, request.getExtensions(), false);
 
             // 11. 签名算法选择
@@ -279,6 +280,7 @@ public class SslCertGenerator {
                     .getCertificate(caCertHolder).getPublicKey();
             CertExtensions.keyIdentifiers(certBuilder, publicKey, caCertHolder, caPublicKey);
             CertExtensions.authorityInfoAccess(certBuilder, request.getExtensions(), request.getCaUuid());
+            CertExtensions.crlDistributionPoints(certBuilder, request.getExtensions(), request.getCaUuid());
             CertExtensions.certificatePolicies(certBuilder, request.getExtensions(), false);
 
             // 8. 添加关键扩展字段（如 KeyUsage 和 ExtendedKeyUsage）

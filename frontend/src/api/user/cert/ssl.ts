@@ -5,7 +5,8 @@ import type {
   CertOrderBy,
   PageParams,
   PageVO,
-  ResponseCertDTO
+  ResponseCertDTO,
+  RevocationReason
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
@@ -73,6 +74,8 @@ export const requestSslCert = (params: RequestSslCertParams) =>
 export interface RenewSslCertParams extends BaseParams {
   uuid: string;
   expiry: number;
+  /** Revoke the version being replaced (reason: superseded) */
+  revokeOld?: boolean;
 }
 export const renewSslCert = (params: RenewSslCertParams) =>
   callRestfulApi<ResponseCertDTO>({
@@ -98,11 +101,32 @@ export const updateSslCertComment = (params: UpdateSslCertCommentParams) =>
 
 export interface DeleteSslCertParams extends BaseParams {
   uuid: string;
+  /** Also revoke the certificate if it has not expired, with this reason */
+  revokeReason?: number;
 }
 export const deleteSslCert = (params: DeleteSslCertParams) =>
   callRestfulApi({
     method: "DELETE",
     baseUrl: "/api/v1/user/cert/ssl/{uuid}",
     pathNames: params,
+    searchParams: { revokeReason: params.revokeReason },
+    abort: params.abort
+  });
+
+export interface RevokeCertParams extends BaseParams {
+  uuid: string;
+  reason: RevocationReason;
+  /** ISO date-time, key compromise only */
+  invalidityDate?: string;
+  /** Also revoke earlier versions sharing the key */
+  allVersions?: boolean;
+}
+/** Returns the serial numbers newly put on the CRL */
+export const revokeSslCert = (params: RevokeCertParams) =>
+  callRestfulApi<string[]>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/ssl/{uuid}/revoke",
+    pathNames: params,
+    payload: { ...params, uuid: undefined, abort: undefined },
     abort: params.abort
   });
