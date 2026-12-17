@@ -221,6 +221,14 @@ make install
 | `SPRING_RSA_PUBLIC_KEY`  | RSA 加密公钥（可选，未配置时由私钥推导） | `SPRING_RSA_PUBLIC_KEY="$(cat rsa.pub)"`                                    |
 | `AUTH_JWT_PRIVATE_KEY`   | JWT 签名私钥（可选，缺失时生成临时密钥） | `AUTH_JWT_PRIVATE_KEY="$(cat jwt.key)"`                                     |
 | `AUTH_JWT_PUBLIC_KEY`    | JWT 签名公钥（可选，未配置时由私钥推导） | `AUTH_JWT_PUBLIC_KEY="$(cat jwt.pub)"`                                      |
+| `SERVER_BASE_URL` | 用户在浏览器中访问的外部地址，必须是真实的公网地址 | `SERVER_BASE_URL=https://certvault.example.com` |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `X-Forwarded-*` 信任策略：`native`（默认）、`framework`、`none` | `SERVER_FORWARD_HEADERS_STRATEGY=native` |
+| `PKI_BASE_URL` | AIA 中 CA 颁发者链接的基础地址（默认取 `SERVER_BASE_URL`，留空则不写） | `PKI_BASE_URL=http://pki.example.com` |
+| `PKI_CRL_BASE_URL` | CRL 分发点基础地址（留空则不写 CDP） | `PKI_CRL_BASE_URL=http://pki.example.com` |
+| `PKI_CRL_VALIDITY` | 每份 CRL 的有效期（默认 `7d`） | `PKI_CRL_VALIDITY=7d` |
+| `PKI_POLICY_OIDS / PKI_CPS_URL` | SSL 证书的证书策略与 CPS 地址 | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
+| `AUDIT_RETENTION_DAYS` | 审计日志保留天数，0 为永久保留（默认 180） | `AUDIT_RETENTION_DAYS=365` |
+| `AUDIT_STDOUT` | 同时以 JSON 行输出审计日志到标准输出（默认 true） | `AUDIT_STDOUT=false` |
 
 ## 验证部署
 

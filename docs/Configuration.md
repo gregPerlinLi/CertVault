@@ -147,6 +147,8 @@ Keep that Secret and back it up. Losing the RSA encryption key means stored priv
 | `pki.crl-base-url` | URL      | No       | `http://pki.example.com`     | `PKI_CRL_BASE_URL`   | Base of the CRL Distribution Point written into intermediate CA and SSL certificates. Empty: no CDP is written, CRLs are still published |
 | `pki.crl-validity` | Duration | No       | `7d`                         | `PKI_CRL_VALIDITY`   | Validity (nextUpdate) of each CRL |
 
+With the Helm chart these are `pki.baseUrl`, `pki.policyOids`, `pki.cpsUrl`, `pki.crlBaseUrl` and `pki.crlValidity` in `values.yaml`.
+
 #### Certificate revocation (CRL)
 
 SSL certificates and intermediate CAs can be revoked from the certificate list. Each CA publishes a full CRL signed with its own key, without authentication:

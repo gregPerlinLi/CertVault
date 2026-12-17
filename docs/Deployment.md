@@ -219,6 +219,14 @@ make install
 | `SPRING_RSA_PUBLIC_KEY`  | RSA encryption public key (optional, derived from the private key) | `SPRING_RSA_PUBLIC_KEY="$(cat rsa.pub)"`                          |
 | `AUTH_JWT_PRIVATE_KEY`   | JWT signing private key (optional, a temporary key is generated when missing) | `AUTH_JWT_PRIVATE_KEY="$(cat jwt.key)"`                |
 | `AUTH_JWT_PUBLIC_KEY`    | JWT signing public key (optional, derived from the private key) | `AUTH_JWT_PUBLIC_KEY="$(cat jwt.pub)"`                               |
+| `SERVER_BASE_URL` | External URL users open in the browser; must be the real public address | `SERVER_BASE_URL=https://certvault.example.com` |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | Trust of `X-Forwarded-*`: `native` (default), `framework`, `none` | `SERVER_FORWARD_HEADERS_STRATEGY=native` |
+| `PKI_BASE_URL` | Base URL of the AIA CA Issuers link (default: `SERVER_BASE_URL`, empty omits it) | `PKI_BASE_URL=http://pki.example.com` |
+| `PKI_CRL_BASE_URL` | Base URL of the CRL Distribution Point (empty: no CDP) | `PKI_CRL_BASE_URL=http://pki.example.com` |
+| `PKI_CRL_VALIDITY` | Validity of each CRL (default `7d`) | `PKI_CRL_VALIDITY=7d` |
+| `PKI_POLICY_OIDS / PKI_CPS_URL` | Certificate policies and CPS URL of SSL certificates | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
+| `AUDIT_RETENTION_DAYS` | Days to keep audit entries, 0 keeps them forever (default 180) | `AUDIT_RETENTION_DAYS=365` |
+| `AUDIT_STDOUT` | Print audit entries to stdout as JSON lines (default true) | `AUDIT_STDOUT=false` |
 
 ## Verification
 

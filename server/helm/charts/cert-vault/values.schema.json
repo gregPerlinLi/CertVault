@@ -106,7 +106,90 @@
         "baseUrl": {
           "type": "string",
           "default": "http://127.0.0.1:1888",
-          "description": "The base URL of the server"
+          "description": "The external URL users open in the browser; must be the real public address"
+        },
+        "forwardHeadersStrategy": {
+          "type": "string",
+          "default": "native",
+          "description": "How X-Forwarded-* headers are trusted",
+          "enum": [
+            "native",
+            "framework",
+            "none"
+          ]
+        }
+      }
+    },
+    "pki": {
+      "type": "object",
+      "description": "PKI extensions in issued certificates and certificate revocation (CRL)",
+      "properties": {
+        "baseUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "description": "Base URL of the CA Issuers link (AIA); null uses server.baseUrl, empty omits AIA"
+        },
+        "policyOids": {
+          "type": "string",
+          "default": "2.23.140.1.2.2",
+          "description": "Comma separated certificate policy OIDs of SSL certificates"
+        },
+        "cpsUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Certification Practice Statement URL, empty for none"
+        },
+        "crlBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Base URL of the CRL Distribution Point, e.g. http://pki.example.com; empty writes no CDP"
+        },
+        "crlValidity": {
+          "type": "string",
+          "default": "7d",
+          "description": "Validity of each published CRL (Spring duration, e.g. 7d, 72h)",
+          "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "description": "Audit log configuration",
+      "properties": {
+        "retentionDays": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 180,
+          "description": "Days to keep audit entries, 0 keeps them forever"
+        },
+        "stdout": {
+          "type": "boolean",
+          "default": true,
+          "description": "Also print every audit entry to stdout as a JSON line"
+        }
+      }
+    },
+    "management": {
+      "type": "object",
+      "description": "Management (actuator) configuration",
+      "properties": {
+        "endpointsInclude": {
+          "type": "string",
+          "default": "health,info,prometheus",
+          "description": "Comma separated actuator endpoints to expose"
+        },
+        "healthShowDetails": {
+          "type": "string",
+          "default": "when-authorized",
+          "description": "Health details visibility",
+          "enum": [
+            "never",
+            "when-authorized",
+            "always"
+          ]
         }
       }
     },
@@ -334,6 +417,82 @@
               }
             }
           }
+        }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "description": "Authentication configuration",
+      "properties": {
+        "jwt": {
+          "type": "object",
+          "properties": {
+            "publicKey": {
+              "type": "string",
+              "default": "",
+              "description": "BASE64 encoded PEM public key verifying access tokens (optional)"
+            },
+            "privateKey": {
+              "type": "string",
+              "default": "",
+              "description": "BASE64 encoded PEM private key signing access tokens (generated when empty)"
+            },
+            "accessTokenTtl": {
+              "type": "string",
+              "default": "15m",
+              "description": "Access token lifetime"
+            },
+            "issuer": {
+              "type": "string",
+              "default": "certvault",
+              "description": "Issuer claim of access tokens"
+            }
+          }
+        },
+        "refreshToken": {
+          "type": "object",
+          "properties": {
+            "ttl": {
+              "type": "string",
+              "default": "7d",
+              "description": "Refresh token (login session) lifetime"
+            },
+            "cookieSecure": {
+              "type": "boolean",
+              "default": true,
+              "description": "Only send the refresh token cookie over HTTPS"
+            },
+            "cookieName": {
+              "type": "string",
+              "default": "CV_REFRESH",
+              "description": "Name of the refresh token cookie"
+            },
+            "cookieSameSite": {
+              "type": "string",
+              "default": "Strict",
+              "description": "SameSite attribute of the refresh token cookie",
+              "enum": [
+                "Strict",
+                "Lax",
+                "None"
+              ]
+            }
+          }
+        },
+        "cors": {
+          "type": "object",
+          "properties": {
+            "allowedOrigins": {
+              "type": "string",
+              "default": "",
+              "description": "Comma separated allowed CORS origins, empty disables CORS"
+            }
+          }
+        },
+        "oauthSuccessRedirect": {
+          "type": "string",
+          "default": "/",
+          "description": "Where the browser goes after a successful OIDC login"
         }
       }
     },
