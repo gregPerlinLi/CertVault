@@ -143,6 +143,8 @@ Web 端使用短期 JWT 访问令牌（通过 `Authorization: Bearer` 发送）�
 | `pki.crl-base-url` | URL  | 否  | `http://pki.example.com`         | `PKI_CRL_BASE_URL` | 写入中间 CA 和 SSL 证书的 CRL 分发点（CDP）基础地址。留空则不写 CDP，但 CRL 照常发布 |
 | `pki.crl-validity` | 时长   | 否  | `7d`                             | `PKI_CRL_VALIDITY` | 每份 CRL 的有效期（nextUpdate） |
 
+使用 Helm 部署时，对应 `values.yaml` 中的 `pki.baseUrl`、`pki.policyOids`、`pki.cpsUrl`、`pki.crlBaseUrl`、`pki.crlValidity`。
+
 #### 证书吊销（CRL）
 
 在证书列表中可以吊销 SSL 证书和中间 CA。每个 CA 发布一份由自身私钥签名的完整 CRL，无需认证即可下载：

@@ -119,6 +119,49 @@ spec:
             - name: SERVER_BASE_URL
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.server.forwardHeadersStrategy }}
+            - name: SERVER_FORWARD_HEADERS_STRATEGY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .Values.pki }}
+            {{- /* null keeps the default (server.baseUrl); "" disables AIA */}}
+            {{- if not (kindIs "invalid" .baseUrl) }}
+            - name: PKI_BASE_URL
+              value: {{ .baseUrl | toString | quote }}
+            {{- end }}
+            {{- if not (kindIs "invalid" .policyOids) }}
+            - name: PKI_POLICY_OIDS
+              value: {{ .policyOids | toString | quote }}
+            {{- end }}
+            - name: PKI_CPS_URL
+              value: {{ .cpsUrl | default "" | quote }}
+            - name: PKI_CRL_BASE_URL
+              value: {{ .crlBaseUrl | default "" | quote }}
+            {{- with .crlValidity }}
+            - name: PKI_CRL_VALIDITY
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.audit }}
+            {{- if not (kindIs "invalid" .retentionDays) }}
+            - name: AUDIT_RETENTION_DAYS
+              value: {{ .retentionDays | toString | quote }}
+            {{- end }}
+            {{- if not (kindIs "invalid" .stdout) }}
+            - name: AUDIT_STDOUT
+              value: {{ .stdout | toString | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .Values.management }}
+            {{- with .endpointsInclude }}
+            - name: SPRING_MANAGEMENT_ENDPOINTS_INCLUDE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .healthShowDetails }}
+            - name: SPRING_MANAGEMENT_HEALTH_SHOW_DETAILS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.geoip.type }}
             - name: GEOIP_TYPE
               value: {{ . | quote }}
@@ -150,6 +193,22 @@ spec:
             {{- with .Values.auth }}
             {{- with .jwt.accessTokenTtl }}
             - name: AUTH_ACCESS_TOKEN_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .jwt.issuer }}
+            - name: AUTH_JWT_ISSUER
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .refreshToken.cookieName }}
+            - name: AUTH_REFRESH_COOKIE_NAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .refreshToken.cookieSameSite }}
+            - name: AUTH_REFRESH_COOKIE_SAME_SITE
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .oauthSuccessRedirect }}
+            - name: AUTH_OAUTH_SUCCESS_REDIRECT
               value: {{ . | quote }}
             {{- end }}
             {{- with .refreshToken.ttl }}
