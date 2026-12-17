@@ -79,7 +79,7 @@ public class PkiController {
             description = "A .mobileconfig profile (application/x-apple-aspen-config) installing the CA and every "
                     + "CA above it, for iOS, iPadOS, macOS and visionOS. Open it in Safari on the device. After "
                     + "installing, full trust must be turned on in Settings > General > About > Certificate Trust "
-                    + "Settings. Deleted CAs return 404."
+                    + "Settings. Deleted CAs return 404; Ed25519 chains, which Apple does not support, return 422."
     )
     @GetMapping(value = "/pki/ca/{uuid}.mobileconfig")
     public ResponseEntity<byte[]> caProfile(@Parameter(description = "CA UUID") @PathVariable String uuid)
@@ -87,7 +87,14 @@ public class PkiController {
         if ( !UUID.matcher(uuid).matches() ) {
             return ResponseEntity.notFound().build();
         }
-        byte[] profile = mobileConfigService.caProfile(uuid);
+        byte[] profile;
+        try {
+            profile = mobileConfigService.caProfile(uuid);
+        } catch ( MobileConfigService.UnsupportedOnAppleException e ) {
+            // Opened in Safari from a QR code: a readable answer rather than a profile that cannot work
+            return ResponseEntity.unprocessableContent().contentType(MediaType.TEXT_PLAIN)
+                    .body(e.getMessage().getBytes(StandardCharsets.UTF_8));
+        }
         if ( profile == null ) {
             return ResponseEntity.notFound().build();
         }

@@ -34,6 +34,19 @@ public final class MobileConfig {
 
     public static final String MEDIA_TYPE = "application/x-apple-aspen-config";
 
+    /**
+     * Apple's certificate stack does not support Ed25519: iOS installs such a certificate but shows only the
+     * OID 1.3.101.112 and cannot use it for TLS, and macOS refuses to import it
+     */
+    public static boolean supported(X509CertificateHolder cert) {
+        String oid = cert.getSubjectPublicKeyInfo().getAlgorithm().getAlgorithm().getId();
+        String sig = cert.getSignatureAlgorithm().getAlgorithm().getId();
+        return !ED25519.equals(oid) && !ED25519.equals(sig) && !ED448.equals(oid) && !ED448.equals(sig);
+    }
+
+    private static final String ED25519 = "1.3.101.112";
+    private static final String ED448 = "1.3.101.113";
+
     /** Used when no identifier is configured and SERVER_BASE_URL gives no usable host name */
     public static final String FALLBACK_PREFIX = "com.certvault";
 

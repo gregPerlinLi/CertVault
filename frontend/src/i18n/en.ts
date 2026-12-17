@@ -364,7 +364,7 @@ const en = {
     appleProfile: "Apple profile",
     profilePassword: "Private key password (asked when installing)",
     profileKeyHint:
-      "Creates a .mobileconfig with the certificate and its private key, for client certificate authentication on iPhone, iPad and Mac. The key is encrypted with the password above, which is not stored in the file.",
+      "Creates a .mobileconfig with the certificate and its private key, for client certificate authentication on iPhone, iPad and Mac. The key is encrypted with the password above, which is not stored in the file. For the macOS keychain it uses legacy 3DES encryption, so choose a strong password.",
     profileChain: "Also install the issuing CAs (chain)",
     exportProfile: "Export profile",
     titleCa: "Export CA certificate",
@@ -395,6 +395,8 @@ const en = {
     keyFailed: "Failed to export private key"
   },
   appleProfile: {
+    ed25519:
+      "Apple devices (iOS, iPadOS, macOS) do not support Ed25519 certificates: iOS installs them but only shows the algorithm OID and cannot use them for TLS, and macOS refuses to import them. Use an RSA or EC certificate authority.",
     title: "Apple devices (iPhone, iPad, Mac)",
     hintCa:
       "Install the profile so the device trusts certificates issued by this CA and the CAs above it.",
@@ -409,7 +411,7 @@ const en = {
     download: "Download .mobileconfig",
     copy: "Copy link",
     copied: "Copied",
-    note: "The profile is unsigned, so it shows as Not Verified; that is expected. On a Mac, double-click it and approve it in System Settings > Privacy & Security > Profiles."
+    note: "The profile is unsigned, so it shows as Not Verified; that is expected. On a Mac, double-click it, approve it in System Settings > General > Device Management (Privacy & Security > Profiles on older versions), and if the browser still does not trust it, set the root to Always Trust in Keychain Access."
   },
   info: {
     titleCa: "CA certificate",
