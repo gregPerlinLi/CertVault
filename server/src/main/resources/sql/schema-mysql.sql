@@ -1,3 +1,7 @@
+-- Serialise schema initialisation across replicas that start together; released at the end of the
+-- script, or when the connection closes.
+SELECT GET_LOCK('certvault_schema_init', 60);
+
 -- CA Table
 create table if not exists ca
 (
@@ -210,3 +214,12 @@ create table if not exists audit_log
     index audit_log_action_idx (action, created_at)
 )
     comment '操作审计日志';
+
+create table if not exists scheduler_lock
+(
+    name         varchar(64)  not null comment '任务名' primary key,
+    locked_until datetime(3)  not null comment '锁过期时间',
+    locked_by    varchar(255) not null comment '持有锁的实例'
+) comment '定时任务锁，多副本下保证同一任务只有一个实例执行';
+
+SELECT RELEASE_LOCK('certvault_schema_init');

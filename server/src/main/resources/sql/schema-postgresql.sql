@@ -1,3 +1,8 @@
+-- Serialise schema initialisation: replicas starting together would otherwise race on CREATE TABLE
+-- IF NOT EXISTS (PostgreSQL then fails with a duplicate pg_type entry). Released at the end of the
+-- script, or when the connection closes.
+SELECT pg_advisory_lock(845123901);
+
 -- CA Table
 CREATE TABLE IF NOT EXISTS ca (
     id SERIAL PRIMARY KEY,
@@ -233,3 +238,13 @@ CREATE INDEX IF NOT EXISTS audit_log_subject_idx ON audit_log (subject_uid, crea
 CREATE INDEX IF NOT EXISTS audit_log_action_idx ON audit_log (action, created_at);
 
 COMMENT ON TABLE audit_log IS '操作审计日志';
+
+CREATE TABLE IF NOT EXISTS scheduler_lock (
+    name VARCHAR(64) NOT NULL PRIMARY KEY,
+    locked_until TIMESTAMP(3) NOT NULL,
+    locked_by VARCHAR(255) NOT NULL
+    );
+
+COMMENT ON TABLE scheduler_lock IS '定时任务锁，多副本下保证同一任务只有一个实例执行';
+
+SELECT pg_advisory_unlock(845123901);
