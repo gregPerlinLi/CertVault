@@ -1,3 +1,6 @@
+-- Baseline schema of CertVault 3.2. Existing databases created by the old schema.sql initialisation are
+-- baselined at this version (spring.flyway.baseline-on-migrate) and never run this script.
+
 create table if not exists "ca"
 (
     id           int auto_increment primary key,

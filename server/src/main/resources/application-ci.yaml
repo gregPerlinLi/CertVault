@@ -9,11 +9,9 @@ spring:
     url: jdbc:h2:mem:certvault;DB_CLOSE_DELAY=-1
     username: certvault
     password:
-  sql:
-    init:
-      platform: h2
-      mode: always
-      schema-locations: classpath:/sql/schema-h2.sql
+  flyway:
+    locations: classpath:db/migration/h2
+    clean-disabled: true
   security:
     oauth2:
       client:

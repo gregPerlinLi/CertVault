@@ -24,7 +24,7 @@ This document provides comprehensive documentation of CertVault system configura
 | `spring.datasource.url`               | JDBC URL | Yes      | `jdbc:mysql://localhost:3306/certvault` | `SPRING_DATASOURCE_URL`      | Database connection URL |
 | `spring.datasource.username`          | String   | Yes      | `certvault`                             | `SPRING_DATASOURCE_USERNAME` | Database username       |
 | `spring.datasource.password`          | String   | Yes      | `your-mysql-password`                   | `SPRING_DATASOURCE_PASSWORD` | Database password       |
-| `spring.sql.init.platform`            | String   | Yes      | `mysql`                                 | `DATABASE_TYPE`              | Database type           |
+| `DATABASE_TYPE` (selects `spring.flyway.locations`) | String | Yes | `mysql` | `DATABASE_TYPE` | Database type: `mysql` or `postgresql` |
 
 ### 2.2 PostgreSQL Configuration
 
@@ -34,7 +34,27 @@ This document provides comprehensive documentation of CertVault system configura
 | `spring.datasource.url`               | JDBC URL | Yes      | `jdbc:postgresql://localhost:5432/certvault` | `SPRING_DATASOURCE_URL`      | Database connection URL |
 | `spring.datasource.username`          | String   | Yes      | `certvault`                                  | `SPRING_DATASOURCE_USERNAME` | Database username       |
 | `spring.datasource.password`          | String   | Yes      | `your-postgresql-password`                   | `SPRING_DATASOURCE_PASSWORD` | Database password       |
-| `spring.sql.init.platform`            | String   | Yes      | `postgresql`                                 | `DATABASE_TYPE`              | Database type           |
+| `DATABASE_TYPE` (selects `spring.flyway.locations`) | String | Yes | `postgresql` | `DATABASE_TYPE` | Database type: `mysql` or `postgresql` |
+
+### 2.3 Database Migrations
+
+The schema is managed by [Flyway](https://documentation.red-gate.com/fd). Versioned SQL migrations live in
+`server/src/main/resources/db/migration/<mysql|postgresql|h2>/` and run automatically on startup; applied versions
+are recorded in the `flyway_schema_history` table.
+
+- **New database**: every migration runs from `V1__baseline.sql`.
+- **Database created by CertVault 3.2.x or earlier** (no `flyway_schema_history` table): it is baselined at V1 on
+  first start, then `V2`/`V3` create any tables and add any columns that older releases left out. No manual step
+  is needed. Back up the database before upgrading, as with any upgrade.
+- **Several replicas**: Flyway takes a database lock, so only one replica migrates while the others wait.
+- The database user needs permission to create and alter tables (and, on MySQL, to create a temporary stored
+  procedure used by `V3`).
+
+| Parameter                         | Default | Description |
+|-----------------------------------|---------|-------------|
+| `spring.flyway.baseline-on-migrate` | `true`  | Adopt existing databases that have no history table |
+| `spring.flyway.clean-disabled`      | `true`  | `flyway clean` (drops everything) is never allowed |
+| `spring.flyway.validate-on-migrate` | `true`  | Refuse to start if an applied migration was changed |
 
 ## 3. Security Configuration
 
