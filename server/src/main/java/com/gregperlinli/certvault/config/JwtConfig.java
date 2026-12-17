@@ -42,6 +42,18 @@ public class JwtConfig {
         this.rsaKey = loadKey(authProperties.getJwt());
     }
 
+    /**
+     * Key for encrypting short-lived cookies (OIDC login state). Derived from the JWT signing key,
+     * so every replica that shares the signing key also shares this one.
+     */
+    @Bean
+    public byte[] cookieEncryptionKey() throws Exception {
+        java.security.MessageDigest sha = java.security.MessageDigest.getInstance("SHA-256");
+        sha.update("certvault-cookie-encryption-v1".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        sha.update(rsaKey.toRSAPrivateKey().getEncoded());
+        return sha.digest();
+    }
+
     @Bean
     public JwtEncoder jwtEncoder() {
         return new NimbusJwtEncoder(new ImmutableJWKSet<>(new JWKSet(rsaKey)));

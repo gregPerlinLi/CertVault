@@ -30,9 +30,13 @@ public class AuditRetentionJob {
     @Resource
     AuditProperties auditProperties;
 
+    @Resource
+    com.gregperlinli.certvault.utils.SchedulerLock schedulerLock;
+
     @Scheduled(cron = "${audit.cleanup-cron:0 30 3 * * *}")
     public void scheduled() {
-        purge();
+        // Only one replica cleans up; the lock is held for an hour so replicas firing a little later skip
+        schedulerLock.runExclusively("audit-retention", java.time.Duration.ofHours(1), this::purge);
     }
 
     /**

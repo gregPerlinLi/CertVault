@@ -6,6 +6,7 @@ import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
 import com.gregperlinli.certvault.security.AccessTokenService;
 import com.gregperlinli.certvault.security.BearerTokenAuthenticationFilter;
+import com.gregperlinli.certvault.security.CookieAuthorizationRequestRepository;
 import com.gregperlinli.certvault.security.DefaultUserNameAttributes;
 import com.gregperlinli.certvault.security.OAuth2LoginHandlers;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
@@ -65,7 +66,8 @@ public class WebSecurityConfig {
                                                    IApiTokenService apiTokenService,
                                                    OAuth2LoginHandlers oauth2LoginHandlers,
                                                    OidcProperties oidcProperties,
-                                                   AuthProperties authProperties) throws Exception {
+                                                   AuthProperties authProperties,
+                                                   byte[] cookieEncryptionKey) throws Exception {
         AuthenticationEntryPoint entryPoint = WebSecurityConfig::writeUnauthorized;
         AccessDeniedHandler accessDeniedHandler = WebSecurityConfig::writeForbidden;
         boolean oidcEnabled = oidcProperties.isEnabled();
@@ -101,6 +103,11 @@ public class WebSecurityConfig {
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .loginPage("/")
+                        // Keep the login state in an encrypted cookie, not the HTTP session, so any replica
+                        // can complete the flow
+                        .authorizationEndpoint(endpoint -> endpoint.authorizationRequestRepository(
+                                new CookieAuthorizationRequestRepository(cookieEncryptionKey,
+                                        authProperties.getRefreshToken().isCookieSecure())))
                         .redirectionEndpoint(endpoint -> endpoint.baseUri(OAUTH_CALLBACK_BASE_URI))
                         .userInfoEndpoint(userInfo -> userInfo
                                 .oidcUserService(DefaultUserNameAttributes.oidcUserService())

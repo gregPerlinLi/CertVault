@@ -63,24 +63,6 @@ public class AuditRecorder {
     }, new ThreadPoolExecutor.CallerRunsPolicy());
 
     /**
-     * Open windows of merged login failures, keyed by IP and account
-     */
-    private final Map<String, FailureWindow> failures = new ConcurrentHashMap<>();
-
-    private static final class FailureWindow {
-        final String uuid;
-        final LocalDateTime opened;
-        final Map<String, Object> detail;
-        int count = 1;
-
-        FailureWindow(String uuid, LocalDateTime opened, Map<String, Object> detail) {
-            this.uuid = uuid;
-            this.opened = opened;
-            this.detail = detail;
-        }
-    }
-
-    /**
      * Record an entry asynchronously
      *
      * @param event event
@@ -134,36 +116,42 @@ public class AuditRecorder {
         }
         String key = entry.getIp() + "|" + (account == null ? "" : account.toLowerCase());
         LocalDateTime now = entry.getCreatedAt();
-        LocalDateTime windowStart = now.minus(auditProperties.getCoalesceWindow());
-        FailureWindow[] merged = new FailureWindow[1];
-        failures.compute(key, (k, window) -> {
-            if ( window != null && window.opened.isAfter(windowStart) ) {
-                window.count++;
-                window.detail.put("count", window.count);
-                window.detail.put("last", now.toString());
-                merged[0] = window;
-                return window;
+        Map<String, Object> base = new LinkedHashMap<>(event.getDetail());
+        // Runs on the single writer thread, so merging is serial within this replica; the open window is
+        // looked up in the database, so failures spread across replicas merge into the same entry.
+        submit(() -> mergeLoginFailure(key, entry, base, now));
+    }
+
+    private void mergeLoginFailure(String key, AuditLog entry, Map<String, Object> base, LocalDateTime now) {
+        try {
+            LocalDateTime windowStart = now.minus(auditProperties.getCoalesceWindow());
+            // The database is the only source of truth: another replica may have counted in the meantime
+            AuditLog open = auditStore.openLoginFailure(entry.getIp(), entry.getTargetId(), windowStart);
+            if ( open != null ) {
+                Map<String, Object> detail = parseDetail(open.getDetail());
+                int count = detail.get("count") instanceof Number n ? n.intValue() : 1;
+                detail.put("count", count + 1);
+                detail.put("last", now.toString());
+                auditStore.updateDetail(open.getUuid(), detail(detail));
+            } else {
+                base.put("count", 1);
+                entry.setDetail(detail(base));
+                write(entry);
             }
-            Map<String, Object> detail = new LinkedHashMap<>(event.getDetail());
-            detail.put("count", 1);
-            return new FailureWindow(entry.getUuid(), now, detail);
-        });
-        if ( merged[0] != null ) {
-            String detail = detail(merged[0].detail);
-            String uuid = merged[0].uuid;
-            submit(() -> {
-                try {
-                    auditStore.updateDetail(uuid, detail);
-                } catch ( Exception e ) {
-                    log.error("Failed to update audit entry {}: {}", uuid, e.getMessage());
-                }
-            });
-        } else {
-            entry.setDetail(detail(failures.get(key).detail));
-            submit(() -> write(entry));
+        } catch ( Exception e ) {
+            log.error("Failed to record login failure {}: {}", key, e.getMessage(), e);
         }
-        if ( failures.size() > 1000 ) {
-            failures.values().removeIf(w -> w.opened.isBefore(windowStart));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Object> parseDetail(String json) {
+        if ( json == null || json.isBlank() ) {
+            return new LinkedHashMap<>();
+        }
+        try {
+            return new LinkedHashMap<>(JSON.readValue(json, Map.class));
+        } catch ( Exception e ) {
+            return new LinkedHashMap<>();
         }
     }
 

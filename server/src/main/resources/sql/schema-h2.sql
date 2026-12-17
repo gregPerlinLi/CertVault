@@ -166,3 +166,10 @@ create index if not exists audit_log_created_idx on "audit_log" (created_at);
 create index if not exists audit_log_actor_idx on "audit_log" (actor_uid, created_at);
 create index if not exists audit_log_subject_idx on "audit_log" (subject_uid, created_at);
 create index if not exists audit_log_action_idx on "audit_log" (action, created_at);
+
+create table if not exists "scheduler_lock"
+(
+    name        varchar(64)  not null primary key,
+    locked_until timestamp(3) not null,
+    locked_by   varchar(255) not null
+);
