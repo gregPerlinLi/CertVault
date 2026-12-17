@@ -60,6 +60,26 @@ public class CertConverter {
     /** Key derivation iterations for PFX encryption and MAC, as the JDK uses */
     private static final int PFX_ITERATIONS = 10_000;
 
+    /** Iterations of {@code openssl pkcs12 -export -legacy}, see {@link PfxMode#APPLE} */
+    private static final int LEGACY_ITERATIONS = 2048;
+
+    /**
+     * How a PFX is protected
+     */
+    public enum PfxMode {
+        /** PBES2 (AES-256-CBC, PBKDF2-HMAC-SHA256) and HMAC-SHA256, the JDK and OpenSSL 3 defaults */
+        MODERN,
+        /** PBE-SHA1-3DES for certificates and key, HMAC-SHA1: older Windows */
+        COMPATIBLE,
+        /**
+         * Exactly what {@code openssl pkcs12 -export -legacy} writes: certificates with PBE-SHA1-RC2-40, the key
+         * with PBE-SHA1-3DES, HMAC-SHA1, 2048 iterations. The macOS keychain rejects AES-protected files ("MAC
+         * verification failed"), and this is the format it is known to import. RC2-40 only covers the public
+         * certificates; the private key is 3DES.
+         */
+        APPLE
+    }
+
     private static void addCertificate(PKCS12PfxPduBuilder builder, OutputEncryptor encryptor, PKCS12SafeBag bag)
             throws java.io.IOException {
         if ( encryptor != null ) {
@@ -99,6 +119,20 @@ public class CertConverter {
      */
     public static String convertFromPemToPfx(String encodedCertPem, String encodedKeyPem, String password,
                                              boolean compatible) throws Exception {
+        return convertFromPemToPfx(encodedCertPem, encodedKeyPem, password,
+                compatible ? PfxMode.COMPATIBLE : PfxMode.MODERN);
+    }
+
+    /**
+     * 将 Base64 编码的 PEM 证书/私钥转换为 Base64 编码的 PKCS12 (PFX)
+     *
+     * @param mode protection algorithms, see {@link PfxMode}
+     * @return Base64 编码的 PFX 字节数组
+     */
+    public static String convertFromPemToPfx(String encodedCertPem, String encodedKeyPem, String password,
+                                             PfxMode mode) throws Exception {
+        boolean compatible = mode != PfxMode.MODERN;
+        int iterations = mode == PfxMode.APPLE ? LEGACY_ITERATIONS : PFX_ITERATIONS;
         try {
             // 1. 参数基础校验
             if ( encodedCertPem == null || encodedCertPem.isEmpty() ) {
@@ -117,13 +151,20 @@ public class CertConverter {
                     : compatible
                     ? new JcePKCSPBEOutputEncryptorBuilder(PKCSObjectIdentifiers.pbeWithSHAAnd3_KeyTripleDES_CBC)
                             .setProvider("BC")
-                            .setIterationCount(PFX_ITERATIONS)
+                            .setIterationCount(iterations)
                             .build(pwd)
                     : new JcePKCSPBEOutputEncryptorBuilder(NISTObjectIdentifiers.id_aes256_CBC)
                             .setProvider("BC")
                             .setPRF(new AlgorithmIdentifier(PKCSObjectIdentifiers.id_hmacWithSHA256, DERNull.INSTANCE))
-                            .setIterationCount(PFX_ITERATIONS)
+                            .setIterationCount(iterations)
                             .build(pwd);
+            //    Certificates are public: Apple mode encrypts them with RC2-40 like openssl -legacy
+            OutputEncryptor certEncryptor = protect && mode == PfxMode.APPLE
+                    ? new JcePKCSPBEOutputEncryptorBuilder(PKCSObjectIdentifiers.pbeWithSHAAnd40BitRC2_CBC)
+                            .setProvider("BC")
+                            .setIterationCount(iterations)
+                            .build(pwd)
+                    : encryptor;
 
             // 3. Certificate, tied to its key by the local key ID
             X509Certificate certificate = new JcaX509CertificateConverter()
@@ -146,17 +187,17 @@ public class CertConverter {
                         : new JcaPKCS12SafeBagBuilder(privateKey);
                 keyBag.addBagAttribute(PKCSObjectIdentifiers.pkcs_9_at_friendlyName, friendlyName);
                 keyBag.addBagAttribute(PKCSObjectIdentifiers.pkcs_9_at_localKeyId, localKeyId);
-                addCertificate(pfxBuilder, encryptor, certBag.build());
+                addCertificate(pfxBuilder, certEncryptor, certBag.build());
                 pfxBuilder.addData(keyBag.build());
             } else {
-                addCertificate(pfxBuilder, encryptor, certBag.build());
+                addCertificate(pfxBuilder, certEncryptor, certBag.build());
             }
 
             // 5. Integrity
             PKCS12MacCalculatorBuilder macCalculatorBuilder = new JcePKCS12MacCalculatorBuilder(
                     compatible ? OIWObjectIdentifiers.idSHA1 : NISTObjectIdentifiers.id_sha256)
                     .setProvider("BC")
-                    .setIterationCount(PFX_ITERATIONS);
+                    .setIterationCount(iterations);
             PKCS12PfxPdu pfx = pfxBuilder.build(macCalculatorBuilder, pwd);
 
             return Base64.getEncoder().encodeToString(pfx.getEncoded());

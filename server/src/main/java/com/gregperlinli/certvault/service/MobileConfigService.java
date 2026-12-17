@@ -66,6 +66,7 @@ public class MobileConfigService {
         if ( chain.isEmpty() ) {
             return null;
         }
+        requireSupported(chain);
         X509CertificateHolder ca = chain.getFirst();
         List<MobileConfig.Payload> payloads = new ArrayList<>();
         // Root first: the order Settings lists them in
@@ -86,7 +87,7 @@ public class MobileConfigService {
      * Checks the account password and ownership like a private key export.
      */
     public byte[] identityProfile(String uuid, String accountPassword, String owner, String p12Password,
-                                  boolean compatible, boolean includeChain) throws Exception {
+                                  boolean includeChain) throws Exception {
         if ( p12Password == null || p12Password.isEmpty() ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
                     "A password protecting the private key is required.");
@@ -96,14 +97,17 @@ public class MobileConfigService {
         Certificate certificate = certificateMapper.selectOne(new QueryWrapper<Certificate>()
                 .select("uuid", "cert", "ca_uuid").eq("uuid", uuid).eq("deleted", false));
         X509CertificateHolder leaf = CertUtils.parseCertificate(certificate.getCert());
-        byte[] p12 = Base64.getDecoder().decode(
-                CertConverter.convertFromPemToPfx(certificate.getCert(), key, p12Password, compatible));
+        List<X509CertificateHolder> chain = includeChain ? caChain(certificate.getCaUuid()) : List.of();
+        List<X509CertificateHolder> all = new ArrayList<>(chain);
+        all.add(leaf);
+        requireSupported(all);
+        // The macOS keychain only imports the legacy PKCS#12 format
+        byte[] p12 = Base64.getDecoder().decode(CertConverter.convertFromPemToPfx(certificate.getCert(), key,
+                p12Password, CertConverter.PfxMode.APPLE));
         String name = MobileConfig.commonName(leaf.getSubject());
         List<MobileConfig.Payload> payloads = new ArrayList<>();
-        if ( includeChain ) {
-            for (X509CertificateHolder c : caChain(certificate.getCaUuid()).reversed()) {
-                payloads.add(MobileConfig.Payload.certificate(c));
-            }
+        for (X509CertificateHolder c : chain.reversed()) {
+            payloads.add(MobileConfig.Payload.certificate(c));
         }
         payloads.add(MobileConfig.Payload.identity(p12, name));
         return MobileConfig.build(prefix() + ".ssl." + uuid, name,
@@ -111,6 +115,22 @@ public class MobileConfigService {
                         + (includeChain ? ", and the certificate authorities that issued it" : "")
                         + ". You will be asked for the password that protects the private key.",
                 organization(leaf.getSubject()), payloads);
+    }
+
+    /** Thrown for chains Apple devices cannot use */
+    public static class UnsupportedOnAppleException extends ParamValidateException {
+        public UnsupportedOnAppleException() {
+            super(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                    "Apple devices do not support Ed25519 certificates. Use an RSA or EC certificate authority.");
+        }
+    }
+
+    private static void requireSupported(List<X509CertificateHolder> certs) {
+        for (X509CertificateHolder c : certs) {
+            if ( !MobileConfig.supported(c) ) {
+                throw new UnsupportedOnAppleException();
+            }
+        }
     }
 
     /** The CA first, then its issuers up to the root (or the topmost CA held on the platform) */

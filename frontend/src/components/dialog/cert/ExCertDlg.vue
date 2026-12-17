@@ -89,7 +89,7 @@ const keyFormatOptions = computed(() => [
   { value: "pem", label: "PEM" },
   { value: "pfx", label: "PFX (PKCS#12)" },
   // Identity profiles for client authentication on Apple devices (SSL only)
-  ...(variant === "ssl"
+  ...(variant === "ssl" && data?.algorithm !== "Ed25519"
     ? [{ value: "mobileconfig", label: t("exportDlg.appleProfile") }]
     : [])
 ]);
@@ -101,6 +101,8 @@ const profileCa = computed(() =>
       : (data as CertInfoDTO).caUuid
     : undefined
 );
+/** Apple devices do not support Ed25519 (the CA list holds the CA's algorithm, SSL the leaf's) */
+const appleSupported = computed(() => data?.algorithm !== "Ed25519");
 /** The key format needs its own password */
 const needsKeyPassword = computed(
   () => keyFormat.value === "pfx" || keyFormat.value === "mobileconfig"
@@ -175,8 +177,7 @@ const onSubmit = async () => {
         uuid: data!.uuid,
         password: password.value,
         p12Password: pfxPassword.value,
-        includeChain: profileChain.value,
-        compatible: pfxCompatible.value
+        includeChain: profileChain.value
       });
       saveFile(
         `${data!.uuid}.mobileconfig`,
@@ -293,7 +294,11 @@ watch(visible, () => {
             }}
           </p>
         </div>
-        <AppleProfilePanel :ca-uuid="profileCa" />
+        <AppleProfilePanel v-if="appleSupported" :ca-uuid="profileCa" />
+        <p v-else class="apple-unsupported text-sm" role="note">
+          <i class="pi pi-info-circle" aria-hidden="true"></i>
+          <span>{{ t("appleProfile.ed25519") }}</span>
+        </p>
       </section>
 
       <section
@@ -356,7 +361,7 @@ watch(visible, () => {
             </label>
           </template>
           <PfxCompatSwitch
-            v-if="needsKeyPassword"
+            v-if="keyFormat === 'pfx'"
             v-model="pfxCompatible"
             :input-id="compatId" />
           <Button
@@ -384,6 +389,19 @@ watch(visible, () => {
 </template>
 
 <style scoped>
+.apple-unsupported {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  padding: 0.75rem 0.875rem;
+  border-radius: 14px;
+  color: var(--ink);
+  background: var(--warn-soft, var(--well));
+}
+.apple-unsupported .pi {
+  margin-top: 0.15rem;
+  color: var(--warn);
+}
 .export-tile {
   min-width: 0;
   display: flex;

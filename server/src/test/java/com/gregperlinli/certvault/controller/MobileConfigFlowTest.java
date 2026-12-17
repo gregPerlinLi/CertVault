@@ -132,6 +132,12 @@ class MobileConfigFlowTest {
         assertTrue(ks.isKeyEntry(alias));
         assertNotNull(ks.getKey(alias, "install-me".toCharArray()));
 
+        // The key is protected the way the macOS keychain imports: openssl -legacy (RC2-40 certs, 3DES key, SHA-1 MAC)
+        org.bouncycastle.pkcs.PKCS12PfxPdu pdu = new org.bouncycastle.pkcs.PKCS12PfxPdu(
+                Base64.getMimeDecoder().decode(p.get(2).get("PayloadContent").getTextContent()));
+        assertEquals(org.bouncycastle.asn1.oiw.OIWObjectIdentifiers.idSHA1, pdu.getMacAlgorithmID().getAlgorithm());
+        assertEquals(2048, pdu.toASN1Structure().getMacData().getIterationCount().intValue());
+
         JsonNode noChain = call(post(path), t, Map.of("password", PASSWORD, "p12Password", "k", "includeChain", false));
         assertEquals(1, payloads(parse(Base64.getDecoder().decode(noChain.get("data").asString()))).size());
 
@@ -140,5 +146,22 @@ class MobileConfigFlowTest {
                 .eq("action", "SSL_PRIVKEY_EXPORT").eq("target_id", leaf));
         assertTrue(audits.stream().filter(AuditLog::getSuccess).count() >= 2);
         assertTrue(audits.stream().anyMatch(a -> !a.getSuccess()), "failed attempts are audited too");
+    }
+
+    @Test
+    void ed25519IsRejectedForApple() throws Exception {
+        String t = token(admin);
+        String root = create(t, "/api/v1/admin/cert/ca", Map.of("commonName", "MC Ed Root", "expiry", 3650,
+                "comment", "e", "algorithm", "Ed25519"));
+        String leaf = create(t, "/api/v1/user/cert/ssl", Map.of("commonName", "ed.example", "expiry", 30,
+                "comment", "l", "caUuid", root, "algorithm", "Ed25519",
+                "subjectAltNames", List.of(Map.of("type", "DNS_NAME", "value", "ed.example"))));
+        MockHttpServletResponse r = mvc.perform(get("/pki/ca/" + root + ".mobileconfig")).andReturn().getResponse();
+        assertEquals(422, r.getStatus());
+        assertTrue(r.getContentAsString().contains("Ed25519"));
+        assertEquals(422, call(post("/api/v1/user/cert/ssl/" + leaf + "/mobileconfig"), t,
+                Map.of("password", PASSWORD, "p12Password", "k")).get("code").asInt());
+        // Other formats are unaffected
+        assertEquals(200, mvc.perform(get("/pki/ca/" + root + ".crt")).andReturn().getResponse().getStatus());
     }
 }

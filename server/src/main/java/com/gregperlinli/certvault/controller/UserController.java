@@ -466,7 +466,8 @@ public class UserController {
                     + "identity (PKCS#12) on iOS, iPadOS, macOS and visionOS, for client authentication. Needs the "
                     + "account password, like a private key export. `p12Password` encrypts the key and is asked for "
                     + "on the device; it is not stored in the profile. `includeChain` also installs the issuing CAs. "
-                    + "`compatible` uses PBE-SHA1-3DES for older systems."
+                    + "The key is protected like `openssl pkcs12 -legacy` (3DES, HMAC-SHA1), the only format the macOS "
+                    + "keychain imports. Ed25519 certificates are rejected: Apple devices do not support them."
     )
     @PasswordValidationFailedApiResponse
     @NotYourResourceApiResponse
@@ -485,8 +486,7 @@ public class UserController {
                                                                           {
                                                                               "password": "123456",
                                                                               "p12Password": "device-install-secret",
-                                                                              "includeChain": true,
-                                                                              "compatible": false
+                                                                              "includeChain": true
                                                                           }
                                                                           """
                                                                   )}
@@ -497,7 +497,6 @@ public class UserController {
                 body.path("password").asString(),
                 SecurityUtils.currentUsername(),
                 body.path("p12Password").asString(),
-                body.path("compatible").asBoolean(false),
                 body.path("includeChain").asBoolean(true));
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
                 java.util.Base64.getEncoder().encodeToString(profile));

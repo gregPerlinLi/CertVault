@@ -139,7 +139,6 @@ export interface GetSslProfileParams extends BaseParams {
   p12Password: string;
   /** Also install the issuing CAs */
   includeChain?: boolean;
-  compatible?: boolean;
 }
 /** Apple configuration profile (Base64) with the certificate and its private key */
 export const getSslProfile = (params: GetSslProfileParams) =>

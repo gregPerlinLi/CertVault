@@ -363,7 +363,7 @@ const zh: typeof en = {
     appleProfile: "Apple 描述文件",
     profilePassword: "私钥保护密码（安装时需输入）",
     profileKeyHint:
-      "生成包含证书和私钥的 .mobileconfig，用于 iPhone、iPad、Mac 上的客户端证书认证。私钥用上面的密码加密，密码不会写入文件。",
+      "生成包含证书和私钥的 .mobileconfig，用于 iPhone、iPad、Mac 上的客户端证书认证。私钥用上面的密码加密，密码不会写入文件。为兼容 macOS 钥匙串，加密采用旧式的 3DES，请使用足够强的密码。",
     profileChain: "同时安装签发 CA（证书链）",
     exportProfile: "导出描述文件",
     titleCa: "导出 CA 证书",
@@ -394,6 +394,8 @@ const zh: typeof en = {
     keyFailed: "导出私钥失败"
   },
   appleProfile: {
+    ed25519:
+      "Apple 设备（iOS、iPadOS、macOS）不支持 Ed25519 证书：iOS 虽能安装但只显示算法 OID，无法用于 TLS，macOS 无法导入。请改用 RSA 或 EC 的 CA。",
     title: "Apple 设备（iPhone、iPad、Mac）",
     hintCa: "安装描述文件后，设备即可信任此 CA 及其上级 CA 签发的证书。",
     hintSsl:
@@ -407,7 +409,7 @@ const zh: typeof en = {
     download: "下载 .mobileconfig",
     copy: "复制链接",
     copied: "已复制",
-    note: "描述文件未签名，安装时会显示“未验证”，属正常现象。Mac 上双击安装后，在“系统设置 > 隐私与安全性 > 描述文件”中确认。"
+    note: "描述文件未签名，安装时会显示“未验证”，属正常现象。Mac 上双击安装后，在“系统设置 > 通用 > 设备管理”（旧版为“隐私与安全性 > 描述文件”）中确认，若浏览器仍提示不受信任，再在“钥匙串访问”中将根证书设为“始终信任”。"
   },
   info: {
     titleCa: "CA 证书",

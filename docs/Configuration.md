@@ -157,6 +157,8 @@ The export dialog offers `.mobileconfig` profiles for iPhone, iPad and Mac:
 - **Trust a CA**: `GET /pki/ca/{caUuid}.mobileconfig` (public) installs the CA and every CA above it. The dialog shows a QR code of this link. After installing, turn on full trust in **Settings > General > About > Certificate Trust Settings**; manually installed roots are not trusted for TLS until then.
 - **Client certificate**: an SSL certificate with its private key (PKCS#12, optionally with its CA chain), for mTLS. It needs the account password and is audited as `SSL_PRIVKEY_EXPORT`. The key password is asked for on the device and never written into the profile.
 
+Apple devices do not support Ed25519: iOS installs such a certificate but only shows the OID `1.3.101.112` and cannot use it for TLS, and macOS refuses to import it. Profiles for Ed25519 chains are therefore refused (HTTP 422); use RSA or EC CAs for anything Apple devices must trust. The private key in a client certificate profile is protected like `openssl pkcs12 -legacy` (3DES key, SHA-1 MAC), the only format the macOS keychain imports, so choose a strong password. On a Mac, approve the profile in **System Settings > General > Device Management**, and if a browser still does not trust the CA, set it to **Always Trust** in Keychain Access.
+
 Profiles are unsigned and show as "Not Verified". Their identifier is `<prefix>.ca.<uuid>` or `<prefix>.ssl.<uuid>`, so installing a newer one replaces the old one. Keep `pki.profile-identifier` stable once users have installed profiles.
 
 #### Certificate revocation (CRL)
