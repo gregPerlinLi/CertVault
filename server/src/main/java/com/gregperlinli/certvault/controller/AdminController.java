@@ -616,6 +616,41 @@ public class AdminController {
     }
 
     /**
+     * Revoke an intermediate CA
+     */
+    @Operation(
+            summary = "Revoke CA",
+            description = "Put every version of the intermediate CA on its parent CA's CRL and disable it. Root CAs "
+                    + "cannot be revoked. Reasons (RFC 5280): 0 unspecified, 1 keyCompromise, 2 cACompromise, "
+                    + "3 affiliationChanged, 4 superseded, 5 cessationOfOperation, 9 privilegeWithdrawn."
+    )
+    @SuccessAndFailedApiResponse
+    @NotYourResourceApiResponse
+    @DoesNotExistApiResponse
+    @Audited(value = AuditAction.CA_REVOKE, type = AuditTargetType.CA, target = "#uuid",
+            detail = {"reason=#body.get('reason')", "serials=#result.data"})
+    @PostMapping(value = "/cert/ca/{uuid}/revoke")
+    public ResultVO<java.util.List<String>> revokeCa(@Parameter(name = "uuid", description = "CA UUID", example = "bf35ecb1-9b67-4083-9476-e264ba153188")
+                                                         @PathVariable("uuid") String uuid,
+                                                     @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                                                             description = "Revocation",
+                                                             content = @Content(examples = {@ExampleObject(value =
+                                                                     """
+                                                                     {
+                                                                         "reason": 2,
+                                                                         "invalidityDate": "2026-12-01T08:00:00"
+                                                                     }
+                                                                     """
+                                                             )})
+                                                     )
+                                                         @RequestBody JsonNode body) {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Revoked",
+                caService.revokeCa(uuid, SecurityUtils.currentUsername(),
+                        body.hasNonNull("reason") ? body.get("reason").asInt() : 0,
+                        UserController.invalidityDate(body)));
+    }
+
+    /**
      * Delete a CA certificate
      *
      * @param uuid the uuid of the CA

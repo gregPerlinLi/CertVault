@@ -133,6 +133,51 @@ Web 端使用短期 JWT 访问令牌（通过 `Authorization: Bearer` 发送）�
 | `logging.level.com.gregperlinli.certvault` | 字符串 | 否  | `debug`/`info`/`warn`/`error` | `SPRING_LOGGING_LEVEL_COM_GREGPERLINLI_CERTVAULT` | 模块日志级别       |
 | `logging.level.org.springframework`        | 字符串 | 否  | `debug`/`info`/`warn`/`error` | `SPRING_LOGGING_LEVEL_ORG_SPRINGFRAMEWORK`        | Spring框架日志级别 |
 
+### 3. PKI 扩展与吊销
+
+| 配置项                | 类型   | 必填 | 示例值                              | 环境变量               | 说明 |
+|--------------------|------|----|----------------------------------|--------------------|----|
+| `pki.base-url`     | URL  | 否  | `https://certvault.example.com`  | `PKI_BASE_URL`     | 签发证书中 CA 颁发者链接（AIA）的基础地址；默认取 `SERVER_BASE_URL`，置空则不写 AIA |
+| `pki.policy-oids`  | 字符串  | 否  | `2.23.140.1.2.2`                 | `PKI_POLICY_OIDS`  | SSL 证书的证书策略 OID，逗号分隔 |
+| `pki.cps-url`      | URL  | 否  | `https://example.com/cps`        | `PKI_CPS_URL`      | 作为策略限定符写入的 CPS 地址 |
+| `pki.crl-base-url` | URL  | 否  | `http://pki.example.com`         | `PKI_CRL_BASE_URL` | 写入中间 CA 和 SSL 证书的 CRL 分发点（CDP）基础地址。留空则不写 CDP，但 CRL 照常发布 |
+| `pki.crl-validity` | 时长   | 否  | `7d`                             | `PKI_CRL_VALIDITY` | 每份 CRL 的有效期（nextUpdate） |
+
+#### 证书吊销（CRL）
+
+在证书列表中可以吊销 SSL 证书和中间 CA。每个 CA 发布一份由自身私钥签名的完整 CRL，无需认证即可下载：
+
+- `GET /pki/crl/{caUuid}.crl`：DER 格式（`application/pkix-crl`），即写入证书的地址
+- `GET /pki/crl/{caUuid}.pem`：PEM 格式，供 nginx、Envoy、curl、OpenSSL 使用
+
+每次吊销后立即重签 CRL；另有每小时任务在有效期剩余不足一半时重签，服务运行期间 CRL 不会过期。响应带 `ETag`/`Last-Modified`，`Cache-Control: max-age` 最长一小时。已删除的 CA 仍继续发布 CRL。根 CA 不能吊销，也不带 CDP。健康检查 `/actuator/health/crl`（管理端口）在某份 CRL 24 小时内即将过期时报告 DOWN。
+
+吊销规则：
+
+- 原因：未指定、私钥泄露、隶属关系变更、已被取代、停止运营、撤销授权（仅管理员）；CA 另有 CA 私钥泄露。
+- 续期沿用原私钥，因此“私钥泄露”会吊销该证书的所有历史版本；其他原因可通过 `allVersions` 选择同样处理。
+- 吊销中间 CA 会把它的所有版本列入上级 CA 的 CRL 并停用该 CA。它签发的证书不会逐张吊销，检查整条链的客户端同样会拒绝它们。
+- 删除未过期的 SSL 证书时可选择同时吊销（停止运营）；续期时可选择吊销被替换的旧版本（已被取代）。
+
+`PKI_CRL_BASE_URL` 会一直留在证书中直到证书过期，请使用稳定的域名，并通过普通 **http** 提供、不要重定向到 https。客户端下载 CRL 时还无法信任任何 TLS 证书，重定向或 TLS 失败都会导致吊销检查失败。配置之前签发的证书会在下次续期时补上 CDP。
+
+依赖方使用 CRL：
+
+```nginx
+# nginx：客户端证书（mTLS）吊销检查；需在 nextUpdate 之前刷新文件
+ssl_client_certificate /etc/nginx/ca-chain.pem;
+ssl_verify_client on;
+ssl_crl /etc/nginx/crl.pem;   # 链上所有 CRL 拼接成的 PEM
+```
+
+```shell
+curl -o crl.pem https://certvault.example.com/pki/crl/<签发CA的UUID>.pem
+curl -s https://certvault.example.com/pki/crl/<根CA的UUID>.pem >> crl.pem
+openssl verify -crl_check_all -CAfile root.pem -untrusted intermediate.pem -CRLfile crl.pem server.pem
+```
+
+Envoy 在 `common_tls_context.validation_context.crl` 中使用同样拼接的 PEM。
+
 ## 配置示例
 
 ```yaml

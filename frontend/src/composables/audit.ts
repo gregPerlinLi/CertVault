@@ -30,6 +30,7 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "SSL_RENEW",
     "SSL_COMMENT",
     "SSL_DELETE",
+    "SSL_REVOKE",
     "SSL_PRIVKEY_EXPORT"
   ],
   CA: [
@@ -39,6 +40,7 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "CA_COMMENT",
     "CA_AVAILABILITY",
     "CA_DELETE",
+    "CA_REVOKE",
     "CA_PRIVKEY_EXPORT",
     "CA_BIND",
     "CA_UNBIND"

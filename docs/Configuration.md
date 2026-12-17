@@ -137,6 +137,51 @@ Keep that Secret and back it up. Losing the RSA encryption key means stored priv
 | `logging.level.com.gregperlinli.certvault` | String | No       | `debug`/`info`/`warn`/`error` | `SPRING_LOGGING_LEVEL_COM_GREGPERLINLI_CERTVAULT` | Module-specific log level  |
 | `logging.level.org.springframework`        | String | No       | `debug`/`info`/`warn`/`error` | `SPRING_LOGGING_LEVEL_ORG_SPRINGFRAMEWORK`        | Spring framework log level |
 
+### 4.3 PKI Extensions and Revocation
+
+| Parameter          | Type     | Required | Example Value                | Environment Variable | Description |
+|--------------------|----------|----------|------------------------------|----------------------|-------------|
+| `pki.base-url`     | URL      | No       | `https://certvault.example.com` | `PKI_BASE_URL`    | Base of the CA Issuers link (AIA) in issued certificates; defaults to `SERVER_BASE_URL`, empty omits AIA |
+| `pki.policy-oids`  | String   | No       | `2.23.140.1.2.2`             | `PKI_POLICY_OIDS`    | Certificate policy OIDs of SSL certificates, comma separated |
+| `pki.cps-url`      | URL      | No       | `https://example.com/cps`    | `PKI_CPS_URL`        | CPS URL added as a policy qualifier |
+| `pki.crl-base-url` | URL      | No       | `http://pki.example.com`     | `PKI_CRL_BASE_URL`   | Base of the CRL Distribution Point written into intermediate CA and SSL certificates. Empty: no CDP is written, CRLs are still published |
+| `pki.crl-validity` | Duration | No       | `7d`                         | `PKI_CRL_VALIDITY`   | Validity (nextUpdate) of each CRL |
+
+#### Certificate revocation (CRL)
+
+SSL certificates and intermediate CAs can be revoked from the certificate list. Each CA publishes a full CRL signed with its own key, without authentication:
+
+- `GET /pki/crl/{caUuid}.crl`: DER (`application/pkix-crl`), the address written into certificates
+- `GET /pki/crl/{caUuid}.pem`: PEM, for nginx, Envoy, curl and OpenSSL
+
+A CRL is re-signed right after every revocation, and an hourly job re-signs it once less than half of its validity remains, so it never lapses while the service runs. Responses carry `ETag`/`Last-Modified` and `Cache-Control: max-age` up to one hour. Deleted CAs keep publishing. Root CAs cannot be revoked and carry no CDP. The health indicator `/actuator/health/crl` (management port) reports DOWN when a CRL expires within 24 hours.
+
+Revocation rules:
+
+- Reasons: unspecified, keyCompromise, affiliationChanged, superseded, cessationOfOperation, privilegeWithdrawn (administrators only); cACompromise for CAs.
+- Renewal keeps the key, so keyCompromise revokes every version of the certificate; other reasons can opt in with `allVersions`.
+- Revoking an intermediate CA puts all its versions on the parent's CRL and disables it. Certificates it issued are not revoked one by one: clients that check the whole chain reject them anyway.
+- Deleting an unexpired SSL certificate offers to revoke it (cessationOfOperation). Renewal can revoke the replaced version (superseded).
+
+`PKI_CRL_BASE_URL` stays in every certificate until it expires: choose a stable host name, and serve it over plain **http** without redirecting to https. Clients fetch CRLs without trusting any TLS certificate yet, and a redirect or TLS failure makes revocation checks fail. Certificates issued before it is set get the CDP at their next renewal.
+
+Using the CRL on the relying side:
+
+```nginx
+# nginx: client certificate (mTLS) revocation; refresh the file before nextUpdate
+ssl_client_certificate /etc/nginx/ca-chain.pem;
+ssl_verify_client on;
+ssl_crl /etc/nginx/crl.pem;   # all CRLs of the chain, concatenated PEM
+```
+
+```shell
+curl -o crl.pem https://certvault.example.com/pki/crl/<issuing-ca-uuid>.pem
+curl -s https://certvault.example.com/pki/crl/<root-ca-uuid>.pem >> crl.pem
+openssl verify -crl_check_all -CAfile root.pem -untrusted intermediate.pem -CRLfile crl.pem server.pem
+```
+
+Envoy takes the same concatenated PEM in `common_tls_context.validation_context.crl`.
+
 ## Configuration Examples
 
 ```yaml

@@ -191,6 +191,7 @@ public class CaGenerator {
             CertExtensions.keyIdentifiers(certBuilder, caKeyPair.getPublic(), parentCert, parentPublicKey);
             if (isIntermediate) {
                 CertExtensions.authorityInfoAccess(certBuilder, request.getExtensions(), request.getParentCaUuid());
+                CertExtensions.crlDistributionPoints(certBuilder, request.getExtensions(), request.getParentCaUuid());
                 CertExtensions.certificatePolicies(certBuilder, request.getExtensions(), true);
             }
 
@@ -331,6 +332,7 @@ public class CaGenerator {
             CertExtensions.keyIdentifiers(certBuilder, publicKey, parentCert, parentPublicKey);
             if (isIntermediate) {
                 CertExtensions.authorityInfoAccess(certBuilder, request.getExtensions(), request.getParentCaUuid());
+                CertExtensions.crlDistributionPoints(certBuilder, request.getExtensions(), request.getParentCaUuid());
                 CertExtensions.certificatePolicies(certBuilder, request.getExtensions(), true);
             }
 

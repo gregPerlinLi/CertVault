@@ -162,6 +162,14 @@ public interface ICaService extends IService<Ca> {
     Boolean deleteCa(String uuid, String owner);
 
     /**
+     * Revoke an intermediate CA: every version of it goes on its parent's CRL, and it can no longer issue.
+     * Allowed for the owner of the parent CA, the owner of the CA, and superadmins.
+     *
+     * @return serial numbers newly put on the CRL
+     */
+    java.util.List<String> revokeCa(String uuid, String owner, int reason, java.time.LocalDateTime invalidityDate);
+
+    /**
      * Count ca certificates
      *
      * @param owner owner of the ca certificates

@@ -14,6 +14,7 @@ import com.gregperlinli.certvault.domain.exception.LoginException;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.CaMapper;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
+import com.gregperlinli.certvault.service.RevocationService;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
@@ -43,6 +44,10 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaService {
+
+    @Resource
+    @org.springframework.context.annotation.Lazy
+    RevocationService revocationService;
 
     @Resource
     com.gregperlinli.certvault.certificate.PkiExtensions pkiExtensions;
@@ -134,9 +139,16 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                 .map(Ca::getOwner).collect(Collectors.toSet());
         Map<Integer, String> userMap = userService.listByIds(ownerIds)
                 .stream().collect(Collectors.toMap(User::getId, User::getUsername));
+        Map<String, Revocation> revoked = revocationService.statuses(RevocationService.CA, resultPage.getRecords()
+                .stream().collect(Collectors.toMap(Ca::getUuid, Ca::getCert, (a, b) -> a)));
         return new PageDTO<>(resultPage.getTotal(),
                 resultPage.getRecords().stream().map(ca -> {
                     CaInfoDTO dto = new CaInfoDTO();
+                    Revocation r = revoked.get(ca.getUuid());
+                    if ( r != null ) {
+                        dto.setRevokedAt(r.getRevokedAt());
+                        dto.setRevocationReason(r.getReason());
+                    }
                     dto.setUuid(ca.getUuid());
                     dto.setAlgorithm(ca.getAlgorithm());
                     dto.setKeySize(ca.getKeySize());
@@ -489,6 +501,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         ca.setModifiedAt(now);
         ca.setDeleted(false);
         if ( this.save(ca) ) {
+            revocationService.recordSerial(RevocationService.CA, ca.getUuid(), ca.getCert());
             CaBinding caBinding = new CaBinding();
             caBinding.setUid(user.getId());
             caBinding.setCaUuid(ca.getUuid());
@@ -548,6 +561,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             }
         }
         if ( result ) {
+            revocationService.recordSerial(RevocationService.CA, genResponse.getUuid(), genResponse.getCert());
             CaBinding caBinding = new CaBinding();
             caBinding.setCaUuid(genResponse.getUuid());
             caBinding.setUid(user.getId());
@@ -595,6 +609,8 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             caRenewRequest.setParentCaPrivkey(EncryptAndDecryptUtils.decrypt(parentCa.getPrivkey()));
         }
         GenResponse genResponse = CaGenerator.renewCaCertificate(caRenewRequest);
+        // Keep the replaced version revocable even if it predates the serial table
+        revocationService.recordSerial(RevocationService.CA, oldCaUuid, ca.getCert());
         ca.setCert(genResponse.getCert());
         ca.setNotBefore(genResponse.getNotBefore());
         ca.setNotAfter(genResponse.getNotAfter());
@@ -603,6 +619,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         caUpdateWrapper.eq("uuid", oldCaUuid);
         boolean result = this.update(ca, caUpdateWrapper);
         if ( result ) {
+            revocationService.recordSerial(RevocationService.CA, oldCaUuid, ca.getCert());
             genResponse.setPrivkey(null);
             return new ResponseCaDTO(genResponse, ca.getParentCa(), ca.getAllowSubCa());
         }
@@ -634,6 +651,33 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             return this.update(ca, caQueryWrapper);
         }
         throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
+    }
+
+    @Override
+    public List<String> revokeCa(String uuid, String owner, int reason, LocalDateTime invalidityDate) {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", owner).eq("deleted", false));
+        if ( user == null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
+        }
+        Ca ca = this.getOne(new QueryWrapper<Ca>().eq("uuid", uuid).eq("deleted", false));
+        if ( ca == null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The CA does not exist.");
+        }
+        Ca parent = ca.getParentCa() == null ? null
+                : this.getOne(new QueryWrapper<Ca>().eq("uuid", ca.getParentCa()));
+        boolean allowed = user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
+                || Objects.equals(ca.getOwner(), user.getId())
+                || (parent != null && Objects.equals(parent.getOwner(), user.getId()));
+        if ( !allowed ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
+        }
+        // Every version carries the same key, so all of them go on the parent's CRL
+        List<String> revoked = revocationService.revoke(RevocationService.CA, uuid, reason, invalidityDate,
+                user.getId(), true);
+        // A revoked CA must not issue any more
+        this.update(new UpdateWrapper<Ca>().eq("uuid", uuid).set("available", false)
+                .set("modified_at", LocalDateTime.now()));
+        return revoked;
     }
 
     @Override

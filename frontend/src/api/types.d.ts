@@ -80,6 +80,10 @@ export interface CaInfoDTO {
   notAfter: string;
   createdAt: string;
   modifiedAt: string;
+  /** Revocation of the current version; null when not revoked */
+  revokedAt?: string | null;
+  /** RFC 5280 CRLReason code */
+  revocationReason?: number | null;
 }
 
 export interface X509NameAttribute {
@@ -141,6 +145,10 @@ export interface CertInfoDTO {
   notAfter: string;
   createAt: string;
   modifiedAt: string;
+  /** Revocation of the current version; null when not revoked */
+  revokedAt?: string | null;
+  /** RFC 5280 CRLReason code */
+  revocationReason?: number | null;
 }
 
 export interface LoginRecordDTO {
@@ -256,6 +264,7 @@ export type AuditAction =
   | "SSL_RENEW"
   | "SSL_COMMENT"
   | "SSL_DELETE"
+  | "SSL_REVOKE"
   | "SSL_PRIVKEY_EXPORT"
   | "CA_CREATE"
   | "CA_RENEW"
@@ -263,6 +272,7 @@ export type AuditAction =
   | "CA_COMMENT"
   | "CA_AVAILABILITY"
   | "CA_DELETE"
+  | "CA_REVOKE"
   | "CA_PRIVKEY_EXPORT"
   | "CA_BIND"
   | "CA_UNBIND"
@@ -371,3 +381,6 @@ export interface InspectResultDTO {
   privateKey?: PrivkeyDetailDTO | null;
   pkcs12?: Pkcs12DTO | null;
 }
+
+/** RFC 5280 CRLReason codes offered in the UI */
+export type RevocationReason = 0 | 1 | 2 | 3 | 4 | 5 | 9;

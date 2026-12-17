@@ -3,7 +3,12 @@ import type { CaInfoDTO, CertDetailDTO, CertInfoDTO } from "@api/types";
 import { analyzeCert } from "@api/user/cert";
 import { getCaCert } from "@api/user/cert/ca";
 import { getSslCert } from "@api/user/cert/ssl";
-import { certPhase, daysLeft, lifeLeft } from "@utils/cert";
+import {
+  certPhase,
+  daysLeft,
+  lifeLeft,
+  revocationReasonKey
+} from "@utils/cert";
 
 /* Models */
 const visible = defineModel<boolean>("visible");
@@ -55,7 +60,18 @@ const basicRows = computed(() => {
     { label: t("info.algorithm"), value: data.algorithm },
     { label: t("info.keySize"), value: String(data.keySize) },
     { label: t("info.notBefore"), value: fmtDateTime(data.notBefore) },
-    { label: t("info.notAfter"), value: fmtDateTime(data.notAfter) }
+    { label: t("info.notAfter"), value: fmtDateTime(data.notAfter) },
+    ...(data.revokedAt
+      ? [
+          {
+            label: t("cert.status.revoked"),
+            value:
+              fmtDateTime(data.revokedAt) +
+              " · " +
+              t(revocationReasonKey(data.revocationReason))
+          }
+        ]
+      : [])
   ];
 });
 
@@ -132,7 +148,12 @@ watch(visible, (newValue) => {
             tone="muted"
             :label="t('cert.status.leaf')" />
           <StatusPill
-            v-if="phase === 'pending'"
+            v-if="data.revokedAt"
+            tone="danger"
+            dot
+            :label="t('cert.status.revoked')" />
+          <StatusPill
+            v-else-if="phase === 'pending'"
             tone="muted"
             dot
             :label="t('cert.status.notYet')" />
@@ -191,6 +212,15 @@ watch(visible, (newValue) => {
                 </dd>
               </div>
             </dl>
+            <a
+              v-if="caData"
+              class="crl-link"
+              download
+              :href="`/pki/crl/${caData.uuid}.crl`"
+              :title="t('revoke.crlHint')">
+              <i class="pi pi-download" aria-hidden="true"></i>
+              {{ t("revoke.crl") }}
+            </a>
           </TabPanel>
           <TabPanel value="1">
             <div
@@ -221,6 +251,22 @@ watch(visible, (newValue) => {
 </template>
 
 <style scoped>
+.crl-link {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--accent);
+  border-radius: 6px;
+}
+.crl-link:hover {
+  text-decoration: underline;
+}
+.crl-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .life-track {
   height: 6px;
   border-radius: 999px;

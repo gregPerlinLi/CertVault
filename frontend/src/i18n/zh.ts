@@ -205,6 +205,7 @@ const zh: typeof en = {
       leaf: "禁止子 CA",
       notYet: "尚未生效",
       expired: "已过期",
+      revoked: "已吊销",
       active: "有效",
       expiring: "即将到期"
     },
@@ -215,6 +216,7 @@ const zh: typeof en = {
       enable: "启用",
       disable: "停用",
       editComment: "编辑备注",
+      revoke: "吊销",
       delete: "删除"
     },
     toggle: {
@@ -230,7 +232,10 @@ const zh: typeof en = {
       message: "删除“{name}”？此操作无法撤销。",
       progress: "正在删除",
       done: "证书已删除",
-      failed: "删除失败"
+      failed: "删除失败",
+      alsoRevoke: "同时吊销",
+      alsoRevokeHint:
+        "证书尚未过期，删除前先列入 CRL（原因：停止运营），依赖方将不再信任它。"
     }
   },
   request: {
@@ -294,7 +299,51 @@ const zh: typeof en = {
     progress: "正在续期",
     done: "证书已续期",
     failed: "续期失败",
-    submit: "续期"
+    submit: "续期",
+    revokeOld: "续期并吊销旧证书",
+    revokeOldHint:
+      "旧版本以“已被取代”的原因列入 CRL。仍在使用旧证书的服务会立即失效。"
+  },
+  revoke: {
+    titleSsl: "吊销 SSL 证书",
+    titleCa: "吊销中间 CA",
+    noteSsl:
+      "吊销后证书会列入签发 CA 的 CRL，检查吊销状态的客户端将拒绝它。吊销无法撤销。",
+    noteCa:
+      "该 CA 的所有版本都会列入上级 CA 的 CRL，并被停用。它签发的证书在检查吊销状态的客户端上将全部失效。吊销无法撤销。",
+    reason: "吊销原因",
+    reasons: {
+      r0: "未指定",
+      r1: "私钥泄露",
+      r2: "CA 私钥泄露",
+      r3: "隶属关系变更",
+      r4: "已被取代",
+      r5: "停止运营",
+      r9: "撤销授权"
+    },
+    reasonHints: {
+      r0: "不适用其他原因时使用",
+      r1: "私钥已经或可能泄露",
+      r2: "CA 私钥已经或可能泄露",
+      r3: "主体名称或组织信息已变化",
+      r4: "已签发替代证书",
+      r5: "域名或服务已停用",
+      r9: "管理员撤回签发授权"
+    },
+    invalidityDate: "泄露时间",
+    invalidityHint: "已知或怀疑私钥开始泄露的时间，可留空。",
+    allVersions: "同时吊销历史版本",
+    allVersionsHint: "续期前的旧版本与当前版本使用同一私钥。",
+    allVersionsForced:
+      "私钥泄露会同时吊销此证书的所有历史版本，因为它们共用同一私钥。",
+    confirm: "确认名称",
+    confirmHint: "输入“{name}”以确认吊销。",
+    submit: "吊销",
+    progress: "正在吊销",
+    done: "已吊销 {n} 个序列号",
+    failed: "吊销失败",
+    crl: "下载 CRL",
+    crlHint: "此 CA 当前的证书吊销列表（DER）"
   },
   comment: {
     titleCa: "编辑 CA 备注",
@@ -987,6 +1036,7 @@ const zh: typeof en = {
       SSL_RENEW: "续期 SSL 证书",
       SSL_COMMENT: "修改 SSL 证书备注",
       SSL_DELETE: "删除 SSL 证书",
+      SSL_REVOKE: "吊销 SSL 证书",
       SSL_PRIVKEY_EXPORT: "导出 SSL 私钥",
       CA_CREATE: "创建 CA",
       CA_RENEW: "续期 CA",
@@ -994,6 +1044,7 @@ const zh: typeof en = {
       CA_COMMENT: "修改 CA 备注",
       CA_AVAILABILITY: "启用/停用 CA",
       CA_DELETE: "删除 CA",
+      CA_REVOKE: "吊销 CA",
       CA_PRIVKEY_EXPORT: "导出 CA 私钥",
       CA_BIND: "为用户绑定 CA",
       CA_UNBIND: "解除用户的 CA 绑定",

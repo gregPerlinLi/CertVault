@@ -15,7 +15,7 @@ import {
 } from "@api/admin/cert/ca";
 import { getAllBindedCaInfo } from "@api/user/cert/ca";
 import { deleteSslCert, getAllSslCertInfo } from "@api/user/cert/ssl";
-import { certPhase, daysLeft } from "@utils/cert";
+import { certPhase, daysLeft, revocationReasonKey } from "@utils/cert";
 import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
@@ -61,7 +61,9 @@ const dialog = reactive({
   showInfo: false,
   exportCert: false,
   renewCert: false,
-  editComment: false
+  editComment: false,
+  revoke: false,
+  deleteCert: false
 });
 
 /* Computed */
@@ -116,8 +118,15 @@ const daysClass = (data: CaInfoDTO | CertInfoDTO) => {
       ? "text-warn font-semibold"
       : "text-ink-muted";
 };
+const isRevoked = (data: CaInfoDTO | CertInfoDTO) => !!data.revokedAt;
+/** Revocable here: SSL certificates, and intermediate CAs (a root cannot be revoked) */
+const canRevoke = (data: CaInfoDTO | CertInfoDTO) =>
+  canManage.value &&
+  !isRevoked(data) &&
+  phaseOf(data) !== "expired" &&
+  (variant === "ssl" || (data as CaInfoDTO).parentCa !== null);
 const open = (
-  key: "showInfo" | "exportCert" | "renewCert" | "editComment",
+  key: "showInfo" | "exportCert" | "renewCert" | "editComment" | "revoke",
   data: CaInfoDTO | CertInfoDTO
 ) => {
   targetCertData.value = data;
@@ -214,7 +223,15 @@ const tryToggleCertAvailable = (data: CaInfoDTO) =>
     }
   });
 
-const tryDelCert = (data: CertInfoDTO) =>
+const tryDelCert = (data: CaInfoDTO | CertInfoDTO) => {
+  if (variant === "ssl") {
+    targetCertData.value = data;
+    dialog.deleteCert = true;
+    return;
+  }
+  confirmDelete(data);
+};
+const confirmDelete = (data: CaInfoDTO | CertInfoDTO) =>
   confirm.require({
     header: t("cert.del.header"),
     message: t("cert.del.message", { name: data.comment }),
@@ -296,8 +313,11 @@ onBeforeMount(() => refresh());
       data-key="uuid"
       :loading="loading"
       :row-class="
-        (data: CaInfoDTO) =>
-          variant === 'ca' && !data.available ? 'row-muted group' : 'group'
+        (data: CaInfoDTO | CertInfoDTO) =>
+          (variant === 'ca' && !(data as CaInfoDTO).available) ||
+          isRevoked(data)
+            ? 'row-muted group'
+            : 'group'
       "
       :row-hover="pagination.data.length > 0"
       :rows-per-page-options="[10, 20, 50]"
@@ -380,6 +400,9 @@ onBeforeMount(() => refresh());
             <template v-if="variant === 'ca' && !data.available">
               {{ t("cert.status.disabled") }} ·
             </template>
+            <template v-if="isRevoked(data)">
+              <span class="text-danger">{{ t("cert.status.revoked") }}</span> ·
+            </template>
             <template v-if="phaseOf(data) === 'expired'">
               {{ t("dashboard.runway.expiredAgo", { n: -daysLeft(data) }) }}
             </template>
@@ -437,7 +460,17 @@ onBeforeMount(() => refresh());
               tone="muted"
               :label="t('cert.status.leaf')" />
             <StatusPill
-              v-if="phaseOf(data) === 'pending'"
+              v-if="isRevoked(data)"
+              v-tooltip.top="
+                t(revocationReasonKey(data.revocationReason)) +
+                ' · ' +
+                fmtDate(data.revokedAt)
+              "
+              tone="danger"
+              dot
+              :label="t('cert.status.revoked')" />
+            <StatusPill
+              v-else-if="phaseOf(data) === 'pending'"
               tone="muted"
               dot
               :label="t('cert.status.notYet')" />
@@ -518,6 +551,12 @@ onBeforeMount(() => refresh());
                 class="bg-hairline h-5 hidden mx-1.5 sm:block w-px"
                 aria-hidden="true"></span>
               <OperationButton
+                v-if="canRevoke(data)"
+                icon="pi-ban"
+                severity="danger"
+                :label="t('cert.op.revoke')"
+                @click="open('revoke', data)" />
+              <OperationButton
                 icon="pi-trash"
                 severity="danger"
                 :label="t('cert.op.delete')"
@@ -552,6 +591,16 @@ onBeforeMount(() => refresh());
     v-model:visible="dialog.renewCert"
     :data="targetCertData"
     :variant="variant"
+    @success="refresh" />
+  <RevokeCertDlg
+    v-model:visible="dialog.revoke"
+    :data="targetCertData"
+    :variant="variant"
+    @success="refresh" />
+  <DelCertDlg
+    v-if="variant === 'ssl'"
+    v-model:visible="dialog.deleteCert"
+    :data="targetCertData as CertInfoDTO | undefined"
     @success="refresh" />
 </template>
 

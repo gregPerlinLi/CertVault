@@ -14,6 +14,7 @@ import com.gregperlinli.certvault.mapper.CaMapper;
 import com.gregperlinli.certvault.mapper.CertificateMapper;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
+import com.gregperlinli.certvault.service.RevocationService;
 import com.gregperlinli.certvault.service.interfaces.ICertificateService;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
@@ -36,6 +37,9 @@ import java.util.stream.Collectors;
  */
 @Service
 public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certificate> implements ICertificateService {
+
+    @Resource
+    RevocationService revocationService;
 
     @Resource
     com.gregperlinli.certvault.certificate.PkiExtensions pkiExtensions;
@@ -118,9 +122,16 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                 .map(Certificate::getOwner).collect(Collectors.toSet());
         Map<Integer, String> userMap = userService.listByIds(ownerIds)
                 .stream().collect(Collectors.toMap(User::getId, User::getUsername));
+        Map<String, Revocation> revoked = revocationService.statuses(RevocationService.SSL, resultPage.getRecords()
+                .stream().collect(Collectors.toMap(Certificate::getUuid, Certificate::getCert, (a, b) -> a)));
         return new PageDTO<>(resultPage.getTotal(),
                 resultPage.getRecords().stream().map(certificate -> {
                     CertInfoDTO dto = new CertInfoDTO();
+                    Revocation r = revoked.get(certificate.getUuid());
+                    if ( r != null ) {
+                        dto.setRevokedAt(r.getRevokedAt());
+                        dto.setRevocationReason(r.getReason());
+                    }
                     dto.setUuid(certificate.getUuid());
                     dto.setAlgorithm(certificate.getAlgorithm());
                     dto.setKeySize(certificate.getKeySize());
@@ -349,6 +360,7 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
             LocalDateTime now = LocalDateTime.now();
             Certificate certificate = genResponse.toCert(ca.getUuid(), user.getId(), now, now);
             if ( this.save(certificate) ) {
+                revocationService.recordSerial(RevocationService.SSL, certificate.getUuid(), certificate.getCert());
                 return new ResponseCertDTO(genResponse, ca.getUuid());
             }
             return null;
@@ -358,6 +370,11 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
 
     @Override
     public ResponseCertDTO renewCert(String oldCertUuid, Integer expiry, String owner) throws Exception {
+        return renewCert(oldCertUuid, expiry, owner, false);
+    }
+
+    @Override
+    public ResponseCertDTO renewCert(String oldCertUuid, Integer expiry, String owner, Boolean revokeOld) throws Exception {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
                         .eq("deleted", false);
@@ -398,6 +415,7 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                     Objects.equals( ca.getOwner(), user.getId() ) ||
                     user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
             ) {
+                String oldCertPem = certificate.getCert();
                 GenResponse genResponse = SslCertGenerator.renewSslCertificate(new CertRenewRequest()
                         .setCaKey(EncryptAndDecryptUtils.decrypt(ca.getPrivkey()))
                         .setCa(ca.getCert())
@@ -414,8 +432,16 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                 certificate.setModifiedAt(LocalDateTime.now());
                 UpdateWrapper<Certificate> certificateUpdateWrapper = new UpdateWrapper<>();
                 certificateUpdateWrapper.eq("uuid", oldCertUuid);
+                String previousSerial = serialOf(oldCertPem);
+                // Keep the replaced version revocable even if it predates the serial table
+                revocationService.recordSerial(RevocationService.SSL, oldCertUuid, oldCertPem);
                 boolean result = this.update(certificate, certificateUpdateWrapper);
                 if (result) {
+                    revocationService.recordSerial(RevocationService.SSL, oldCertUuid, certificate.getCert());
+                    if ( Boolean.TRUE.equals(revokeOld) && previousSerial != null ) {
+                        revocationService.revokeSerial(RevocationService.SSL, oldCertUuid, previousSerial,
+                                RevocationService.SUPERSEDED, user.getId());
+                    }
                     genResponse.setPrivkey(null);
                     return new ResponseCertDTO(genResponse, ca.getUuid());
                 }
@@ -428,17 +454,49 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
 
     @Override
     public Boolean deleteCert(String uuid, String owner) {
-        QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
-        userQueryWrapper.eq("username", owner)
-                        .eq("deleted", false);
-        User user = userService.getOne(userQueryWrapper);
+        return deleteCert(uuid, owner, null);
+    }
+
+    @Override
+    public Boolean deleteCert(String uuid, String owner, Integer revokeReason) {
+        User user = activeUser(owner);
+        Certificate certificate = manageable(uuid, user);
+        if ( revokeReason != null && certificate.getNotAfter().isAfter(LocalDateTime.now())
+                && revocationService.status(RevocationService.SSL, uuid) == null ) {
+            revocationService.revoke(RevocationService.SSL, uuid, revokeReason, null, user.getId(), false);
+        }
+        certificate.setModifiedAt(LocalDateTime.now());
+        certificate.setDeleted(true);
+        return this.updateById(certificate);
+    }
+
+    @Override
+    public List<String> revokeCert(String uuid, String owner, int reason, LocalDateTime invalidityDate,
+                                   boolean allVersions) {
+        User user = activeUser(owner);
+        manageable(uuid, user);
+        if ( reason == RevocationService.PRIVILEGE_WITHDRAWN
+                && user.getRole() == AccountTypeConstant.USER.getAccountType() ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
+                    "Only administrators can revoke with reason privilegeWithdrawn.");
+        }
+        return revocationService.revoke(RevocationService.SSL, uuid, reason, invalidityDate, user.getId(), allVersions);
+    }
+
+    private User activeUser(String username) {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", username).eq("deleted", false));
         if ( user == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
         }
-        QueryWrapper<Certificate> certificateQueryWrapper = new QueryWrapper<>();
-        certificateQueryWrapper.eq("uuid", uuid)
-                            .eq("deleted", false);
-        Certificate certificate = this.getOne(certificateQueryWrapper);
+        return user;
+    }
+
+    /**
+     * A certificate the user may delete or revoke: their own, issued by a CA bound to them (admins), or any
+     * (superadmins)
+     */
+    private Certificate manageable(String uuid, User user) {
+        Certificate certificate = this.getOne(new QueryWrapper<Certificate>().eq("uuid", uuid).eq("deleted", false));
         if ( certificate == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The certificate does not exist.");
         }
@@ -452,9 +510,7 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                 ) ||
                 user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
         ) {
-            certificate.setModifiedAt(LocalDateTime.now());
-            certificate.setDeleted(true);
-            return this.updateById(certificate);
+            return certificate;
         }
         throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The certificate is not yours.");
     }
@@ -503,5 +559,14 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
             }
         }
         throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
+    }
+
+    private static String serialOf(String certBase64) {
+        try {
+            return com.gregperlinli.certvault.certificate.CrlBuilder.hex(
+                    com.gregperlinli.certvault.utils.CertUtils.parseCertificate(certBase64).getSerialNumber());
+        } catch ( Exception e ) {
+            return null;
+        }
     }
 }

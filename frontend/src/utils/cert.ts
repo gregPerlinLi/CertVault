@@ -1,4 +1,5 @@
-import type { CaInfoDTO, CertInfoDTO } from "@api/types";
+import type { CaInfoDTO, CertInfoDTO, RevocationReason } from "@api/types";
+import type { MessageKey } from "@/composables/i18n";
 
 export type CertPhase = "pending" | "expired" | "expiring" | "live";
 
@@ -40,3 +41,7 @@ export const lifeLeft = (
 
 export const isCa = (c: CaInfoDTO | CertInfoDTO): c is CaInfoDTO =>
   "parentCa" in c;
+
+/** i18n key of an RFC 5280 CRLReason code */
+export const revocationReasonKey = (code?: number | null): MessageKey =>
+  `revoke.reasons.r${(code ?? 0) as RevocationReason}`;

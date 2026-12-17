@@ -24,6 +24,8 @@ import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 /**
  * User Controller
  *
@@ -598,7 +600,7 @@ public class UserController {
     @NotYourResourceApiResponse
     @DoesNotExistApiResponse
     @Audited(value = AuditAction.SSL_RENEW, type = AuditTargetType.SSL, target = "#oldCertUuid", targetAfter = "#result.data?.uuid",
-            detail = {"renewedFrom=#oldCertUuid", "expiry=#expiry.get('expiry')"})
+            detail = {"renewedFrom=#oldCertUuid", "expiry=#expiry.get('expiry')", "revokeOld=#expiry.get('revokeOld')"})
     @PutMapping(value = "/cert/ssl/{uuid}")
     public ResultVO<ResponseCertDTO> renewCert(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                    @PathVariable("uuid") String oldCertUuid,
@@ -608,7 +610,8 @@ public class UserController {
                                                                examples = {@ExampleObject(value =
                                                                        """
                                                                        {
-                                                                           "expiry": 365
+                                                                           "expiry": 365,
+                                                                           "revokeOld": false
                                                                        }
                                                                        """
                                                                )}
@@ -618,7 +621,8 @@ public class UserController {
                                                HttpServletRequest request) throws Exception {
         ResponseCertDTO result = certificateService.renewCert(oldCertUuid,
                 expiry.get("expiry").asInt(),
-                SecurityUtils.currentUsername());
+                SecurityUtils.currentUsername(),
+                expiry.hasNonNull("revokeOld") && expiry.get("revokeOld").asBoolean());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
@@ -640,17 +644,73 @@ public class UserController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
-    @Audited(value = AuditAction.SSL_DELETE, type = AuditTargetType.SSL, target = "#uuid")
+    @Audited(value = AuditAction.SSL_DELETE, type = AuditTargetType.SSL, target = "#uuid",
+            detail = "revokeReason=#revokeReason")
     @DeleteMapping(value = "/cert/ssl/{uuid}")
     public ResultVO<Void> deleteCert(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                          @PathVariable("uuid") String uuid,
+                                     @Parameter(name = "revokeReason", description = "Also revoke the certificate if it has not expired, with this RFC 5280 reason code (5 = cessationOfOperation). Omit to only delete.", example = "5")
+                                         @RequestParam(value = "revokeReason", required = false) Integer revokeReason,
                                      HttpServletRequest request) {
         Boolean result = certificateService.deleteCert(uuid,
-                SecurityUtils.currentUsername());
+                SecurityUtils.currentUsername(), revokeReason);
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
         return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), "Failed");
+    }
+
+    /**
+     * Revoke an SSL certificate
+     */
+    @Operation(
+            summary = "Revoke Certificate",
+            description = "Put the SSL certificate on its CA's CRL. Reasons (RFC 5280): 0 unspecified, 1 keyCompromise, "
+                    + "3 affiliationChanged, 4 superseded, 5 cessationOfOperation, 9 privilegeWithdrawn (admins only). "
+                    + "keyCompromise also revokes every earlier version of the certificate, which shares its key; "
+                    + "`allVersions` does the same for other reasons. `invalidityDate` (ISO date-time) is kept for keyCompromise."
+    )
+    @SuccessAndFailedApiResponse
+    @NotYourResourceApiResponse
+    @DoesNotExistApiResponse
+    @Audited(value = AuditAction.SSL_REVOKE, type = AuditTargetType.SSL, target = "#uuid",
+            detail = {"reason=#body.get('reason')", "serials=#result.data", "allVersions=#body.get('allVersions')"})
+    @PostMapping(value = "/cert/ssl/{uuid}/revoke")
+    public ResultVO<List<String>> revokeCert(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
+                                                 @PathVariable("uuid") String uuid,
+                                             @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                                                     description = "Revocation",
+                                                     content = @Content(examples = {@ExampleObject(value =
+                                                             """
+                                                             {
+                                                                 "reason": 1,
+                                                                 "invalidityDate": "2026-12-01T08:00:00",
+                                                                 "allVersions": false
+                                                             }
+                                                             """
+                                                     )})
+                                             )
+                                                 @RequestBody JsonNode body) {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Revoked",
+                certificateService.revokeCert(uuid, SecurityUtils.currentUsername(),
+                        body.hasNonNull("reason") ? body.get("reason").asInt() : 0,
+                        invalidityDate(body),
+                        body.hasNonNull("allVersions") && body.get("allVersions").asBoolean()));
+    }
+
+    static java.time.LocalDateTime invalidityDate(JsonNode body) {
+        if ( !body.hasNonNull("invalidityDate") || body.get("invalidityDate").asString().isBlank() ) {
+            return null;
+        }
+        try {
+            String v = body.get("invalidityDate").asString();
+            return v.endsWith("Z") || v.matches(".*[+-]\\d\\d:\\d\\d$")
+                    ? java.time.OffsetDateTime.parse(v).atZoneSameInstant(java.time.ZoneId.systemDefault()).toLocalDateTime()
+                    : java.time.LocalDateTime.parse(v);
+        } catch ( Exception e ) {
+            throw new com.gregperlinli.certvault.domain.exception.ParamValidateException(
+                    ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Invalid invalidityDate.");
+        }
     }
 
     /**

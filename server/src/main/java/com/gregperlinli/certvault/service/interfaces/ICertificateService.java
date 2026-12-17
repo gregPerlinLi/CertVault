@@ -1,5 +1,7 @@
 package com.gregperlinli.certvault.service.interfaces;
 
+import java.time.LocalDateTime;
+
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.entities.Certificate;
 import com.baomidou.mybatisplus.spring.service.IService;
@@ -88,6 +90,11 @@ public interface ICertificateService extends IService<Certificate> {
     ResponseCertDTO renewCert(String oldCertUuid, Integer expiry, String owner) throws Exception;
 
     /**
+     * Renew a certificate, optionally revoking the version it replaces (reason: superseded)
+     */
+    ResponseCertDTO renewCert(String oldCertUuid, Integer expiry, String owner, Boolean revokeOld) throws Exception;
+
+    /**
      * Delete a SSL Certificate
      *
      * @param uuid  Certificate UUID
@@ -95,6 +102,21 @@ public interface ICertificateService extends IService<Certificate> {
      * @return {@link Boolean}
      */
     Boolean deleteCert(String uuid, String owner);
+
+    /**
+     * Delete a certificate, revoking it first when it has not expired yet
+     *
+     * @param revokeReason RFC 5280 reason code, or {@code null} to delete without revoking
+     */
+    Boolean deleteCert(String uuid, String owner, Integer revokeReason);
+
+    /**
+     * Revoke an SSL certificate; same permission as deleting it
+     *
+     * @return serial numbers newly put on the CRL
+     */
+    java.util.List<String> revokeCert(String uuid, String owner, int reason, LocalDateTime invalidityDate,
+                                      boolean allVersions);
 
     /**
      * Count SSL Certificates

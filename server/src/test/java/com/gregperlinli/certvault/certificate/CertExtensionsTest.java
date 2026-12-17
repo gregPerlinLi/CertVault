@@ -20,7 +20,19 @@ import static org.junit.jupiter.api.Assertions.*;
 class CertExtensionsTest {
 
     private static final CertExtensions.Options OPTIONS = new CertExtensions.Options(
-            "https://cv.example.com/pki/ca/{uuid}.crt", List.of("2.23.140.1.2.2"), "https://cv.example.com/cps");
+            "https://cv.example.com/pki/ca/{uuid}.crt", List.of("2.23.140.1.2.2"), "https://cv.example.com/cps",
+            "http://pki.example.com/pki/crl/{uuid}.crl");
+
+    private static String crlDp(X509CertificateHolder c) {
+        Extension e = c.getExtension(Extension.cRLDistributionPoints);
+        if ( e == null ) {
+            return null;
+        }
+        assertFalse(e.isCritical(), "CRL DP is non-critical");
+        DistributionPoint[] dps = CRLDistPoint.getInstance(e.getParsedValue()).getDistributionPoints();
+        assertEquals(1, dps.length);
+        return GeneralNames.getInstance(dps[0].getDistributionPoint().getName()).getNames()[0].getName().toString();
+    }
 
     private static CaGenRequest caRequest(String algorithm, int keySize) {
         return new CaGenRequest().setAlgorithm(algorithm).setKeySize(keySize).setCountry("CN").setProvince("GD")
@@ -69,6 +81,7 @@ class CertExtensionsTest {
         assertArrayEquals(ski(rootCert), aki(rootCert));
         assertNull(caIssuers(rootCert));
         assertTrue(policies(rootCert).isEmpty());
+        assertNull(crlDp(rootCert), "a root has no CRL DP");
 
         GenResponse intermediate = CaGenerator.generateCaCertificate(caRequest("EC", 384)
                 .setCommonName("Test Issuing CA").setExpiry(1800).setParentCa(root.getCert()).setParentCaPrivkey(root.getPrivkey())
@@ -77,6 +90,7 @@ class CertExtensionsTest {
         assertArrayEquals(ski(rootCert), aki(intCert));
         assertEquals("https://cv.example.com/pki/ca/" + root.getUuid() + ".crt", caIssuers(intCert));
         assertEquals(List.of(CertExtensions.ANY_POLICY), policies(intCert));
+        assertEquals("http://pki.example.com/pki/crl/" + root.getUuid() + ".crl", crlDp(intCert));
 
         GenResponse leaf = SslCertGenerator.generateSslCertificate(new CertGenRequest()
                 .setCa(intermediate.getCert()).setCaKey(intermediate.getPrivkey()).setKeySize(256)
@@ -89,6 +103,7 @@ class CertExtensionsTest {
         assertNotNull(leafCert.getExtension(Extension.subjectKeyIdentifier));
         assertEquals("https://cv.example.com/pki/ca/" + intermediate.getUuid() + ".crt", caIssuers(leafCert));
         assertEquals(List.of("2.23.140.1.2.2"), policies(leafCert));
+        assertEquals("http://pki.example.com/pki/crl/" + intermediate.getUuid() + ".crl", crlDp(leafCert));
         assertFalse(BasicConstraints.getInstance(leafCert.getExtension(Extension.basicConstraints).getParsedValue()).isCA());
         // EC keys only sign
         KeyUsage ku = KeyUsage.getInstance(leafCert.getExtension(Extension.keyUsage).getParsedValue());
@@ -111,6 +126,7 @@ class CertExtensionsTest {
         assertNotNull(renewedCert.getExtension(Extension.subjectAlternativeName));
         assertNotNull(renewedCert.getExtension(Extension.extendedKeyUsage));
         assertEquals(caIssuers(leafCert), caIssuers(renewedCert));
+        assertEquals(crlDp(leafCert), crlDp(renewedCert));
         assertTrue(CertAnalyzer.verifySignature(renewedCert, intCert));
     }
 
@@ -133,6 +149,9 @@ class CertExtensionsTest {
                 .setExtensions(OPTIONS).setCaUuid(root.getUuid()));
         assertEquals(List.of("2.23.140.1.2.2"), policies(cert(renewed)));
         assertEquals("https://cv.example.com/pki/ca/" + root.getUuid() + ".crt", caIssuers(cert(renewed)));
+        assertNull(crlDp(cert(old)));
+        assertEquals("http://pki.example.com/pki/crl/" + root.getUuid() + ".crl", crlDp(cert(renewed)),
+                "renewal adds the CRL DP to certificates issued before it was configured");
 
         // CA renewal keeps the key identifier stable
         GenResponse renewedRoot = CaGenerator.renewCaCertificate(new CaRenewRequest()
@@ -151,6 +170,7 @@ class CertExtensionsTest {
                 .setExtensions(new CertExtensions.Options(null, List.of("2.23.140.1.2.1"), null))
                 .setCaUuid(root.getUuid()));
         assertNull(caIssuers(cert(leaf)));
+        assertNull(crlDp(cert(leaf)), "no CRL DP without pki.crl-base-url");
         assertEquals(List.of("2.23.140.1.2.1"), policies(cert(leaf)));
         assertNotNull(cert(leaf).getExtension(Extension.authorityKeyIdentifier));
     }
