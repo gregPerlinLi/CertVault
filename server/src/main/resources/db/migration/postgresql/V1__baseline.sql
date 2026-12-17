@@ -1,7 +1,5 @@
--- Serialise schema initialisation: replicas starting together would otherwise race on CREATE TABLE
--- IF NOT EXISTS (PostgreSQL then fails with a duplicate pg_type entry). Released at the end of the
--- script, or when the connection closes.
-SELECT pg_advisory_lock(845123901);
+-- Baseline schema of CertVault 3.2. Existing databases created by the old schema.sql initialisation are
+-- baselined at this version (spring.flyway.baseline-on-migrate) and never run this script.
 
 -- CA Table
 CREATE TABLE IF NOT EXISTS ca (
@@ -246,5 +244,3 @@ CREATE TABLE IF NOT EXISTS scheduler_lock (
     );
 
 COMMENT ON TABLE scheduler_lock IS '定时任务锁，多副本下保证同一任务只有一个实例执行';
-
-SELECT pg_advisory_unlock(845123901);

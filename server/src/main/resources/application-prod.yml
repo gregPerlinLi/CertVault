@@ -10,11 +10,20 @@ spring:
     url: ${SPRING_DATASOURCE_URL}
     username: ${SPRING_DATASOURCE_USERNAME:cert_vault}
     password: ${SPRING_DATASOURCE_PASSWORD}
-  sql:
-    init:
-      platform: ${DATABASE_TYPE:mysql}
-      mode: always
-      schema-locations: classpath:/sql/schema-${spring.sql.init.platform}.sql
+  flyway:
+    # Versioned schema migrations in db/migration/<database>. Databases created by older releases (without a
+    # Flyway history table) are baselined at V1 on first start, then the later migrations are applied.
+    locations: classpath:db/migration/${DATABASE_TYPE:mysql}
+    baseline-on-migrate: true
+    baseline-version: 1
+    clean-disabled: true
+    validate-on-migrate: true
+    # Flyway uses its own plain connection: Druid's exception sorter would drop the pooled connection
+    # when Flyway probes MySQL session variables the database user may not be allowed to read
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+    driver-class-name: ${spring.datasource.driver-class-name}
   security:
     oauth2:
       client:

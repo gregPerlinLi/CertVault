@@ -41,6 +41,16 @@ These guidelines help maintain project quality and ensure contributions align wi
 
 ---
 
+### Database changes
+
+The schema is managed by Flyway (`server/src/main/resources/db/migration/`).
+
+- Never edit a migration that has been released; Flyway refuses to start when an applied script changes.
+  Add a new one instead: `V<next>__short_description.sql`.
+- Add the same version to all three folders: `mysql`, `postgresql` and `h2` (tests). Keep them equivalent.
+- Prefer additive, backwards-compatible changes (new tables, nullable or defaulted columns), so a rolling
+  update with replicas on the old and new version keeps working.
+
 ## Your First Contribution
 
 ### Where to start

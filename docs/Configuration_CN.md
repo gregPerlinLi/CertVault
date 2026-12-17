@@ -23,7 +23,7 @@
 | `spring.datasource.url`      | JDBC URL | 是  | `jdbc:mysql://localhost:3306/certvault` | 数据库连接地址 | `SPRING_DATASOURCE_URL`      |
 | `spring.datasource.username` | 字符串      | 是  | `certvault`                             | 数据库用户名  | `SPRING_DATASOURCE_USERNAME` |
 | `spring.datasource.password` | 字符串      | 是  | `your-mysql-password`                   | 数据库密码   | `SPRING_DATASOURCE_PASSWORD` |
-| `spring.sql.init.platform`   | 字符串      | 是  | `mysql`                                 | 数据库类型   | `DATABASE_TYPE`              |
+| `DATABASE_TYPE`（决定 `spring.flyway.locations`） | 字符串 | 是 | `mysql` | 数据库类型：`mysql` 或 `postgresql` | `DATABASE_TYPE` |
 
 ### 2. PostgreSQL配置
 
@@ -32,7 +32,25 @@
 | `spring.datasource.url`      | JDBC URL | 是  | `jdbc:postgresql://localhost:5432/certvault` | 数据库连接地址 | `SPRING_DATASOURCE_URL`      |
 | `spring.datasource.username` | 字符串      | 是  | `certvault`                                  | 数据库用户名  | `SPRING_DATASOURCE_USERNAME` |
 | `spring.datasource.password` | 字符串      | 是  | `your-postgresql-password`                   | 数据库密码   | `SPRING_DATASOURCE_PASSWORD` |
-| `spring.sql.init.platform`   | 字符串      | 是  | `postgresql`                                 | 数据库类型   | `DATABASE_TYPE`              |
+| `DATABASE_TYPE`（决定 `spring.flyway.locations`） | 字符串 | 是 | `postgresql` | 数据库类型：`mysql` 或 `postgresql` | `DATABASE_TYPE` |
+
+### 3. 数据库迁移
+
+数据库结构由 [Flyway](https://documentation.red-gate.com/fd) 管理。带版本号的 SQL 迁移脚本位于
+`server/src/main/resources/db/migration/<mysql|postgresql|h2>/`，启动时自动执行，已执行的版本记录在
+`flyway_schema_history` 表中。
+
+- **全新数据库**：从 `V1__baseline.sql` 开始依次执行全部迁移。
+- **由 CertVault 3.2.x 及更早版本创建的数据库**（没有 `flyway_schema_history` 表）：首次启动时自动标记为 V1，
+  再由 `V2`、`V3` 补建旧版本缺少的表和列，无需手动操作。和任何升级一样，升级前请先备份数据库。
+- **多副本**：Flyway 会加数据库锁，只有一个副本执行迁移，其余副本等待。
+- 数据库用户需要有建表、改表权限（MySQL 下 `V3` 还会创建一个临时存储过程）。
+
+| 配置项                                 | 默认值    | 说明 |
+|-------------------------------------|--------|----|
+| `spring.flyway.baseline-on-migrate` | `true` | 自动接管没有迁移历史表的已有数据库 |
+| `spring.flyway.clean-disabled`      | `true` | 禁止执行 `flyway clean`（会清空整个库） |
+| `spring.flyway.validate-on-migrate` | `true` | 已执行过的迁移脚本被改动时拒绝启动 |
 
 ## 三、安全配置
 
