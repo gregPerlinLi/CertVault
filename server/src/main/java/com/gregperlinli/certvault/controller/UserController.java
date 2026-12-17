@@ -42,6 +42,9 @@ import java.util.List;
 public class UserController {
 
     @Resource
+    com.gregperlinli.certvault.service.MobileConfigService mobileConfigService;
+
+    @Resource
     IUserService userService;
 
     @Resource
@@ -452,6 +455,52 @@ public class UserController {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
         return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "No data");
+    }
+
+    /**
+     * Export an SSL certificate with its private key as an Apple configuration profile
+     */
+    @Operation(
+            summary = "Export SSL Certificate as Apple Configuration Profile",
+            description = "A .mobileconfig profile (Base64) installing the certificate and its private key as an "
+                    + "identity (PKCS#12) on iOS, iPadOS, macOS and visionOS, for client authentication. Needs the "
+                    + "account password, like a private key export. `p12Password` encrypts the key and is asked for "
+                    + "on the device; it is not stored in the profile. `includeChain` also installs the issuing CAs. "
+                    + "`compatible` uses PBE-SHA1-3DES for older systems."
+    )
+    @PasswordValidationFailedApiResponse
+    @NotYourResourceApiResponse
+    @DoesNotExistApiResponse
+    @SuccessApiResponse
+    @Audited(value = AuditAction.SSL_PRIVKEY_EXPORT, type = AuditTargetType.SSL, target = "#uuid", required = true,
+            detail = {"format='mobileconfig'", "includeChain=#body.get('includeChain')"})
+    @PostMapping(value = "/cert/ssl/{uuid}/mobileconfig")
+    public ResultVO<String> getCertificateProfile(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
+                                                      @PathVariable("uuid") String uuid,
+                                                  @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                                                          description = "Account password and private key protection",
+                                                          content = @Content(
+                                                                  examples = {@ExampleObject(value =
+                                                                          """
+                                                                          {
+                                                                              "password": "123456",
+                                                                              "p12Password": "device-install-secret",
+                                                                              "includeChain": true,
+                                                                              "compatible": false
+                                                                          }
+                                                                          """
+                                                                  )}
+                                                          )
+                                                  )
+                                                      @RequestBody JsonNode body) throws Exception {
+        byte[] profile = mobileConfigService.identityProfile(uuid,
+                body.path("password").asString(),
+                SecurityUtils.currentUsername(),
+                body.path("p12Password").asString(),
+                body.path("compatible").asBoolean(false),
+                body.path("includeChain").asBoolean(true));
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
+                java.util.Base64.getEncoder().encodeToString(profile));
     }
 
     /**

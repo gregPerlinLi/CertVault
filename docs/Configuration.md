@@ -146,8 +146,18 @@ Keep that Secret and back it up. Losing the RSA encryption key means stored priv
 | `pki.cps-url`      | URL      | No       | `https://example.com/cps`    | `PKI_CPS_URL`        | CPS URL added as a policy qualifier |
 | `pki.crl-base-url` | URL      | No       | `http://pki.example.com`     | `PKI_CRL_BASE_URL`   | Base of the CRL Distribution Point written into intermediate CA and SSL certificates. Empty: no CDP is written, CRLs are still published |
 | `pki.crl-validity` | Duration | No       | `7d`                         | `PKI_CRL_VALIDITY`   | Validity (nextUpdate) of each CRL |
+| `pki.profile-identifier` | String | No | `cn.edu.gdut.nic.certvault` | `PKI_PROFILE_IDENTIFIER` | Reverse-DNS prefix of Apple configuration profiles. Empty: the reversed host of `SERVER_BASE_URL` (`https://cv.example.com` gives `com.example.cv`), or `com.certvault` for an IP address |
 
-With the Helm chart these are `pki.baseUrl`, `pki.policyOids`, `pki.cpsUrl`, `pki.crlBaseUrl` and `pki.crlValidity` in `values.yaml`.
+With the Helm chart these are `pki.baseUrl`, `pki.policyOids`, `pki.cpsUrl`, `pki.crlBaseUrl`, `pki.crlValidity` and `pki.profileIdentifier` in `values.yaml`.
+
+#### Apple configuration profiles
+
+The export dialog offers `.mobileconfig` profiles for iPhone, iPad and Mac:
+
+- **Trust a CA**: `GET /pki/ca/{caUuid}.mobileconfig` (public) installs the CA and every CA above it. The dialog shows a QR code of this link. After installing, turn on full trust in **Settings > General > About > Certificate Trust Settings**; manually installed roots are not trusted for TLS until then.
+- **Client certificate**: an SSL certificate with its private key (PKCS#12, optionally with its CA chain), for mTLS. It needs the account password and is audited as `SSL_PRIVKEY_EXPORT`. The key password is asked for on the device and never written into the profile.
+
+Profiles are unsigned and show as "Not Verified". Their identifier is `<prefix>.ca.<uuid>` or `<prefix>.ssl.<uuid>`, so installing a newer one replaces the old one. Keep `pki.profile-identifier` stable once users have installed profiles.
 
 #### Certificate revocation (CRL)
 

@@ -361,6 +361,12 @@ const en = {
     warn: "3DES and SHA-1 are outdated and weaker. Use this only when the default PFX cannot be imported, and protect the file with a strong password."
   },
   exportDlg: {
+    appleProfile: "Apple profile",
+    profilePassword: "Private key password (asked when installing)",
+    profileKeyHint:
+      "Creates a .mobileconfig with the certificate and its private key, for client certificate authentication on iPhone, iPad and Mac. The key is encrypted with the password above, which is not stored in the file.",
+    profileChain: "Also install the issuing CAs (chain)",
+    exportProfile: "Export profile",
     titleCa: "Export CA certificate",
     titleSsl: "Export SSL certificate",
     certSection: "Certificate",
@@ -387,6 +393,23 @@ const en = {
     keyProgress: "Exporting private key",
     keyDone: "Private key exported",
     keyFailed: "Failed to export private key"
+  },
+  appleProfile: {
+    title: "Apple devices (iPhone, iPad, Mac)",
+    hintCa:
+      "Install the profile so the device trusts certificates issued by this CA and the CAs above it.",
+    hintSsl:
+      "Trust the CA chain that issued this certificate on a device, so services using it open without warnings.",
+    qrLabel: "QR code of the profile download link",
+    scan: "Scan with the Camera, open in Safari",
+    step1: "Open the link in Safari and allow the profile download.",
+    step2: "Go to Settings, tap Profile Downloaded and install it.",
+    step3: "Turn on full trust:",
+    trustPath: "Settings > General > About > Certificate Trust Settings",
+    download: "Download .mobileconfig",
+    copy: "Copy link",
+    copied: "Copied",
+    note: "The profile is unsigned, so it shows as Not Verified; that is expected. On a Mac, double-click it and approve it in System Settings > Privacy & Security > Profiles."
   },
   info: {
     titleCa: "CA certificate",

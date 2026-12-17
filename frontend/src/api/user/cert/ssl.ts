@@ -130,3 +130,23 @@ export const revokeSslCert = (params: RevokeCertParams) =>
     payload: { ...params, uuid: undefined, abort: undefined },
     abort: params.abort
   });
+
+export interface GetSslProfileParams extends BaseParams {
+  uuid: string;
+  /** Account password */
+  password: string;
+  /** Protects the private key; asked for on the device */
+  p12Password: string;
+  /** Also install the issuing CAs */
+  includeChain?: boolean;
+  compatible?: boolean;
+}
+/** Apple configuration profile (Base64) with the certificate and its private key */
+export const getSslProfile = (params: GetSslProfileParams) =>
+  callRestfulApi<string>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/ssl/{uuid}/mobileconfig",
+    pathNames: params,
+    payload: { ...params, uuid: undefined, abort: undefined },
+    abort: params.abort
+  });

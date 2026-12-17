@@ -224,6 +224,7 @@ make install
 | `PKI_BASE_URL` | Base URL of the AIA CA Issuers link (default: `SERVER_BASE_URL`, empty omits it) | `PKI_BASE_URL=http://pki.example.com` |
 | `PKI_CRL_BASE_URL` | Base URL of the CRL Distribution Point (empty: no CDP) | `PKI_CRL_BASE_URL=http://pki.example.com` |
 | `PKI_CRL_VALIDITY` | Validity of each CRL (default `7d`) | `PKI_CRL_VALIDITY=7d` |
+| `PKI_PROFILE_IDENTIFIER` | Reverse-DNS prefix of Apple configuration profiles (default: reversed host of `SERVER_BASE_URL`) | `PKI_PROFILE_IDENTIFIER=cn.edu.gdut.nic.certvault` |
 | `PKI_POLICY_OIDS / PKI_CPS_URL` | Certificate policies and CPS URL of SSL certificates | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
 | `AUDIT_RETENTION_DAYS` | Days to keep audit entries, 0 keeps them forever (default 180) | `AUDIT_RETENTION_DAYS=365` |
 | `AUDIT_STDOUT` | Print audit entries to stdout as JSON lines (default true) | `AUDIT_STDOUT=false` |
