@@ -142,8 +142,18 @@ Web 端使用短期 JWT 访问令牌（通过 `Authorization: Bearer` 发送）�
 | `pki.cps-url`      | URL  | 否  | `https://example.com/cps`        | `PKI_CPS_URL`      | 作为策略限定符写入的 CPS 地址 |
 | `pki.crl-base-url` | URL  | 否  | `http://pki.example.com`         | `PKI_CRL_BASE_URL` | 写入中间 CA 和 SSL 证书的 CRL 分发点（CDP）基础地址。留空则不写 CDP，但 CRL 照常发布 |
 | `pki.crl-validity` | 时长   | 否  | `7d`                             | `PKI_CRL_VALIDITY` | 每份 CRL 的有效期（nextUpdate） |
+| `pki.profile-identifier` | 字符串 | 否 | `cn.edu.gdut.nic.certvault` | `PKI_PROFILE_IDENTIFIER` | Apple 描述文件标识的反向域名前缀。留空则取 `SERVER_BASE_URL` 主机名的反转（`https://cv.example.com` 得到 `com.example.cv`），IP 地址时为 `com.certvault` |
 
-使用 Helm 部署时，对应 `values.yaml` 中的 `pki.baseUrl`、`pki.policyOids`、`pki.cpsUrl`、`pki.crlBaseUrl`、`pki.crlValidity`。
+使用 Helm 部署时，对应 `values.yaml` 中的 `pki.baseUrl`、`pki.policyOids`、`pki.cpsUrl`、`pki.crlBaseUrl`、`pki.crlValidity`、`pki.profileIdentifier`。
+
+#### Apple 描述文件
+
+导出对话框提供适用于 iPhone、iPad、Mac 的 `.mobileconfig` 描述文件：
+
+- **信任 CA**：`GET /pki/ca/{caUuid}.mobileconfig`（公开）安装该 CA 及其所有上级 CA，对话框中会显示该链接的二维码。安装后需在 **设置 > 通用 > 关于本机 > 证书信任设置** 中开启完全信任，手动安装的根证书在此之前不会用于 TLS。
+- **客户端证书**：SSL 证书和私钥（PKCS#12，可附带 CA 链），用于 mTLS。需要账户密码，记入审计 `SSL_PRIVKEY_EXPORT`。私钥密码在设备上安装时输入，不会写入描述文件。
+
+描述文件未签名，安装时显示“未验证”。标识为 `<前缀>.ca.<uuid>` 或 `<前缀>.ssl.<uuid>`，重新安装会替换旧的描述文件。用户安装后请不要再修改 `pki.profile-identifier`。
 
 #### 证书吊销（CRL）
 

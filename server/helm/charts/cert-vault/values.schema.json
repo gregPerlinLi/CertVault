@@ -152,6 +152,12 @@
           "default": "7d",
           "description": "Validity of each published CRL (Spring duration, e.g. 7d, 72h)",
           "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+        },
+        "profileIdentifier": {
+          "type": "string",
+          "default": "",
+          "description": "Reverse-DNS prefix of Apple configuration profiles; empty uses the reversed host of server.baseUrl",
+          "pattern": "^$|^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$"
         }
       }
     },

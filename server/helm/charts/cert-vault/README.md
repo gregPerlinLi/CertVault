@@ -51,6 +51,7 @@ The following table lists the configurable parameters of the CertVault chart and
 | `pki.cpsUrl` | CPS URL added as a policy qualifier | `""` |
 | `pki.crlBaseUrl` | Base URL of the CRL Distribution Point; `""` writes no CDP (CRLs are still published) | `""` |
 | `pki.crlValidity` | Validity of each published CRL | `7d` |
+| `pki.profileIdentifier` | Reverse-DNS prefix of Apple configuration profiles; `""` uses the reversed host of `server.baseUrl` | `""` |
 | `audit.retentionDays` | Days to keep audit entries, `0` keeps them forever | `180` |
 | `audit.stdout` | Also print audit entries to stdout as JSON lines | `true` |
 | `management.endpointsInclude` | Actuator endpoints exposed on the management port | `health,info,prometheus` |

@@ -16,6 +16,8 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RestController;
 
 import com.gregperlinli.certvault.domain.entities.CrlRow;
+import com.gregperlinli.certvault.certificate.MobileConfig;
+import com.gregperlinli.certvault.service.MobileConfigService;
 import com.gregperlinli.certvault.service.RevocationService;
 import org.springframework.web.context.request.WebRequest;
 
@@ -27,8 +29,8 @@ import java.util.Base64;
 import java.util.regex.Pattern;
 
 /**
- * Public PKI repository: CA certificates referenced by the Authority Information Access extension, and CRLs
- * referenced by CRL Distribution Points. Only signed public data is served, never keys, so no authentication
+ * Public PKI repository: CA certificates referenced by the Authority Information Access extension, CRLs
+ * referenced by CRL Distribution Points, and Apple configuration profiles installing CAs. Only signed public data is served, never keys, so no authentication
  * is needed.
  *
  * @author gregPerlinLi
@@ -45,6 +47,9 @@ public class PkiController {
 
     @Resource
     RevocationService revocationService;
+
+    @Resource
+    MobileConfigService mobileConfigService;
 
     @Operation(
             summary = "Download a CA certificate",
@@ -67,6 +72,31 @@ public class PkiController {
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic())
                 .header("Content-Disposition", "inline; filename=\"" + uuid + ".crt\"")
                 .body(der);
+    }
+
+    @Operation(
+            summary = "Download an Apple configuration profile for a CA",
+            description = "A .mobileconfig profile (application/x-apple-aspen-config) installing the CA and every "
+                    + "CA above it, for iOS, iPadOS, macOS and visionOS. Open it in Safari on the device. After "
+                    + "installing, full trust must be turned on in Settings > General > About > Certificate Trust "
+                    + "Settings. Deleted CAs return 404."
+    )
+    @GetMapping(value = "/pki/ca/{uuid}.mobileconfig")
+    public ResponseEntity<byte[]> caProfile(@Parameter(description = "CA UUID") @PathVariable String uuid)
+            throws Exception {
+        if ( !UUID.matcher(uuid).matches() ) {
+            return ResponseEntity.notFound().build();
+        }
+        byte[] profile = mobileConfigService.caProfile(uuid);
+        if ( profile == null ) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType(MobileConfig.MEDIA_TYPE))
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePublic())
+                // attachment: Safari then offers to install it instead of showing the XML
+                .header("Content-Disposition", "attachment; filename=\"" + uuid + ".mobileconfig\"")
+                .body(profile);
     }
 
     @Operation(

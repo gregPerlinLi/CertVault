@@ -360,6 +360,12 @@ const zh: typeof en = {
     warn: "3DES 与 SHA-1 已过时，安全性较弱。仅在默认格式无法导入时使用，并为文件设置强密码。"
   },
   exportDlg: {
+    appleProfile: "Apple 描述文件",
+    profilePassword: "私钥保护密码（安装时需输入）",
+    profileKeyHint:
+      "生成包含证书和私钥的 .mobileconfig，用于 iPhone、iPad、Mac 上的客户端证书认证。私钥用上面的密码加密，密码不会写入文件。",
+    profileChain: "同时安装签发 CA（证书链）",
+    exportProfile: "导出描述文件",
     titleCa: "导出 CA 证书",
     titleSsl: "导出 SSL 证书",
     certSection: "证书",
@@ -386,6 +392,22 @@ const zh: typeof en = {
     keyProgress: "正在导出私钥",
     keyDone: "私钥已导出",
     keyFailed: "导出私钥失败"
+  },
+  appleProfile: {
+    title: "Apple 设备（iPhone、iPad、Mac）",
+    hintCa: "安装描述文件后，设备即可信任此 CA 及其上级 CA 签发的证书。",
+    hintSsl:
+      "在设备上信任签发此证书的 CA 证书链，使其能正常访问使用此证书的服务。",
+    qrLabel: "描述文件下载地址的二维码",
+    scan: "用相机扫码，在 Safari 中打开",
+    step1: "在 Safari 中打开链接，允许下载描述文件。",
+    step2: "前往“设置”，点击“已下载描述文件”，按提示安装。",
+    step3: "开启完全信任：",
+    trustPath: "设置 > 通用 > 关于本机 > 证书信任设置",
+    download: "下载 .mobileconfig",
+    copy: "复制链接",
+    copied: "已复制",
+    note: "描述文件未签名，安装时会显示“未验证”，属正常现象。Mac 上双击安装后，在“系统设置 > 隐私与安全性 > 描述文件”中确认。"
   },
   info: {
     titleCa: "CA 证书",

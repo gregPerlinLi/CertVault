@@ -70,6 +70,7 @@ server:
 ## @param pki.cpsUrl Certification Practice Statement URL added as a policy qualifier ("" for none)
 ## @param pki.crlBaseUrl Base URL of the CRL Distribution Point in intermediate CA and SSL certificates, e.g. http://pki.example.com ("" writes no CDP; CRLs are still published at /pki/crl/{uuid}.crl)
 ## @param pki.crlValidity Validity of each published CRL; it is re-signed after every revocation and when half of it has passed
+## @param pki.profileIdentifier Reverse-DNS prefix of Apple configuration profiles (.mobileconfig), e.g. com.example.certvault ("": the reversed host name of server.baseUrl)
 ##
 ## The AIA and CDP URLs stay in every certificate until it expires: use a stable host name,
 ## served over plain http and not redirected to https (clients fetch them before trusting any TLS certificate).
@@ -80,6 +81,7 @@ pki:
   cpsUrl: ""
   crlBaseUrl: ""
   crlValidity: "7d"
+  profileIdentifier: ""
 
 ## Audit log configuration
 ## @param audit.retentionDays Days to keep audit entries (0 keeps them forever)

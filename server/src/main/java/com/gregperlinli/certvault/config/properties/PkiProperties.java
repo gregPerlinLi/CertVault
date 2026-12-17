@@ -45,4 +45,15 @@ public class PkiProperties {
      * Validity of each CRL (thisUpdate to nextUpdate); it is re-signed when less than half remains
      */
     private java.time.Duration crlValidity = java.time.Duration.ofDays(7);
+
+    /**
+     * Reverse-DNS prefix of Apple configuration profile identifiers, e.g. {@code com.example.certvault}.
+     * Empty: the reversed host name of {@code SERVER_BASE_URL}.
+     */
+    private String profileIdentifier = "";
+
+    /**
+     * {@code SERVER_BASE_URL}, the source of the default profile identifier
+     */
+    private String serverBaseUrl = "";
 }

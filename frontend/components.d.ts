@@ -10,6 +10,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     ApiTokenTbl: typeof import('./src/components/table/ApiTokenTbl.vue')['default']
     AppHeader: typeof import('./src/components/AppHeader.vue')['default']
+    AppleProfilePanel: typeof import('./src/components/ui/AppleProfilePanel.vue')['default']
     AppSidebar: typeof import('./src/components/AppSidebar.vue')['default']
     AuditLogTbl: typeof import('./src/components/table/AuditLogTbl.vue')['default']
     BindUsrsDlg: typeof import('./src/components/dialog/BindUsrsDlg.vue')['default']

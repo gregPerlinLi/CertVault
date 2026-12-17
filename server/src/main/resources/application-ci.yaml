@@ -128,6 +128,11 @@ pki:
   crl-base-url: ${PKI_CRL_BASE_URL:}
   # Validity of each CRL; it is re-signed when less than half remains, and right after every revocation
   crl-validity: ${PKI_CRL_VALIDITY:7d}
+  # Reverse-DNS prefix of Apple configuration profiles (.mobileconfig), e.g. com.example.certvault.
+  # Empty: the reversed host name of SERVER_BASE_URL. Keep it stable: iOS replaces a profile with the same identifier.
+  profile-identifier: ${PKI_PROFILE_IDENTIFIER:}
+  # Used for the default profile identifier only
+  server-base-url: ${SERVER_BASE_URL:}
 
 audit:
   # Days to keep audit entries, 0 keeps them forever

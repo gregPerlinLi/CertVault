@@ -141,6 +141,10 @@ spec:
             - name: PKI_CRL_VALIDITY
               value: {{ . | quote }}
             {{- end }}
+            {{- with .profileIdentifier }}
+            - name: PKI_PROFILE_IDENTIFIER
+              value: {{ . | quote }}
+            {{- end }}
             {{- end }}
             {{- with .Values.audit }}
             {{- if not (kindIs "invalid" .retentionDays) }}

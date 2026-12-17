@@ -2,7 +2,7 @@
 import type { CaInfoDTO, CertInfoDTO } from "@api/types";
 import { getCaPrivKey } from "@api/admin/cert/ca";
 import { getCaCert } from "@api/user/cert/ca";
-import { getSslCert, getSslPrivKey } from "@api/user/cert/ssl";
+import { getSslCert, getSslPrivKey, getSslProfile } from "@api/user/cert/ssl";
 import { convertPemToDer, convertPemToPfx } from "@api/user/cert";
 import { b64ToU8Arr, saveFile } from "@utils/index";
 
@@ -31,7 +31,9 @@ const busy = reactive({
   exportPrivKey: false
 });
 const password = ref("");
-const keyFormat = ref<"pem" | "pfx">("pem");
+const keyFormat = ref<"pem" | "pfx" | "mobileconfig">("pem");
+const profileChain = ref(true);
+const chainId = useId();
 const pfxPassword = ref("");
 const pfxCompatible = ref(false);
 const compatId = useId();
@@ -85,8 +87,24 @@ const options = computed(() => [
 ]);
 const keyFormatOptions = computed(() => [
   { value: "pem", label: "PEM" },
-  { value: "pfx", label: "PFX (PKCS#12)" }
+  { value: "pfx", label: "PFX (PKCS#12)" },
+  // Identity profiles for client authentication on Apple devices (SSL only)
+  ...(variant === "ssl"
+    ? [{ value: "mobileconfig", label: t("exportDlg.appleProfile") }]
+    : [])
 ]);
+/** The CA whose chain an Apple device should trust */
+const profileCa = computed(() =>
+  data
+    ? variant === "ca"
+      ? data.uuid
+      : (data as CertInfoDTO).caUuid
+    : undefined
+);
+/** The key format needs its own password */
+const needsKeyPassword = computed(
+  () => keyFormat.value === "pfx" || keyFormat.value === "mobileconfig"
+);
 
 /* Actions */
 const exportCert = async (
@@ -152,11 +170,25 @@ const onSubmit = async () => {
   const msg = info(t("exportDlg.keyProgress"));
 
   try {
-    const key = await getPrivKeyFn.value({
-      uuid: data!.uuid,
-      password: password.value
-    });
-    if (keyFormat.value === "pfx") {
+    if (keyFormat.value === "mobileconfig") {
+      const profile = await getSslProfile({
+        uuid: data!.uuid,
+        password: password.value,
+        p12Password: pfxPassword.value,
+        includeChain: profileChain.value,
+        compatible: pfxCompatible.value
+      });
+      saveFile(
+        `${data!.uuid}.mobileconfig`,
+        new Blob([b64ToU8Arr(profile)], {
+          type: "application/x-apple-aspen-config"
+        })
+      );
+    } else if (keyFormat.value === "pfx") {
+      const key = await getPrivKeyFn.value({
+        uuid: data!.uuid,
+        password: password.value
+      });
       const cert = await getCertFn.value({ uuid: data!.uuid });
       const pfx = await convertPemToPfx({
         cert,
@@ -169,6 +201,10 @@ const onSubmit = async () => {
         new Blob([b64ToU8Arr(pfx)], { type: "application/x-pkcs12" })
       );
     } else {
+      const key = await getPrivKeyFn.value({
+        uuid: data!.uuid,
+        password: password.value
+      });
       const pem = new TextDecoder().decode(b64ToU8Arr(key));
       const file = new Blob([pem], { type: "application/x-pem-file" });
       saveFile(`${data!.uuid}.key`, file);
@@ -197,6 +233,7 @@ watch(visible, () => {
     pfxPassword.value = "";
     pfxCompatible.value = false;
     keyFormat.value = "pem";
+    profileChain.value = true;
   }
 });
 </script>
@@ -241,6 +278,25 @@ watch(visible, () => {
       </section>
 
       <section
+        v-if="profileCa"
+        class="flex flex-col gap-3 pt-5 border-hairline border-t">
+        <div>
+          <h3 class="flex font-semibold gap-2 items-center text-ink text-sm">
+            <i class="pi pi-apple text-xs"></i>
+            {{ t("appleProfile.title") }}
+          </h3>
+          <p class="text-ink-muted text-xs">
+            {{
+              variant === "ca"
+                ? t("appleProfile.hintCa")
+                : t("appleProfile.hintSsl")
+            }}
+          </p>
+        </div>
+        <AppleProfilePanel :ca-uuid="profileCa" />
+      </section>
+
+      <section
         v-if="variant === 'ssl' || isAdmin || isSuperadmin"
         class="flex flex-col gap-3 pt-5 border-hairline border-t">
         <div>
@@ -271,16 +327,36 @@ watch(visible, () => {
             required
             toggle-mask />
           <Password
-            v-if="keyFormat === 'pfx'"
+            v-if="needsKeyPassword"
             v-model="pfxPassword"
             input-class="w-full"
-            :aria-label="t('exportDlg.pfxPassword')"
+            :aria-label="
+              keyFormat === 'mobileconfig'
+                ? t('exportDlg.profilePassword')
+                : t('exportDlg.pfxPassword')
+            "
             :feedback="false"
             :input-props="{ autocomplete: 'new-password' }"
-            :placeholder="t('exportDlg.pfxPassword')"
+            :placeholder="
+              keyFormat === 'mobileconfig'
+                ? t('exportDlg.profilePassword')
+                : t('exportDlg.pfxPassword')
+            "
+            :required="keyFormat === 'mobileconfig'"
             toggle-mask />
+          <template v-if="keyFormat === 'mobileconfig'">
+            <p class="text-ink-muted text-xs">
+              {{ t("exportDlg.profileKeyHint") }}
+            </p>
+            <label
+              class="cursor-pointer flex gap-2 items-center text-sm"
+              :for="chainId">
+              <Checkbox v-model="profileChain" binary :input-id="chainId" />
+              <span class="text-ink">{{ t("exportDlg.profileChain") }}</span>
+            </label>
+          </template>
           <PfxCompatSwitch
-            v-if="keyFormat === 'pfx'"
+            v-if="needsKeyPassword"
             v-model="pfxCompatible"
             :input-id="compatId" />
           <Button
@@ -289,11 +365,16 @@ watch(visible, () => {
             severity="secondary"
             type="submit"
             variant="outlined"
-            :disabled="password.length === 0"
+            :disabled="
+              password.length === 0 ||
+              (keyFormat === 'mobileconfig' && pfxPassword.length === 0)
+            "
             :label="
-              keyFormat === 'pfx'
-                ? t('exportDlg.exportPfx')
-                : t('exportDlg.exportKey')
+              keyFormat === 'mobileconfig'
+                ? t('exportDlg.exportProfile')
+                : keyFormat === 'pfx'
+                  ? t('exportDlg.exportPfx')
+                  : t('exportDlg.exportKey')
             "
             :loading="busy.exportPrivKey"></Button>
         </form>
