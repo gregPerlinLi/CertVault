@@ -803,6 +803,27 @@ const zh: typeof en = {
     empty: "暂无会话。"
   },
   tokens: {
+    edit: "编辑",
+    editTitle: "编辑 API 令牌",
+    editNote: "保存后令牌值不变，使用它的程序无需更新，新的权限立即生效。",
+    editExpiryHint: "可以延长或缩短有效期，从现在起计算。",
+    saved: "令牌已更新",
+    saveFailed: "更新令牌失败",
+    rotate: "轮换",
+    rotateTitle: "轮换 API 令牌",
+    rotateNote:
+      "将生成新的令牌值，旧值立即失效，使用它的程序需要更新为新值。名称和权限保持不变。",
+    rotateReset: "有效期重置为与原来相同的时长",
+    rotatedTitle: "令牌已轮换",
+    rotateFailed: "轮换令牌失败",
+    rotatedAt: "轮换于 {date}",
+    expKeep: "保持当前到期时间",
+    expReset: "重置为原有效期",
+    expCustom: "自定义日期和时间…",
+    expCustomLabel: "到期时间",
+    expCustomRequired: "请选择到期时间",
+    expiresOn: "到期时间：{date}",
+    neverExpires: "永不过期",
     scopeAll: "全部",
     scopeSome: "{n} 项",
     listSep: "、",
@@ -1131,6 +1152,8 @@ const zh: typeof en = {
       SESSION_REVOKE: "结束会话",
       SESSION_REVOKE_ALL: "退出所有设备",
       TOKEN_CREATE: "创建 API 令牌",
+      TOKEN_UPDATE: "修改 API 令牌",
+      TOKEN_ROTATE: "轮换 API 令牌",
       TOKEN_REVOKE: "吊销 API 令牌",
       AUDIT_EXPORT: "导出审计日志"
     }

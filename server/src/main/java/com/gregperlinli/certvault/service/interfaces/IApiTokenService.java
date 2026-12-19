@@ -26,6 +26,21 @@ public interface IApiTokenService extends IService<ApiToken> {
     CreatedApiTokenDTO createToken(String username, CreateApiTokenDTO dto);
 
     /**
+     * Change the name, scopes, permissions or expiry of a token of the user; the value does not change
+     *
+     * @return the updated token
+     */
+    ApiTokenDTO updateToken(String username, String uuid, com.gregperlinli.certvault.domain.dto.UpdateApiTokenDTO dto);
+
+    /**
+     * Replace the value of a token of the user; the old value stops working at once. The expiry is reset to
+     * the token's lifetime counted from now, unless a new one is given.
+     *
+     * @return the new value, shown once
+     */
+    CreatedApiTokenDTO rotateToken(String username, String uuid, com.gregperlinli.certvault.domain.dto.RotateApiTokenDTO dto);
+
+    /**
      * List API tokens
      *
      * @param username owner, null for all users

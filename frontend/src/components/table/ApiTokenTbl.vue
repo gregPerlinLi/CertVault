@@ -1,11 +1,6 @@
 <script setup lang="ts">
-import type {
-  ApiTokenDTO,
-  ApiTokenPermission,
-  ApiTokenScope
-} from "@/api/types";
-import { TOKEN_PERMISSIONS, permissionKey } from "@utils/token-permissions";
-import { createApiToken, getApiTokens, revokeApiToken } from "@/api/user/token";
+import type { ApiTokenDTO } from "@/api/types";
+import { getApiTokens, revokeApiToken } from "@/api/user/token";
 import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
@@ -17,65 +12,16 @@ const { t, fmtDateTime } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
 const { isActive, getSignal } = useAsyncGuard();
 
-/* Stores */
-const { isAdmin, isSuperadmin } = useUserStore();
-
 /* Reactive */
 const data = ref<ApiTokenDTO[]>([]);
 const loading = ref(false);
-const createVisible = ref(false);
-const creating = ref(false);
-const createdToken = ref<string | null>(null);
-const nameInvalid = ref(false);
-const form = reactive({
-  name: "",
-  scopes: ["read"] as ApiTokenScope[],
-  permissions: [] as ApiTokenPermission[],
-  expiresInDays: 90
-});
-/** Scopes whose second-level permissions are shown */
-const expanded = reactive<Record<ApiTokenScope, boolean>>({
-  read: false,
-  write: false,
-  admin: false
-});
-
-/* Constants */
-const expiryOptions = computed(() => [
-  { label: t("tokens.exp7"), value: 7 },
-  { label: t("tokens.exp30"), value: 30 },
-  { label: t("tokens.exp90"), value: 90 },
-  { label: t("tokens.exp365"), value: 365 },
-  { label: t("tokens.exp0"), value: 0 }
-]);
-const scopeOptions = computed(() =>
-  [
-    {
-      value: "read" as ApiTokenScope,
-      description: t("tokens.scopeRead")
-    },
-    {
-      value: "write" as ApiTokenScope,
-      description: t("tokens.scopeWrite")
-    },
-    {
-      value: "admin" as ApiTokenScope,
-      description: t("tokens.scopeAdmin")
-    }
-  ].filter((s) => s.value !== "admin" || isAdmin.value || isSuperadmin.value)
-);
-
-/** Role of the signed-in user: 1 user, 2 admin, 3 superadmin */
-const myRole = computed(() => (isSuperadmin.value ? 3 : isAdmin.value ? 2 : 1));
-const permissionsOf = (scope: ApiTokenScope) =>
-  TOKEN_PERMISSIONS.filter(
-    (p) => p.scope === scope && p.minRole <= myRole.value
-  );
-/** Selected permissions that narrow a scope (explicit ones only add) */
-const narrowing = (scope: ApiTokenScope) =>
-  permissionsOf(scope).filter(
-    (p) => !p.explicit && form.permissions.includes(p.value)
-  ).length;
+const formVisible = ref(false);
+const rotateVisible = ref(false);
+/** Token being edited or rotated; undefined when creating */
+const target = ref<ApiTokenDTO>();
+/** A new value to show once, after creating or rotating */
+const shownToken = ref<string | null>(null);
+const shownTitle = ref("");
 
 /* Helpers */
 const status = (tk: ApiTokenDTO) => {
@@ -109,52 +55,35 @@ const refresh = async () => {
   loading.value = false;
 };
 const openCreate = () => {
-  form.name = "";
-  form.scopes = ["read"];
-  form.permissions = [];
-  expanded.read = expanded.write = expanded.admin = false;
-  form.expiresInDays = 90;
-  nameInvalid.value = false;
-  createdToken.value = null;
-  createVisible.value = true;
+  target.value = undefined;
+  formVisible.value = true;
 };
-const submitCreate = async () => {
-  if (form.name.length === 0) {
-    nameInvalid.value = true;
-    warn(t("tokens.nameRequired"));
-    return;
+const openEdit = (tk: ApiTokenDTO) => {
+  target.value = tk;
+  formVisible.value = true;
+};
+const openRotate = (tk: ApiTokenDTO) => {
+  target.value = tk;
+  rotateVisible.value = true;
+};
+const showToken = (value: string, title: string) => {
+  shownTitle.value = title;
+  shownToken.value = value;
+  refresh();
+};
+const onCreated = (v: string) => showToken(v, t("tokens.createdTitle"));
+const onRotated = (v: string) => showToken(v, t("tokens.rotatedTitle"));
+const onShownVisible = (v: boolean | undefined) => {
+  if (!v) {
+    shownToken.value = null;
   }
-  if (form.scopes.length === 0) {
-    warn(t("tokens.scopeRequired"));
-    return;
-  }
-  creating.value = true;
-  try {
-    const created = await createApiToken({
-      name: form.name,
-      scopes: form.scopes,
-      // Only permissions of selected scopes
-      permissions: form.permissions.filter((v) =>
-        form.scopes.includes(
-          TOKEN_PERMISSIONS.find((p) => p.value === v)!.scope
-        )
-      ),
-      expiresInDays: form.expiresInDays,
-      abort: { timeout: 20000 }
-    });
-    createdToken.value = created.token;
-    refresh();
-  } catch (err: unknown) {
-    error((err as Error).message, t("tokens.createFailed"));
-  }
-  creating.value = false;
 };
 const copyToken = async () => {
-  if (createdToken.value === null) {
+  if (shownToken.value === null) {
     return;
   }
   try {
-    await navigator.clipboard.writeText(createdToken.value);
+    await navigator.clipboard.writeText(shownToken.value);
     success(t("common.copied"));
   } catch {
     warn(t("common.copyFailed"));
@@ -283,6 +212,12 @@ defineExpose({ refresh });
         <span class="num text-ink-muted text-sm whitespace-nowrap">
           {{ fmtDateTime(data.createdAt) }}
         </span>
+        <p
+          v-if="data.rotatedAt"
+          class="flex gap-1 items-center num text-ink-faint text-xs whitespace-nowrap">
+          <i class="pi pi-sync text-[0.625rem]" aria-hidden="true"></i>
+          {{ t("tokens.rotatedAt", { date: fmtDateTime(data.rotatedAt) }) }}
+        </p>
       </template>
     </Column>
     <Column
@@ -324,32 +259,48 @@ defineExpose({ refresh });
     <Column :pt="{ bodyCell: { class: 'w-0' } }">
       <template #body="{ data }">
         <div class="flex justify-end">
-          <OperationButton
-            v-if="!data.revoked"
-            icon="pi-trash"
-            severity="danger"
-            :label="t('tokens.revoke')"
-            @click="tryRevoke(data)" />
+          <template v-if="!data.revoked">
+            <OperationButton
+              icon="pi-pencil"
+              :label="t('tokens.edit')"
+              @click="openEdit(data)" />
+            <OperationButton
+              icon="pi-sync"
+              :label="t('tokens.rotate')"
+              @click="openRotate(data)" />
+            <OperationButton
+              icon="pi-trash"
+              severity="danger"
+              :label="t('tokens.revoke')"
+              @click="tryRevoke(data)" />
+          </template>
         </div>
       </template>
     </Column>
   </AsyncDataTable>
 
+  <ApiTokenFormDlg
+    v-model:visible="formVisible"
+    :token="target"
+    @created="onCreated"
+    @saved="refresh" />
+  <RotateApiTokenDlg
+    v-model:visible="rotateVisible"
+    :token="target"
+    @rotated="onRotated" />
+
+  <!-- A new token value, shown once -->
   <GlassDialog
-    v-model:visible="createVisible"
-    :width="createdToken !== null ? '40rem' : '36rem'"
-    :closable="!creating"
-    :icon="createdToken !== null ? 'pi-check-circle' : 'pi-key'"
-    :subtitle="createdToken !== null ? undefined : t('tokens.dlgSubtitle')"
-    :title="
-      createdToken !== null ? t('tokens.createdTitle') : t('tokens.dlgTitle')
-    ">
-    <!-- Created: show the token once -->
-    <div v-if="createdToken !== null" class="flex flex-col gap-3">
+    :visible="shownToken !== null"
+    icon="pi-check-circle"
+    width="40rem"
+    :title="shownTitle"
+    @update:visible="onShownVisible">
+    <div class="flex flex-col gap-3">
       <div class="flex gap-2 items-center p-1.5 well">
         <code
           class="flex-1 font-code min-w-0 overflow-x-auto px-2 py-1.5 select-all text-ink text-sm whitespace-nowrap">
-          {{ createdToken }}
+          {{ shownToken }}
         </code>
         <Button
           class="shrink-0"
@@ -363,141 +314,8 @@ defineExpose({ refresh });
         {{ t("tokens.createdNotice") }}
       </p>
     </div>
-
-    <!-- Create form -->
-    <form
-      v-else
-      id="api-token-form"
-      class="flex flex-col gap-5"
-      @submit.prevent="submitCreate">
-      <Field for="api-token-name" required :label="t('tokens.name')">
-        <InputText
-          id="api-token-name"
-          v-model.trim="form.name"
-          maxlength="100"
-          :disabled="creating"
-          :invalid="nameInvalid"
-          :placeholder="t('tokens.namePlaceholder')"
-          autofocus
-          @input="nameInvalid = false" />
-      </Field>
-      <fieldset class="form-section">
-        <legend>{{ t("tokens.scopes") }}</legend>
-        <div class="flex flex-col gap-2">
-          <div
-            v-for="opt in scopeOptions"
-            :key="opt.value"
-            class="scope-card"
-            :class="{ on: form.scopes.includes(opt.value) }">
-            <div class="flex gap-3 items-center">
-              <Checkbox
-                v-model="form.scopes"
-                :disabled="creating"
-                :input-id="`api-token-scope-${opt.value}`"
-                :value="opt.value" />
-              <label
-                class="cursor-pointer flex flex-1 flex-col min-w-0"
-                :for="`api-token-scope-${opt.value}`">
-                <code class="font-code font-semibold text-ink text-sm">{{
-                  opt.value
-                }}</code>
-                <span class="text-ink-muted text-xs">{{
-                  opt.description
-                }}</span>
-              </label>
-              <Button
-                v-if="form.scopes.includes(opt.value)"
-                class="shrink-0"
-                severity="secondary"
-                size="small"
-                variant="text"
-                :aria-controls="`api-token-perms-${opt.value}`"
-                :aria-expanded="expanded[opt.value]"
-                :icon="
-                  expanded[opt.value] ? 'pi pi-chevron-up' : 'pi pi-sliders-h'
-                "
-                :label="
-                  narrowing(opt.value) === 0
-                    ? t('tokens.scopeAll')
-                    : t('tokens.scopeSome', { n: narrowing(opt.value) })
-                "
-                @click="expanded[opt.value] = !expanded[opt.value]"></Button>
-            </div>
-            <div
-              v-if="form.scopes.includes(opt.value) && expanded[opt.value]"
-              :id="`api-token-perms-${opt.value}`"
-              class="perm-list">
-              <p class="text-ink-muted text-xs">
-                {{ t("tokens.permHint") }}
-              </p>
-              <label
-                v-for="p in permissionsOf(opt.value)"
-                :key="p.value"
-                class="perm-opt"
-                :class="{ key: p.explicit }"
-                :for="`api-token-perm-${p.value}`">
-                <Checkbox
-                  v-model="form.permissions"
-                  :disabled="creating"
-                  :input-id="`api-token-perm-${p.value}`"
-                  :value="p.value" />
-                <span class="flex flex-col min-w-0">
-                  <span class="flex flex-wrap gap-x-2 items-baseline">
-                    <span class="font-medium text-ink text-sm">{{
-                      t(`tokens.perm.${permissionKey(p.value)}`)
-                    }}</span>
-                    <code class="font-code text-ink-faint text-[0.6875rem]">{{
-                      p.value
-                    }}</code>
-                  </span>
-                  <span class="text-ink-muted text-xs">{{
-                    t(`tokens.permDesc.${permissionKey(p.value)}`)
-                  }}</span>
-                  <span
-                    v-if="p.explicit"
-                    class="flex gap-1 items-center mt-0.5 text-warn text-xs">
-                    <i
-                      class="pi pi-lock text-[0.625rem]"
-                      aria-hidden="true"></i>
-                    {{ t("tokens.explicitHint") }}
-                  </span>
-                </span>
-              </label>
-            </div>
-          </div>
-        </div>
-      </fieldset>
-      <Field for="api-token-expiry" :label="t('tokens.expiration')">
-        <Select
-          v-model="form.expiresInDays"
-          label-id="api-token-expiry"
-          option-label="label"
-          option-value="value"
-          :disabled="creating"
-          :options="expiryOptions" />
-      </Field>
-    </form>
-
     <template #footer>
-      <template v-if="createdToken !== null">
-        <Button
-          :label="t('common.done')"
-          @click="createVisible = false"></Button>
-      </template>
-      <template v-else>
-        <Button
-          severity="secondary"
-          variant="text"
-          :disabled="creating"
-          :label="t('common.cancel')"
-          @click="createVisible = false"></Button>
-        <Button
-          form="api-token-form"
-          icon="pi pi-key"
-          type="submit"
-          :label="t('tokens.create')"
-          :loading="creating"></Button>
-      </template>
+      <Button :label="t('common.done')" @click="shownToken = null"></Button>
     </template>
   </GlassDialog>
 </template>
@@ -505,56 +323,5 @@ defineExpose({ refresh });
 <style scoped>
 :deep(.row-muted) td {
   opacity: 0.55;
-}
-.scope-card {
-  display: flex;
-  flex-direction: column;
-  gap: 0.625rem;
-  padding: 0.625rem 0.875rem;
-  border-radius: 14px;
-  border: 1px solid var(--hairline);
-  background: var(--well);
-  cursor: pointer;
-  transition:
-    border-color var(--dur-fast) ease,
-    background-color var(--dur-fast) ease;
-}
-.perm-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  padding: 0.625rem 0 0.125rem 2.25rem;
-  border-top: 1px solid var(--hairline);
-}
-.perm-opt {
-  display: flex;
-  gap: 0.625rem;
-  align-items: flex-start;
-  padding: 0.375rem 0.5rem;
-  border-radius: 10px;
-  cursor: pointer;
-}
-.perm-opt:hover {
-  background: color-mix(in srgb, var(--accent-soft), transparent 40%);
-}
-.perm-opt:focus-within {
-  outline: 2px solid var(--accent);
-  outline-offset: 1px;
-}
-.perm-opt.key {
-  background: color-mix(
-    in srgb,
-    var(--warn-soft, var(--well)),
-    transparent 30%
-  );
-}
-@media (max-width: 30rem) {
-  .perm-list {
-    padding-left: 0.25rem;
-  }
-}
-.scope-card.on {
-  border-color: color-mix(in srgb, var(--accent) 55%, transparent);
-  background: var(--accent-soft);
 }
 </style>

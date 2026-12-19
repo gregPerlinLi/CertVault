@@ -56,6 +56,8 @@ public enum AuditAction {
 
     // API tokens
     TOKEN_CREATE(TOKEN, SENSITIVE),
+    TOKEN_UPDATE(TOKEN, SENSITIVE),
+    TOKEN_ROTATE(TOKEN, SENSITIVE),
     TOKEN_REVOKE(TOKEN, SENSITIVE),
 
     // Audit log itself

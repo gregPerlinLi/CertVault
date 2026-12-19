@@ -65,6 +65,12 @@ public class ApiToken implements Serializable {
     @TableField("created_at")
     private LocalDateTime createdAt;
 
+    /**
+     * Last rotation of the token value, null when never rotated
+     */
+    @TableField("rotated_at")
+    private LocalDateTime rotatedAt;
+
     @TableField("revoked")
     private Boolean revoked;
 }

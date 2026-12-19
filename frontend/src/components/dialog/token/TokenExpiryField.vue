@@ -1,0 +1,106 @@
+<script setup lang="ts">
+// Lifetime of an API token: a preset number of days, never, or an exact date and time
+export interface TokenExpiry {
+  /** Days from now, 0 for never; ignored when custom */
+  days: number;
+  /** Exact expiry, used when custom */
+  at: Date | null;
+  custom: boolean;
+}
+
+const model = defineModel<TokenExpiry>({ required: true });
+const {
+  inputId,
+  disabled = false,
+  keepOption = false,
+  keepLabel
+} = defineProps<{
+  inputId: string;
+  disabled?: boolean;
+  /** Offer an option meaning "no change" (days = -1) */
+  keepOption?: boolean;
+  keepLabel?: string;
+}>();
+
+/* Services */
+const { t, fmtDateTime } = useI18n();
+
+/** The server allows up to 3650 days */
+const MAX_DAYS = 3650;
+const CUSTOM = -2;
+
+/* Computed */
+const options = computed(() => [
+  ...(keepOption
+    ? [{ label: keepLabel ?? t("tokens.expKeep"), value: -1 }]
+    : []),
+  { label: t("tokens.exp7"), value: 7 },
+  { label: t("tokens.exp30"), value: 30 },
+  { label: t("tokens.exp90"), value: 90 },
+  { label: t("tokens.exp365"), value: 365 },
+  { label: t("tokens.exp0"), value: 0 },
+  { label: t("tokens.expCustom"), value: CUSTOM }
+]);
+const selected = computed({
+  get: () => (model.value.custom ? CUSTOM : model.value.days),
+  set: (v: number) => {
+    if (v === CUSTOM) {
+      model.value = {
+        days: model.value.days,
+        // A sensible starting point: 30 days ahead, on the hour
+        at:
+          model.value.at ??
+          new Date(
+            Math.ceil((Date.now() + 30 * 86_400_000) / 3_600_000) * 3_600_000
+          ),
+        custom: true
+      };
+    } else {
+      model.value = { days: v, at: model.value.at, custom: false };
+    }
+  }
+});
+const minDate = computed(() => new Date(Date.now() + 60_000));
+const maxDate = computed(() => new Date(Date.now() + MAX_DAYS * 86_400_000));
+/** What the selection means, e.g. "Expires 2027-03-19 10:00" */
+const preview = computed(() => {
+  const v = model.value;
+  if (v.custom) {
+    return v.at ? t("tokens.expiresOn", { date: fmtDateTime(v.at) }) : "";
+  }
+  if (v.days < 0) {
+    return "";
+  }
+  return v.days === 0
+    ? t("tokens.neverExpires")
+    : t("tokens.expiresOn", {
+        date: fmtDateTime(new Date(Date.now() + v.days * 86_400_000))
+      });
+});
+</script>
+
+<template>
+  <div class="flex flex-col gap-2">
+    <Select
+      v-model="selected"
+      option-label="label"
+      option-value="value"
+      :disabled="disabled"
+      :label-id="inputId"
+      :options="options" />
+    <DatePicker
+      v-if="model.custom"
+      v-model="model.at"
+      class="w-full"
+      date-format="yy-mm-dd"
+      hour-format="24"
+      :aria-label="t('tokens.expCustomLabel')"
+      :disabled="disabled"
+      :input-id="`${inputId}-at`"
+      :max-date="maxDate"
+      :min-date="minDate"
+      show-icon
+      show-time />
+    <p v-if="preview" class="num text-ink-muted text-xs">{{ preview }}</p>
+  </div>
+</template>

@@ -8,6 +8,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    ApiTokenFormDlg: typeof import('./src/components/dialog/token/ApiTokenFormDlg.vue')['default']
     ApiTokenTbl: typeof import('./src/components/table/ApiTokenTbl.vue')['default']
     AppHeader: typeof import('./src/components/AppHeader.vue')['default']
     AppleProfilePanel: typeof import('./src/components/ui/AppleProfilePanel.vue')['default']
@@ -58,6 +59,7 @@ declare module 'vue' {
     RenewCertDlg: typeof import('./src/components/dialog/cert/RenewCertDlg.vue')['default']
     ReqNewCertDlg: typeof import('./src/components/dialog/cert/ReqNewCertDlg.vue')['default']
     RevokeCertDlg: typeof import('./src/components/dialog/cert/RevokeCertDlg.vue')['default']
+    RotateApiTokenDlg: typeof import('./src/components/dialog/token/RotateApiTokenDlg.vue')['default']
     RouterLink: typeof import('vue-router')['RouterLink']
     RouterView: typeof import('vue-router')['RouterView']
     Select: typeof import('primevue/select')['default']
@@ -74,6 +76,7 @@ declare module 'vue' {
     Textarea: typeof import('primevue/textarea')['default']
     Toast: typeof import('primevue/toast')['default']
     ToggleSwitch: typeof import('primevue/toggleswitch')['default']
+    TokenExpiryField: typeof import('./src/components/dialog/token/TokenExpiryField.vue')['default']
     TokenScopePills: typeof import('./src/components/ui/TokenScopePills.vue')['default']
     TrustConstellation: typeof import('./src/components/dashboard/TrustConstellation.vue')['default']
     UpdUsrPasswdDlg: typeof import('./src/components/dialog/user/UpdUsrPasswdDlg.vue')['default']

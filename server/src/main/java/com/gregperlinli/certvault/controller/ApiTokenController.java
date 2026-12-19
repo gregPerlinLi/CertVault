@@ -1,5 +1,7 @@
 package com.gregperlinli.certvault.controller;
 
+import com.gregperlinli.certvault.domain.dto.RotateApiTokenDTO;
+import com.gregperlinli.certvault.domain.dto.UpdateApiTokenDTO;
 import com.gregperlinli.certvault.audit.AuditAction;
 import com.gregperlinli.certvault.audit.AuditTargetType;
 import com.gregperlinli.certvault.audit.Audited;
@@ -98,12 +100,55 @@ public class ApiTokenController {
     )
     @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
     @Audited(value = AuditAction.TOKEN_CREATE, type = AuditTargetType.TOKEN, targetAfter = "#result.data?.info?.uuid",
-            detail = {"name=#dto.name", "scopes=#dto.scopes", "permissions=#dto.permissions", "expiresInDays=#dto.expiresInDays"})
+            detail = {"name=#dto.name", "scopes=#dto.scopes", "permissions=#dto.permissions",
+                    "expiresAt=#result.data?.info?.expiresAt"})
     @PostMapping(value = "/user/token")
     public ResultVO<CreatedApiTokenDTO> createToken(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Token request")
                                                     @RequestBody CreateApiTokenDTO dto) {
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
                 apiTokenService.createToken(SecurityUtils.currentUsername(), dto));
+    }
+
+    @Operation(summary = "Update API Token",
+            description = "Change the name, scopes, permissions or expiry of an API token of the current user. Omitted "
+                    + "fields are kept; scopes and permissions are replaced together. The token value does not change. "
+                    + "Revoked tokens cannot be changed.")
+    @DoesNotExistApiResponse
+    @SuccessApiResponse
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
+    @Audited(value = AuditAction.TOKEN_UPDATE, type = AuditTargetType.TOKEN, target = "#uuid",
+            detail = {"name=#dto.name", "scopes=#dto.scopes", "permissions=#dto.permissions",
+                    "expiresAt=#result.data?.expiresAt"})
+    @PatchMapping(value = "/user/token/{uuid}")
+    public ResultVO<ApiTokenDTO> updateToken(@Parameter(name = "uuid", description = "Token UUID")
+                                             @PathVariable("uuid") String uuid,
+                                             @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Changes")
+                                             @RequestBody UpdateApiTokenDTO dto) {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
+                apiTokenService.updateToken(SecurityUtils.currentUsername(), uuid, dto));
+    }
+
+    @Operation(summary = "Rotate API Token",
+            description = "Replace the value of an API token of the current user. The old value stops working at once; "
+                    + "the new one is only returned in this response. The expiry is reset to the token's lifetime "
+                    + "counted from now (never-expiring tokens stay so), unless expiresAt or expiresInDays is given. "
+                    + "Expired tokens can be rotated; revoked tokens cannot.",
+            responses = @ApiResponse(
+                    responseCode = "200",
+                    description = "Rotated",
+                    content = @Content(schema = @Schema(implementation = ResultVO.CreatedApiTokenResult.class))
+            ))
+    @DoesNotExistApiResponse
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
+    @Audited(value = AuditAction.TOKEN_ROTATE, type = AuditTargetType.TOKEN, target = "#uuid",
+            detail = {"expiresAt=#result.data?.info?.expiresAt"})
+    @PostMapping(value = "/user/token/{uuid}/rotate")
+    public ResultVO<CreatedApiTokenDTO> rotateToken(@Parameter(name = "uuid", description = "Token UUID")
+                                                    @PathVariable("uuid") String uuid,
+                                                    @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Optional new lifetime", required = false)
+                                                    @RequestBody(required = false) RotateApiTokenDTO dto) {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
+                apiTokenService.rotateToken(SecurityUtils.currentUsername(), uuid, dto));
     }
 
     @Operation(summary = "Revoke API Token", description = "Revoke an API token of the current user")

@@ -811,6 +811,28 @@ const en = {
     empty: "No sessions."
   },
   tokens: {
+    edit: "Edit",
+    editTitle: "Edit API token",
+    editNote:
+      "The token value stays the same, so nothing using it needs updating. New permissions apply at once.",
+    editExpiryHint: "Extend or shorten the lifetime, counted from now.",
+    saved: "Token updated",
+    saveFailed: "Failed to update token",
+    rotate: "Rotate",
+    rotateTitle: "Rotate API token",
+    rotateNote:
+      "A new token value is generated and the old one stops working immediately; update anything that uses it. The name and permissions stay the same.",
+    rotateReset: "The lifetime restarts with its original duration",
+    rotatedTitle: "Token rotated",
+    rotateFailed: "Failed to rotate token",
+    rotatedAt: "Rotated {date}",
+    expKeep: "Keep the current expiry",
+    expReset: "Reset to the original lifetime",
+    expCustom: "Custom date and time…",
+    expCustomLabel: "Expiry time",
+    expCustomRequired: "Choose an expiry time",
+    expiresOn: "Expires {date}",
+    neverExpires: "Never expires",
     scopeAll: "All",
     scopeSome: "{n} selected",
     listSep: ", ",
@@ -1152,6 +1174,8 @@ const en = {
       SESSION_REVOKE: "Ended session",
       SESSION_REVOKE_ALL: "Signed out everywhere",
       TOKEN_CREATE: "Created API token",
+      TOKEN_UPDATE: "Updated API token",
+      TOKEN_ROTATE: "Rotated API token",
       TOKEN_REVOKE: "Revoked API token",
       AUDIT_EXPORT: "Exported audit log"
     }
