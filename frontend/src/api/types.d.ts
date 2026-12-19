@@ -238,6 +238,8 @@ export interface ApiTokenDTO {
   expiresAt: string | null;
   lastUsedAt: string | null;
   createdAt: string;
+  /** Last rotation of the value, null when never rotated */
+  rotatedAt: string | null;
   revoked: boolean;
 }
 
@@ -310,6 +312,8 @@ export type AuditAction =
   | "SESSION_REVOKE"
   | "SESSION_REVOKE_ALL"
   | "TOKEN_CREATE"
+  | "TOKEN_UPDATE"
+  | "TOKEN_ROTATE"
   | "TOKEN_REVOKE"
   | "AUDIT_EXPORT";
 

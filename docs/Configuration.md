@@ -107,6 +107,14 @@ API tokens have two levels of permissions:
 
 Private key exports (`ssl:privkey`, `ca:privkey`) are never included in a whole scope: they must be selected explicitly, and they only add to the token without narrowing it. Once a token is narrowed, APIs not covered by any permission are refused. A denied request returns 403 naming the missing permission. `GET /api/v1/user/token/permissions` lists the permissions. Tokens created before 3.5.0 have no permissions and keep their behaviour, except that exporting private keys now needs a new token with `ssl:privkey` or `ca:privkey`.
 
+Tokens can be changed after they are created, from *Account → Security* or the API (both need an interactive login, not an API token):
+
+- **Expiry**: 7, 30 or 90 days, 1 year, never, or an exact date and time (`expiresAt`, at most 3650 days ahead).
+- **Edit** (`PATCH /api/v1/user/token/{uuid}`): name, scopes and permissions, and expiry. The value stays the same, and new permissions apply to the next request.
+- **Rotate** (`POST /api/v1/user/token/{uuid}/rotate`): a new value, shown once; the old one stops working immediately. Name and permissions are kept, and the expiry restarts with the token's original duration unless a new one is chosen. Expired tokens can be rotated back into use; revoked tokens cannot be edited or rotated.
+
+Edits and rotations are audited as `TOKEN_UPDATE` and `TOKEN_ROTATE`.
+
 | Parameter                              | Type     | Required | Default      | Environment Variable             | Description                                                                                   |
 |----------------------------------------|----------|----------|--------------|----------------------------------|-----------------------------------------------------------------------------------------------|
 | `auth.jwt.private-key`                 | PEM      | Recommended | None      | `AUTH_JWT_PRIVATE_KEY`           | RSA private key that signs access tokens: PEM (PKCS#1 or PKCS#8), Base64 of a PEM file, or Base64 DER |

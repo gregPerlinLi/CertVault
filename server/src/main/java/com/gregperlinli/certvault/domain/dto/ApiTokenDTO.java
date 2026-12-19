@@ -52,6 +52,9 @@ public class ApiTokenDTO {
     @Schema(name = "createdAt", description = "Created time", type = "date-time")
     private LocalDateTime createdAt;
 
+    @Schema(name = "rotatedAt", description = "Last rotation of the token value, null when never rotated", type = "date-time", nullable = true)
+    private LocalDateTime rotatedAt;
+
     @Schema(name = "revoked", description = "Whether the token is revoked", type = "boolean")
     private Boolean revoked;
 
@@ -65,6 +68,7 @@ public class ApiTokenDTO {
         this.expiresAt = token.getExpiresAt();
         this.lastUsedAt = token.getLastUsedAt();
         this.createdAt = token.getCreatedAt();
+        this.rotatedAt = token.getRotatedAt();
         this.revoked = token.getRevoked();
     }
 }
