@@ -80,27 +80,46 @@ const preview = computed(() => {
 </script>
 
 <template>
-  <div class="flex flex-col gap-2">
+  <div class="flex flex-col">
     <Select
       v-model="selected"
+      class="mb-2"
       option-label="label"
       option-value="value"
       :disabled="disabled"
       :label-id="inputId"
       :options="options" />
-    <DatePicker
-      v-if="model.custom"
-      v-model="model.at"
-      class="w-full"
-      date-format="yy-mm-dd"
-      hour-format="24"
-      :aria-label="t('tokens.expCustomLabel')"
-      :disabled="disabled"
-      :input-id="`${inputId}-at`"
-      :max-date="maxDate"
-      :min-date="minDate"
-      show-icon
-      show-time />
-    <p v-if="preview" class="num text-ink-muted text-xs">{{ preview }}</p>
+    <Collapse :open="model.custom">
+      <div class="pb-2">
+        <DatePicker
+          v-model="model.at"
+          class="w-full"
+          date-format="yy-mm-dd"
+          hour-format="24"
+          :aria-label="t('tokens.expCustomLabel')"
+          :disabled="disabled"
+          :input-id="`${inputId}-at`"
+          :max-date="maxDate"
+          :min-date="minDate"
+          show-icon
+          show-time />
+      </div>
+    </Collapse>
+    <Transition mode="out-in" name="preview">
+      <p v-if="preview" :key="preview" class="num text-ink-muted text-xs">
+        {{ preview }}
+      </p>
+    </Transition>
   </div>
 </template>
+
+<style scoped>
+.preview-enter-active,
+.preview-leave-active {
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+.preview-enter-from,
+.preview-leave-to {
+  opacity: 0;
+}
+</style>

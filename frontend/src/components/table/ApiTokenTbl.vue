@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from "vue";
 import type { ApiTokenDTO } from "@/api/types";
 import { getApiTokens, revokeApiToken } from "@/api/user/token";
 import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
 const AsyncDataTable = useAsyncDataTable();
+const refTable = useTemplateRef<ComponentPublicInstance>("table");
 
 /* Services */
 const confirm = useConfirm();
@@ -23,6 +25,15 @@ const target = ref<ApiTokenDTO>();
 const shownToken = ref<string | null>(null);
 const shownTitle = ref("");
 
+/* Rows settle in after loading; changed rows (edit, rotate) fade in again */
+usePageMotion({
+  target: () => refTable.value?.$el,
+  first: () => 0,
+  rows: () => 50,
+  data: () => data.value,
+  loading: () => loading.value
+});
+
 /* Helpers */
 const status = (tk: ApiTokenDTO) => {
   if (tk.revoked) {
@@ -37,7 +48,6 @@ const status = (tk: ApiTokenDTO) => {
 /* Actions */
 const refresh = async () => {
   loading.value = true;
-  data.value = [];
   try {
     const page = await getApiTokens({
       page: 1,
@@ -116,6 +126,7 @@ defineExpose({ refresh });
 
 <template>
   <AsyncDataTable
+    ref="table"
     data-key="uuid"
     :loading="loading"
     :row-class="(d: ApiTokenDTO) => (d.revoked ? 'row-muted' : '')"
@@ -296,7 +307,7 @@ defineExpose({ refresh });
     width="40rem"
     :title="shownTitle"
     @update:visible="onShownVisible">
-    <div class="flex flex-col gap-3">
+    <div class="flex flex-col gap-3 token-reveal">
       <div class="flex gap-2 items-center p-1.5 well">
         <code
           class="flex-1 font-code min-w-0 overflow-x-auto px-2 py-1.5 select-all text-ink text-sm whitespace-nowrap">
@@ -321,6 +332,29 @@ defineExpose({ refresh });
 </template>
 
 <style scoped>
+/* The new value draws the eye once: it slides in and the field glows briefly */
+.token-reveal .well {
+  animation:
+    reveal var(--dur) var(--ease-out) both,
+    glow 1.4s var(--ease-out) 0.15s both;
+}
+.token-reveal > p {
+  animation: reveal var(--dur) var(--ease-out) 80ms both;
+}
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes glow {
+  from {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
 :deep(.row-muted) td {
   opacity: 0.55;
 }

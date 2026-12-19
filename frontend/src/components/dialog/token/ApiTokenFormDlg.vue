@@ -207,65 +207,71 @@ watch(visible, (open) => {
                   opt.description
                 }}</span>
               </label>
-              <Button
-                v-if="form.scopes.includes(opt.value)"
-                class="shrink-0"
-                severity="secondary"
-                size="small"
-                variant="text"
+              <button
+                class="perm-toggle"
+                type="button"
                 :aria-controls="`api-token-perms-${opt.value}`"
                 :aria-expanded="expanded[opt.value]"
-                :icon="
-                  expanded[opt.value] ? 'pi pi-chevron-up' : 'pi pi-sliders-h'
-                "
-                :label="
-                  narrowing(opt.value) === 0
-                    ? t('tokens.scopeAll')
-                    : t('tokens.scopeSome', { n: narrowing(opt.value) })
-                "
-                @click="expanded[opt.value] = !expanded[opt.value]"></Button>
-            </div>
-            <div
-              v-if="form.scopes.includes(opt.value) && expanded[opt.value]"
-              :id="`api-token-perms-${opt.value}`"
-              class="perm-list">
-              <p class="text-ink-muted text-xs">
-                {{ t("tokens.permHint") }}
-              </p>
-              <label
-                v-for="p in permissionsOf(opt.value)"
-                :key="p.value"
-                class="perm-opt"
-                :class="{ key: p.explicit }"
-                :for="`api-token-perm-${p.value}`">
-                <Checkbox
-                  v-model="form.permissions"
-                  :disabled="busy"
-                  :input-id="`api-token-perm-${p.value}`"
-                  :value="p.value" />
-                <span class="flex flex-col min-w-0">
-                  <span class="flex flex-wrap gap-x-2 items-baseline">
-                    <span class="font-medium text-ink text-sm">{{
-                      t(`tokens.perm.${permissionKey(p.value)}`)
-                    }}</span>
-                    <code class="font-code text-ink-faint text-[0.6875rem]">{{
-                      p.value
-                    }}</code>
-                  </span>
-                  <span class="text-ink-muted text-xs">{{
-                    t(`tokens.permDesc.${permissionKey(p.value)}`)
+                :data-open="expanded[opt.value] || undefined"
+                :data-shown="form.scopes.includes(opt.value) || undefined"
+                :disabled="busy || !form.scopes.includes(opt.value)"
+                :tabindex="form.scopes.includes(opt.value) ? 0 : -1"
+                @click="expanded[opt.value] = !expanded[opt.value]">
+                <Transition mode="out-in" name="count">
+                  <span :key="narrowing(opt.value)">{{
+                    narrowing(opt.value) === 0
+                      ? t("tokens.scopeAll")
+                      : t("tokens.scopeSome", { n: narrowing(opt.value) })
                   }}</span>
-                  <span
-                    v-if="p.explicit"
-                    class="flex gap-1 items-center mt-0.5 text-warn text-xs">
-                    <i
-                      class="pi pi-lock text-[0.625rem]"
-                      aria-hidden="true"></i>
-                    {{ t("tokens.explicitHint") }}
-                  </span>
-                </span>
-              </label>
+                </Transition>
+                <i
+                  class="perm-chevron pi pi-chevron-down"
+                  aria-hidden="true"></i>
+              </button>
             </div>
+            <Collapse
+              :id="`api-token-perms-${opt.value}`"
+              :open="form.scopes.includes(opt.value) && expanded[opt.value]">
+              <div class="perm-list">
+                <p class="text-ink-muted text-xs">
+                  {{ t("tokens.permHint") }}
+                </p>
+                <label
+                  v-for="(p, i) in permissionsOf(opt.value)"
+                  :key="p.value"
+                  class="perm-opt"
+                  :style="{ '--i': i }"
+                  :class="{ key: p.explicit }"
+                  :for="`api-token-perm-${p.value}`">
+                  <Checkbox
+                    v-model="form.permissions"
+                    :disabled="busy"
+                    :input-id="`api-token-perm-${p.value}`"
+                    :value="p.value" />
+                  <span class="flex flex-col min-w-0">
+                    <span class="flex flex-wrap gap-x-2 items-baseline">
+                      <span class="font-medium text-ink text-sm">{{
+                        t(`tokens.perm.${permissionKey(p.value)}`)
+                      }}</span>
+                      <code class="font-code text-ink-faint text-[0.6875rem]">{{
+                        p.value
+                      }}</code>
+                    </span>
+                    <span class="text-ink-muted text-xs">{{
+                      t(`tokens.permDesc.${permissionKey(p.value)}`)
+                    }}</span>
+                    <span
+                      v-if="p.explicit"
+                      class="flex gap-1 items-center mt-0.5 text-warn text-xs">
+                      <i
+                        class="pi pi-lock text-[0.625rem]"
+                        aria-hidden="true"></i>
+                      {{ t("tokens.explicitHint") }}
+                    </span>
+                  </span>
+                </label>
+              </div>
+            </Collapse>
           </div>
         </div>
       </fieldset>
@@ -306,22 +312,98 @@ watch(visible, (open) => {
 .scope-card {
   display: flex;
   flex-direction: column;
-  gap: 0.625rem;
   padding: 0.625rem 0.875rem;
   border-radius: 14px;
   border: 1px solid var(--hairline);
   background: var(--well);
-  cursor: pointer;
   transition:
-    border-color var(--dur-fast) ease,
-    background-color var(--dur-fast) ease;
+    border-color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out),
+    box-shadow var(--dur) var(--ease-out);
 }
+/* Spacing lives inside the collapsing area, so nothing jumps when it opens or closes */
 .perm-list {
   display: flex;
   flex-direction: column;
   gap: 0.375rem;
+  margin-top: 0.625rem;
   padding: 0.625rem 0 0.125rem 2.25rem;
   border-top: 1px solid var(--hairline);
+}
+
+/* Toggle: fades in when its scope is selected, the chevron turns when open */
+.perm-toggle {
+  display: inline-flex;
+  flex-shrink: 0;
+  gap: 0.375rem;
+  align-items: center;
+  min-height: 2rem;
+  padding: 0.25rem 0.625rem;
+  border-radius: 999px;
+  font-size: 0.8125rem;
+  color: var(--ink-muted);
+  opacity: 0;
+  transform: translateX(6px);
+  pointer-events: none;
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur) var(--ease-out),
+    background-color var(--dur-fast) ease,
+    color var(--dur-fast) ease;
+}
+.perm-toggle[data-shown] {
+  opacity: 1;
+  transform: none;
+  pointer-events: auto;
+}
+.perm-toggle:hover:not(:disabled) {
+  color: var(--ink);
+  background: color-mix(in srgb, var(--accent-soft), transparent 20%);
+}
+.perm-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.perm-toggle[data-open] {
+  color: var(--accent);
+}
+.perm-chevron {
+  font-size: 0.6875rem;
+  transition: transform var(--dur) var(--ease-out);
+}
+.perm-toggle[data-open] .perm-chevron {
+  transform: rotate(180deg);
+}
+/* The "All / N selected" label swaps with a short vertical slide */
+.count-enter-active,
+.count-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.count-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.count-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* Permission rows settle in one after another when the list opens */
+.perm-opt {
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out),
+    background-color var(--dur-fast) ease;
+}
+.disclosure:not([data-open]) .perm-opt {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.disclosure[data-open] .perm-opt {
+  transition-delay:
+    calc(var(--i, 0) * 25ms + 60ms), calc(var(--i, 0) * 25ms + 60ms), 0ms;
 }
 .perm-opt {
   display: flex;
