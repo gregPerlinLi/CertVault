@@ -26,13 +26,12 @@ const { t } = useI18n();
         :aria-describedby="`${inputId}-desc`"
         :input-id="inputId" />
     </div>
-    <p
-      v-if="model"
-      class="flex gap-2 items-start mt-2 text-warn text-xs"
-      role="note">
-      <i class="mt-0.5 pi pi-exclamation-triangle" aria-hidden="true"></i>
-      {{ t("pfxCompat.warn") }}
-    </p>
+    <Collapse :open="model">
+      <p class="flex gap-2 items-start pt-2 text-warn text-xs" role="note">
+        <i class="mt-0.5 pi pi-exclamation-triangle" aria-hidden="true"></i>
+        {{ t("pfxCompat.warn") }}
+      </p>
+    </Collapse>
   </div>
 </template>
 

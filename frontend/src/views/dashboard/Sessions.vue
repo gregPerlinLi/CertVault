@@ -34,6 +34,9 @@ const sessGuard = useAsyncGuard();
 const tokGuard = useAsyncGuard();
 
 /* Sessions */
+/** Row action in progress, "<action>:<id>" */
+const busyRow = ref<string | null>(null);
+
 const sess = reactive({
   data: [] as LoginRecordDTO[],
   total: 0,
@@ -91,6 +94,7 @@ const trySignOut = (rec: LoginRecordDTO) =>
     rejectProps: { severity: "secondary" },
     accept: async () => {
       const msg = info(t("sessionsAdmin.signOutProgress"));
+      busyRow.value = `user:${rec.uuid}`;
       try {
         await forceLogoutUsr({ username: rec.username });
         success(t("sessionsAdmin.signOutDone"));
@@ -98,7 +102,8 @@ const trySignOut = (rec: LoginRecordDTO) =>
         error((err as Error).message, t("sessionsAdmin.signOutFailed"));
       }
       remove(msg);
-      refreshSess();
+      await refreshSess();
+      busyRow.value = null;
     }
   });
 
@@ -112,6 +117,7 @@ const tryEndSession = (rec: LoginRecordDTO) =>
     rejectProps: { severity: "secondary" },
     accept: async () => {
       const msg = info(t("sessionsAdmin.signOutProgress"));
+      busyRow.value = `session:${rec.uuid}`;
       try {
         await forceLogoutAnySession({ uuid: rec.uuid });
         success(t("sessionsAdmin.endSessionDone"));
@@ -119,7 +125,8 @@ const tryEndSession = (rec: LoginRecordDTO) =>
         error((err as Error).message, t("sessionsAdmin.signOutFailed"));
       }
       remove(msg);
-      refreshSess();
+      await refreshSess();
+      busyRow.value = null;
     }
   });
 
@@ -188,6 +195,7 @@ const tryRevoke = (tk: ApiTokenDTO) =>
     rejectProps: { severity: "secondary" },
     accept: async () => {
       const msg = info(t("tokens.revokeProgress"));
+      busyRow.value = `token:${tk.uuid}`;
       try {
         await revokeAnyApiToken({ uuid: tk.uuid });
         success(t("tokens.revokeDone"));
@@ -195,7 +203,8 @@ const tryRevoke = (tk: ApiTokenDTO) =>
         error((err as Error).message, t("tokens.revokeFailed"));
       }
       remove(msg);
-      refreshTok();
+      await refreshTok();
+      busyRow.value = null;
     }
   });
 
@@ -230,6 +239,7 @@ onMounted(() => {
       :padded="false"
       :title="t('sessionsAdmin.sessionsTitle')">
       <AsyncDataTable
+        class="reveal"
         v-model:first="sess.first"
         ref="sess-table"
         v-model:rows="sess.rows"
@@ -258,7 +268,11 @@ onMounted(() => {
               :loading="sess.loading"
               @click="refreshSess"></Button>
             <p class="mr-auto text-ink-muted text-sm">
-              {{ t("sessionsAdmin.total", { n: fmtNumber(sess.total) }) }}
+              <Transition mode="out-in" name="swap">
+                <span :key="sess.total">{{
+                  t("sessionsAdmin.total", { n: fmtNumber(sess.total) })
+                }}</span>
+              </Transition>
             </p>
             <SlideSelect
               v-model="sess.status"
@@ -370,12 +384,14 @@ onMounted(() => {
                 icon="pi-times-circle"
                 severity="danger"
                 :label="t('sessionsAdmin.endSession')"
+                :loading="busyRow === `session:${data.uuid}`"
                 @click="tryEndSession(data)" />
               <OperationButton
                 v-if="data.isOnline && data.username !== username"
                 icon="pi-sign-out"
                 severity="danger"
                 :label="t('sessionsAdmin.signOut')"
+                :loading="busyRow === `user:${data.uuid}`"
                 @click="trySignOut(data)" />
             </div>
           </template>
@@ -391,6 +407,7 @@ onMounted(() => {
       :padded="false"
       :title="t('sessionsAdmin.tokensTitle')">
       <AsyncDataTable
+        class="reveal"
         v-model:first="tok.first"
         ref="tok-table"
         v-model:rows="tok.rows"
@@ -420,7 +437,11 @@ onMounted(() => {
               :loading="tok.loading"
               @click="refreshTok"></Button>
             <p class="mr-auto text-ink-muted text-sm">
-              {{ t("sessionsAdmin.total", { n: fmtNumber(tok.total) }) }}
+              <Transition mode="out-in" name="swap">
+                <span :key="tok.total">{{
+                  t("sessionsAdmin.total", { n: fmtNumber(tok.total) })
+                }}</span>
+              </Transition>
             </p>
             <FilterSelect
               v-model="tok.status"
@@ -545,6 +566,7 @@ onMounted(() => {
                 icon="pi-trash"
                 severity="danger"
                 :label="t('tokens.revoke')"
+                :loading="busyRow === `token:${data.uuid}`"
                 @click="tryRevoke(data)" />
             </div>
           </template>

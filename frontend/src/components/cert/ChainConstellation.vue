@@ -498,6 +498,7 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
 }
 .star .caption {
   fill: var(--ink-faint);
+  transition: fill var(--dur-fast) ease;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 0.04em;

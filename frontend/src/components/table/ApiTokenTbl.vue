@@ -126,6 +126,7 @@ defineExpose({ refresh });
 
 <template>
   <AsyncDataTable
+    class="reveal"
     ref="table"
     data-key="uuid"
     :loading="loading"
@@ -307,8 +308,8 @@ defineExpose({ refresh });
     width="40rem"
     :title="shownTitle"
     @update:visible="onShownVisible">
-    <div class="flex flex-col gap-3 token-reveal">
-      <div class="flex gap-2 items-center p-1.5 well">
+    <div class="flex flex-col gap-3">
+      <div class="flex gap-2 items-center p-1.5 reveal-glow well">
         <code
           class="flex-1 font-code min-w-0 overflow-x-auto px-2 py-1.5 select-all text-ink text-sm whitespace-nowrap">
           {{ shownToken }}
@@ -320,7 +321,9 @@ defineExpose({ refresh });
           :label="t('common.copy')"
           @click="copyToken"></Button>
       </div>
-      <p class="flex gap-2 items-center text-warn text-xs">
+      <p
+        class="flex gap-2 items-center reveal text-warn text-xs"
+        style="--i: 1">
         <i class="pi pi-exclamation-triangle"></i>
         {{ t("tokens.createdNotice") }}
       </p>
@@ -332,29 +335,6 @@ defineExpose({ refresh });
 </template>
 
 <style scoped>
-/* The new value draws the eye once: it slides in and the field glows briefly */
-.token-reveal .well {
-  animation:
-    reveal var(--dur) var(--ease-out) both,
-    glow 1.4s var(--ease-out) 0.15s both;
-}
-.token-reveal > p {
-  animation: reveal var(--dur) var(--ease-out) 80ms both;
-}
-@keyframes reveal {
-  from {
-    opacity: 0;
-    transform: translateY(6px);
-  }
-}
-@keyframes glow {
-  from {
-    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
-  }
-  to {
-    box-shadow: 0 0 0 3px transparent;
-  }
-}
 :deep(.row-muted) td {
   opacity: 0.55;
 }

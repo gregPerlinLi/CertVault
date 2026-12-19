@@ -198,9 +198,9 @@ useResizeObserver(listEl, syncPill);
     inset 0 1px 0 var(--glass-highlight),
     inset 0 0 0 1px color-mix(in srgb, var(--accent), transparent 75%),
     0 6px 16px -8px color-mix(in srgb, var(--accent), transparent 40%);
+  /* Only the position animates; every nav link has the same height */
   transition:
     transform 420ms var(--ease-spring),
-    height 300ms var(--ease-out),
     opacity var(--dur) ease;
   will-change: transform;
 }

@@ -44,12 +44,12 @@ const pos = (d: number) =>
       <div class="relative h-9 track">
         <span class="warn-zone" aria-hidden="true"></span>
         <span
-          v-for="it in due"
+          v-for="(it, i) in due"
           :key="it.data.uuid"
-          class="tick"
+          class="reveal tick"
           aria-hidden="true"
           :data-hot="it.days <= 30"
-          :style="{ left: pos(it.days) }"></span>
+          :style="{ left: pos(it.days), '--i': Math.min(i, 10) * 0.4 }"></span>
       </div>
       <div
         class="flex justify-between mt-1.5 num text-[0.6875rem] text-ink-faint">
@@ -61,55 +61,58 @@ const pos = (d: number) =>
     </div>
 
     <!-- List -->
-    <p
-      v-if="due.length === 0"
-      class="flex grow items-center justify-center py-6 text-center text-ink-muted text-sm">
-      <span class="flex flex-col gap-2 items-center">
-        <i class="pi pi-check-circle text-success text-xl"></i>
-        {{ t("dashboard.runway.clear") }}
-      </span>
-    </p>
-    <ul v-else class="-mx-2 flex flex-col max-h-72 overflow-y-auto">
-      <li
-        v-for="it in due.slice(0, 8)"
-        :key="it.data.uuid"
-        class="flex gap-3 items-center px-2 py-2 rounded-xl row">
-        <button
-          class="flex flex-col grow items-start min-w-0 text-left"
-          type="button"
-          @click="emit('open', it.variant, it.data)">
-          <span class="font-medium max-w-full text-ink text-sm truncate">
-            {{ it.data.comment }}
-          </span>
-          <span class="num text-ink-faint text-xs">
-            {{ it.variant === "ca" ? t("cert.ca") : t("cert.ssl") }} ·
-            {{ fmtDate(it.data.notAfter) }}
-          </span>
-        </button>
-        <span
-          class="font-semibold num shrink-0 text-xs"
-          :class="
-            it.days < 0
-              ? 'text-danger'
-              : it.days <= 30
-                ? 'text-warn'
-                : 'text-ink-muted'
-          ">
-          {{ dayText(it.days) }}
+    <Transition mode="out-in" name="fade">
+      <p
+        v-if="due.length === 0"
+        class="flex grow items-center justify-center py-6 text-center text-ink-muted text-sm">
+        <span class="flex flex-col gap-2 items-center">
+          <i class="pi pi-check-circle text-success text-xl"></i>
+          {{ t("dashboard.runway.clear") }}
         </span>
-        <Button
-          v-if="canRenew(it.variant)"
-          v-tooltip.top="t('cert.op.renew')"
-          class="h-8 shrink-0 w-8"
-          icon="pi pi-sync"
-          severity="secondary"
-          size="small"
-          variant="text"
-          rounded
-          :aria-label="`${t('cert.op.renew')}: ${it.data.comment}`"
-          @click="emit('renew', it.variant, it.data)"></Button>
-      </li>
-    </ul>
+      </p>
+      <ul v-else class="-mx-2 flex flex-col max-h-72 overflow-y-auto">
+        <li
+          v-for="(it, i) in due.slice(0, 8)"
+          :key="it.data.uuid"
+          class="flex gap-3 items-center px-2 py-2 reveal rounded-xl row"
+          :style="{ '--i': i * 0.5 }">
+          <button
+            class="flex flex-col grow items-start min-w-0 text-left"
+            type="button"
+            @click="emit('open', it.variant, it.data)">
+            <span class="font-medium max-w-full text-ink text-sm truncate">
+              {{ it.data.comment }}
+            </span>
+            <span class="num text-ink-faint text-xs">
+              {{ it.variant === "ca" ? t("cert.ca") : t("cert.ssl") }} ·
+              {{ fmtDate(it.data.notAfter) }}
+            </span>
+          </button>
+          <span
+            class="font-semibold num shrink-0 text-xs"
+            :class="
+              it.days < 0
+                ? 'text-danger'
+                : it.days <= 30
+                  ? 'text-warn'
+                  : 'text-ink-muted'
+            ">
+            {{ dayText(it.days) }}
+          </span>
+          <Button
+            v-if="canRenew(it.variant)"
+            v-tooltip.top="t('cert.op.renew')"
+            class="h-8 shrink-0 w-8"
+            icon="pi pi-sync"
+            severity="secondary"
+            size="small"
+            variant="text"
+            rounded
+            :aria-label="`${t('cert.op.renew')}: ${it.data.comment}`"
+            @click="emit('renew', it.variant, it.data)"></Button>
+        </li>
+      </ul>
+    </Transition>
   </div>
 </template>
 

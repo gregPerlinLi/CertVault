@@ -188,7 +188,9 @@ const copy = async (v: string) => {
           <dt>{{ attrLabel(a) }}</dt>
           <dd class="break-words text-ink">
             {{ a.value }}
-            <span v-if="showOid || !a.key" class="x-oid">{{ a.oid }}</span>
+            <Transition name="swap">
+              <span v-if="showOid || !a.key" class="x-oid">{{ a.oid }}</span>
+            </Transition>
           </dd>
         </div>
       </dl>
@@ -256,7 +258,11 @@ const copy = async (v: string) => {
               class="break-words flex-1 min-w-0 text-ink"
               :class="row.mono ? 'font-code text-xs/5' : ''">
               {{ row.value }}
-              <span v-if="showOid && row.oid" class="x-oid">{{ row.oid }}</span>
+              <Transition name="swap">
+                <span v-if="showOid && row.oid" class="x-oid">{{
+                  row.oid
+                }}</span>
+              </Transition>
             </span>
             <Button
               v-if="row.copy"
@@ -283,7 +289,9 @@ const copy = async (v: string) => {
           <dt>{{ row.label }}</dt>
           <dd class="break-all text-ink">
             {{ row.value }}
-            <span v-if="showOid && row.oid" class="x-oid">{{ row.oid }}</span>
+            <Transition name="swap">
+              <span v-if="showOid && row.oid" class="x-oid">{{ row.oid }}</span>
+            </Transition>
           </dd>
         </div>
         <div
@@ -333,7 +341,11 @@ const copy = async (v: string) => {
               v-if="ext.critical"
               tone="warn"
               :label="t('x509.critical')" />
-            <span v-if="showOid || !ext.key" class="x-oid">{{ ext.oid }}</span>
+            <Transition name="swap">
+              <span v-if="showOid || !ext.key" class="x-oid">{{
+                ext.oid
+              }}</span>
+            </Transition>
           </div>
 
           <ul v-if="isList(ext)" class="flex flex-col gap-1 mt-2 text-sm">
@@ -348,9 +360,13 @@ const copy = async (v: string) => {
                 <span :class="{ 'font-code text-xs': unnamedValue(v) }">
                   {{ valueText(v) }}
                 </span>
-                <span v-if="!unnamedValue(v) && valueOid(v)" class="x-oid">
-                  {{ valueOid(v) }}
-                </span>
+                <Transition name="swap">
+                  <Transition name="swap">
+                    <span v-if="!unnamedValue(v) && valueOid(v)" class="x-oid">
+                      {{ valueOid(v) }}
+                    </span>
+                  </Transition>
+                </Transition>
               </span>
             </li>
           </ul>

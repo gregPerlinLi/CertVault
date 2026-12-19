@@ -924,6 +924,7 @@ const en = {
     create: "Create token"
   },
   tools: {
+    inspecting: "Inspecting",
     inspectTitle: "Inspect",
     inspectDesc:
       "Paste or choose a certificate, certificate chain, private key (PEM or DER) or a PFX package. The type is detected automatically. Nothing is stored.",

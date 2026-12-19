@@ -94,12 +94,12 @@ watch(visible, async (newValue) => {
         :disabled="busyBind"
         :label="t('common.cancel')"
         @click="visible = false"></Button>
-      <Button
+      <SwapButton
         icon="pi pi-link"
         :disabled="usrTable.selection.length === 0"
         :label="t('binding.submit', { n: usrTable.selection.length })"
         :loading="busyBind"
-        @click="tryBind"></Button>
+        @click="tryBind" />
     </template>
   </GlassDialog>
 </template>

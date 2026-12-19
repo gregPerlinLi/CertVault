@@ -24,7 +24,11 @@ const { flat = false, padded = true } = defineProps<{
         <p
           v-if="description || $slots.description"
           class="text-ink-muted text-sm">
-          <slot name="description">{{ description }}</slot>
+          <slot name="description">
+            <Transition mode="out-in" name="fade">
+              <span :key="description">{{ description }}</span>
+            </Transition>
+          </slot>
         </p>
       </div>
       <div v-if="$slots.actions" class="flex flex-wrap gap-2 items-center">

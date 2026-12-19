@@ -399,12 +399,103 @@
   opacity: 0;
 }
 
+/* A value or label replaced by another (counts, previews, file names):
+   <Transition name="swap" mode="out-in"><span :key="value">…</span></Transition> */
+.swap-enter-active,
+.swap-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.swap-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+/* Inline swaps need a box to move */
+span.swap-enter-active,
+span.swap-leave-active {
+  display: inline-block;
+}
+
+/* A small icon that confirms something (a file chosen, a step done) pops in:
+   <Transition name="pop" mode="out-in"><i :key="state" … /></Transition> */
+.pop-enter-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur) var(--ease-spring);
+}
+.pop-leave-active {
+  transition: opacity 100ms ease-in;
+}
+.pop-enter-from {
+  opacity: 0;
+  transform: scale(0.4);
+}
+.pop-leave-to {
+  opacity: 0;
+}
+
+/* Rows added to or removed from a list:
+   <TransitionGroup name="list" tag="div" class="relative">…</TransitionGroup> */
+.list-enter-active,
+.list-leave-active,
+.list-move {
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out);
+}
+.list-enter-from,
+.list-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.list-leave-active {
+  position: absolute;
+  inset-inline: 0;
+}
+
+/* Tabs: the panel that becomes active settles in (inactive panels are not rendered) */
+.p-tabpanel[data-p-active="true"] {
+  animation: reveal var(--dur) var(--ease-out) both;
+}
+
+/* Something new that needs attention once: slides in and glows briefly */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes glow {
+  from {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.reveal {
+  animation: reveal var(--dur) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.reveal-glow {
+  animation:
+    reveal var(--dur) var(--ease-out) both,
+    glow 1.4s var(--ease-out) 0.15s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
+    /* Endless animations (spinners, skeleton shimmer) would otherwise loop every millisecond */
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
 }
@@ -486,10 +577,12 @@
   .p-dialog-bottom .p-dialog.glass-dialog {
     padding-bottom: calc(env(safe-area-inset-bottom) + 100lvh - 100dvh);
   }
+  /* Layered !important rules win over the global reduced-motion rule, so repeat it here */
   @media (prefers-reduced-motion: reduce) {
     .p-dialog-mask .p-dialog.glass-dialog,
     .p-dialog-bottom .p-dialog.glass-dialog,
-    .p-dialog-bottom .p-dialog-leave-active.glass-dialog {
+    .p-dialog-bottom .p-dialog-leave-active.glass-dialog,
+    .p-toast-message-enter-active {
       transition-duration: 1ms !important;
     }
   }

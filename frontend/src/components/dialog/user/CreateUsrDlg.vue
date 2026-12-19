@@ -155,12 +155,12 @@ watch(visible, () => {
             <span>{{ o.name }}</span>
           </button>
         </div>
-        <p
-          v-if="form.role === 3"
-          class="flex gap-2 items-center mt-2 text-warn text-xs">
-          <i class="pi pi-exclamation-triangle"></i>
-          {{ t("createUser.superadminWarn") }}
-        </p>
+        <Collapse :open="form.role === 3">
+          <p class="flex gap-2 items-center pt-2 text-warn text-xs">
+            <i class="pi pi-exclamation-triangle"></i>
+            {{ t("createUser.superadminWarn") }}
+          </p>
+        </Collapse>
       </fieldset>
     </form>
     <template #footer>

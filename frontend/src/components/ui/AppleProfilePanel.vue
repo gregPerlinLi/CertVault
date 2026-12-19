@@ -6,6 +6,7 @@ const { caUuid } = defineProps<{ caUuid: string }>();
 
 /* Services */
 const { t } = useI18n();
+const { warn } = useNotify();
 
 /* Computed */
 const path = computed(() => `/pki/ca/${caUuid}.mobileconfig`);
@@ -34,6 +35,7 @@ const copy = async () => {
     setTimeout(() => (copied.value = false), 1600);
   } catch {
     copied.value = false;
+    warn(t("common.copyFailed"));
   }
 };
 </script>
@@ -69,13 +71,13 @@ const copy = async () => {
           <i class="pi pi-download" aria-hidden="true"></i>
           <span>{{ t("appleProfile.download") }}</span>
         </a>
-        <Button
+        <SwapButton
           size="small"
           severity="secondary"
           variant="outlined"
           :icon="copied ? 'pi pi-check' : 'pi pi-copy'"
           :label="copied ? t('appleProfile.copied') : t('appleProfile.copy')"
-          @click="copy"></Button>
+          @click="copy" />
       </div>
       <p class="text-ink-faint text-xs">{{ t("appleProfile.note") }}</p>
     </div>

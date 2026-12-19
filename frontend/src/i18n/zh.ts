@@ -912,6 +912,7 @@ const zh: typeof en = {
     create: "创建令牌"
   },
   tools: {
+    inspecting: "正在解析",
     inspectTitle: "解析",
     inspectDesc:
       "粘贴或选择证书、证书链、私钥（PEM 或 DER）或 PFX 证书包，自动识别类型并解析。不会保存任何内容。",

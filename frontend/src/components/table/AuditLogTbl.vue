@@ -207,15 +207,13 @@ const filterTarget = (e: AuditLogDTO) =>
   (filters.keyword = e.targetId ?? e.targetName ?? "");
 
 /* Details */
+/** The entry shown; kept while the drawer slides out, so it does not empty first */
 const selected = ref<AuditLogDTO | null>(null);
-const drawer = computed({
-  get: () => selected.value !== null,
-  set: (v) => {
-    if (!v) {
-      selected.value = null;
-    }
-  }
-});
+const drawer = ref(false);
+const openDetails = (e: AuditLogDTO) => {
+  selected.value = e;
+  drawer.value = true;
+};
 const detailEntries = computed(() =>
   Object.entries(selected.value?.detail ?? {}).map(([k, v]) => ({
     key: k,
@@ -268,6 +266,7 @@ onMounted(refresh);
 <template>
   <div class="flex flex-col">
     <AsyncDataTable
+      class="reveal"
       v-model:first="table.first"
       ref="audit-table"
       v-model:rows="table.rows"
@@ -297,7 +296,11 @@ onMounted(refresh);
               :loading="table.loading"
               @click="refresh"></Button>
             <p class="mr-auto text-ink-muted text-sm" aria-live="polite">
-              {{ t("audit.total", { n: fmtNumber(table.total) }) }}
+              <Transition mode="out-in" name="swap">
+                <span :key="table.total">{{
+                  t("audit.total", { n: fmtNumber(table.total) })
+                }}</span>
+              </Transition>
             </p>
             <div class="max-w-full overflow-x-auto">
               <SlideSelect
@@ -309,17 +312,19 @@ onMounted(refresh);
                 :aria-label="t('audit.range')"
                 :options="rangeOptions" />
             </div>
-            <DatePicker
-              v-if="filters.range === 'custom'"
-              v-model="filters.custom"
-              class="w-full sm:w-60"
-              selection-mode="range"
-              size="small"
-              :aria-label="t('audit.range')"
-              :manual-input="false"
-              :max-date="new Date()"
-              :placeholder="t('audit.rangePlaceholder')"
-              show-icon />
+            <Transition name="fade">
+              <DatePicker
+                v-if="filters.range === 'custom'"
+                v-model="filters.custom"
+                class="w-full sm:w-60"
+                selection-mode="range"
+                size="small"
+                :aria-label="t('audit.range')"
+                :manual-input="false"
+                :max-date="new Date()"
+                :placeholder="t('audit.rangePlaceholder')"
+                show-icon />
+            </Transition>
             <template v-if="isAll">
               <Button
                 icon="pi pi-download"
@@ -385,14 +390,16 @@ onMounted(refresh);
                 :data-active="filters.keyword !== '' || undefined"
                 :placeholder="t('audit.keyword')" />
             </IconField>
-            <Button
-              v-if="hasFilters"
-              icon="pi pi-filter-slash"
-              severity="secondary"
-              size="small"
-              variant="text"
-              :label="t('audit.clearFilters')"
-              @click="clearFilters"></Button>
+            <Transition name="fade">
+              <Button
+                v-if="hasFilters"
+                icon="pi pi-filter-slash"
+                severity="secondary"
+                size="small"
+                variant="text"
+                :label="t('audit.clearFilters')"
+                @click="clearFilters"></Button>
+            </Transition>
           </div>
         </div>
       </template>
@@ -529,7 +536,7 @@ onMounted(refresh);
             <OperationButton
               icon="pi-info-circle"
               :label="t('audit.details')"
-              @click="selected = data" />
+              @click="openDetails(data)" />
           </div>
         </template>
       </Column>
@@ -539,6 +546,7 @@ onMounted(refresh);
     <Drawer
       v-model:visible="drawer"
       class="audit-drawer"
+      @after-hide="selected = null"
       position="right"
       :header="t('audit.details')"
       :pt="{ closeButton: { 'aria-label': t('audit.close') } }">

@@ -223,10 +223,11 @@ watch(visible, (newValue) => {
             </a>
           </TabPanel>
           <TabPanel value="1">
-            <div
-              v-if="details === undefined"
-              class="flex flex-col gap-3 items-center py-10 text-ink-muted text-sm">
-              <template v-if="canRetry">
+            <Transition mode="out-in" name="fade">
+              <div
+                v-if="details === undefined && canRetry"
+                key="failed"
+                class="flex flex-col gap-3 items-center py-10 text-ink-muted text-sm">
                 <i class="pi pi-exclamation-circle text-danger text-xl"></i>
                 {{ t("info.failed") }}
                 <Button
@@ -236,13 +237,22 @@ watch(visible, (newValue) => {
                   variant="outlined"
                   :label="t('common.retry')"
                   @click="fetchDetails"></Button>
-              </template>
-              <template v-else>
-                <i class="pi pi-spin pi-spinner text-accent text-xl"></i>
-                {{ t("info.loading") }}
-              </template>
-            </div>
-            <X509Details v-else :details="details" />
+              </div>
+              <!-- Shaped like the details, so the dialog does not jump when they arrive -->
+              <div
+                v-else-if="details === undefined"
+                key="loading"
+                class="flex flex-col gap-4 py-2"
+                role="status"
+                :aria-label="t('info.loading')">
+                <div v-for="n in 3" :key="n" class="flex flex-col gap-2">
+                  <Skeleton height="0.75rem" width="30%" />
+                  <Skeleton height="2.25rem" />
+                  <Skeleton height="2.25rem" width="85%" />
+                </div>
+              </div>
+              <X509Details v-else key="details" :details="details" />
+            </Transition>
           </TabPanel>
         </TabPanels>
       </Tabs>

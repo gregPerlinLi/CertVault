@@ -71,9 +71,13 @@ const onSubmitNewPassword = async () => {
       <div class="flex gap-4 items-center mb-5">
         <span class="avatar" aria-hidden="true">{{ initials }}</span>
         <div class="flex flex-col min-w-0">
-          <p class="font-semibold text-ink text-xl tracking-tight truncate">
-            {{ displayName }}
-          </p>
+          <Transition mode="out-in" name="swap">
+            <p
+              :key="displayName ?? ''"
+              class="font-semibold text-ink text-xl tracking-tight truncate">
+              {{ displayName }}
+            </p>
+          </Transition>
           <p
             class="font-semibold text-sm"
             :class="getRoleClass() ?? 'text-ink-muted'">
@@ -89,7 +93,11 @@ const onSubmitNewPassword = async () => {
         <div class="row">
           <dt>{{ t("profile.displayName") }}</dt>
           <dd>
-            <span class="truncate">{{ displayName }}</span>
+            <Transition mode="out-in" name="swap">
+              <span :key="displayName ?? ''" class="truncate">{{
+                displayName
+              }}</span>
+            </Transition>
             <Button
               icon="pi pi-pen-to-square"
               severity="secondary"
@@ -103,7 +111,9 @@ const onSubmitNewPassword = async () => {
         <div class="row">
           <dt>{{ t("profile.email") }}</dt>
           <dd>
-            <span class="truncate">{{ email }}</span>
+            <Transition mode="out-in" name="swap">
+              <span :key="email ?? ''" class="truncate">{{ email }}</span>
+            </Transition>
             <Button
               icon="pi pi-pen-to-square"
               severity="secondary"
@@ -138,22 +148,25 @@ const onSubmitNewPassword = async () => {
           :value="username ?? ''"
           aria-hidden="true"
           readonly />
-        <Field
-          v-if="isPasswdInit !== false"
-          for="profile-old-passwd"
-          required
-          :label="t('profile.oldPassword')">
-          <Password
-            v-model="passwd.old"
-            input-class="w-full"
-            input-id="profile-old-passwd"
-            :disabled="passwd.busy"
-            :feedback="false"
-            :input-props="{ autocomplete: 'current-password' }"
-            :invalid="passwd.oldInvalid"
-            @focus="passwd.oldInvalid = false"
-            toggle-mask />
-        </Field>
+        <Collapse class="-mt-3" :open="isPasswdInit !== false">
+          <div class="pt-3">
+            <Field
+              for="profile-old-passwd"
+              required
+              :label="t('profile.oldPassword')">
+              <Password
+                v-model="passwd.old"
+                input-class="w-full"
+                input-id="profile-old-passwd"
+                :disabled="passwd.busy"
+                :feedback="false"
+                :input-props="{ autocomplete: 'current-password' }"
+                :invalid="passwd.oldInvalid"
+                @focus="passwd.oldInvalid = false"
+                toggle-mask />
+            </Field>
+          </div>
+        </Collapse>
         <Field
           for="profile-new-passwd"
           required
@@ -168,7 +181,7 @@ const onSubmitNewPassword = async () => {
             @focus="passwd.newInvalid = false"
             toggle-mask />
         </Field>
-        <Button
+        <SwapButton
           class="self-end"
           icon="pi pi-check"
           type="submit"
@@ -177,7 +190,7 @@ const onSubmitNewPassword = async () => {
               ? t('profile.confirmInit')
               : t('profile.setPassword')
           "
-          :loading="passwd.busy"></Button>
+          :loading="passwd.busy" />
       </form>
     </Island>
   </div>

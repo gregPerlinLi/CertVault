@@ -15,7 +15,7 @@ watch(
   <div class="flex gap-4 min-h-dvh p-3 safe-pad sm:p-4">
     <!-- Nav island (desktop) -->
     <aside
-      class="glass hidden lg:flex flex-col h-[calc(100dvh-2rem)] p-4 shrink-0 sticky top-4 w-64">
+      class="glass hidden lg:flex flex-col h-[calc(100dvh-2rem)] p-4 rise shrink-0 sticky top-4 w-64">
       <RouterLink
         class="flex items-center mb-6 px-2 pt-1"
         to="/dashboard"
@@ -47,7 +47,8 @@ watch(
     <!-- Work column -->
     <div class="flex flex-col gap-4 grow min-w-0">
       <AppHeader
-        class="glass safe-top sticky top-3 z-40 sm:top-4"
+        class="glass rise safe-top sticky top-3 z-40 sm:top-4"
+        style="--i: 1"
         @open-menu="drawer = true" />
       <main class="min-w-0">
         <RouterView v-slot="{ Component, route: r }">
