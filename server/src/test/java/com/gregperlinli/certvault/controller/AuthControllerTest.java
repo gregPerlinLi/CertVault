@@ -213,4 +213,66 @@ class AuthControllerTest {
                 .andReturn().getResponse()).get("code").asInt());
         assertEquals(401, get("/api/v1/user/profile", apiToken).getStatus());
     }
+
+    private JsonNode createToken(String accessToken, String body) throws Exception {
+        return json(mvc.perform(post("/api/v1/user/token")
+                        .header("Authorization", "Bearer " + accessToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(body))
+                .andReturn().getResponse());
+    }
+
+    private MockHttpServletResponse send(org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder req,
+                                         String token, String body) throws Exception {
+        req.header("Authorization", "Bearer " + token);
+        if ( body != null ) {
+            req.contentType(MediaType.APPLICATION_JSON).content(body);
+        }
+        return mvc.perform(req).andReturn().getResponse();
+    }
+
+    @Test
+    void fineGrainedTokenPermissions() throws Exception {
+        String accessToken = json(login(username, PASSWORD)).at("/data/accessToken").asString();
+
+        // The catalog lists every permission with its scope
+        JsonNode catalog = json(get("/api/v1/user/token/permissions", accessToken));
+        assertEquals(200, catalog.get("code").asInt());
+        assertTrue(catalog.toString().contains("\"ssl:issue\""));
+
+        // Validation: unknown, missing scope, role too low
+        assertEquals(422, createToken(accessToken, "{\"name\":\"x\",\"scopes\":[\"read\"],\"permissions\":[\"nope\"]}").get("code").asInt());
+        assertEquals(422, createToken(accessToken, "{\"name\":\"x\",\"scopes\":[\"read\"],\"permissions\":[\"ssl:issue\"]}").get("code").asInt());
+        assertEquals(403, createToken(accessToken, "{\"name\":\"x\",\"scopes\":[\"read\",\"admin\"],\"permissions\":[\"ca:view\"]}").get("code").asInt());
+
+        // Read narrowed to the profile: SSL listing is refused, the profile works
+        JsonNode profileOnly = createToken(accessToken, "{\"name\":\"p\",\"scopes\":[\"read\"],\"permissions\":[\"profile:read\"]}");
+        assertEquals(200, profileOnly.get("code").asInt(), profileOnly.toString());
+        assertEquals("[\"profile:read\"]", profileOnly.at("/data/info/permissions").toString());
+        String p = profileOnly.at("/data/token").asString();
+        assertEquals(200, get("/api/v1/user/profile", p).getStatus());
+        MockHttpServletResponse ssl = get("/api/v1/user/cert/ssl", p);
+        assertEquals(403, ssl.getStatus());
+        assertTrue(ssl.getContentAsString().contains("ssl:read"));
+
+        // Read + write with only tools under write: conversion allowed, issuing refused, reading unrestricted
+        String tools = createToken(accessToken, "{\"name\":\"t\",\"scopes\":[\"read\",\"write\"],\"permissions\":[\"tools\"]}")
+                .at("/data/token").asString();
+        assertNotEquals(403, send(post("/api/v1/user/cert/convert/pem/to/der"), tools, "{\"cert\":\"x\"}").getStatus());
+        assertEquals(403, send(post("/api/v1/user/cert/ssl"), tools, "{}").getStatus());
+        assertEquals(200, get("/api/v1/user/cert/ssl", tools).getStatus());
+
+        // Private key exports need the explicit permission, even for a plain write token
+        String write = createToken(accessToken, "{\"name\":\"w\",\"scopes\":[\"read\",\"write\"]}").at("/data/token").asString();
+        MockHttpServletResponse key = send(post("/api/v1/user/cert/ssl/00000000-0000-0000-0000-000000000000/privkey"),
+                write, "{\"password\":\"x\"}");
+        assertEquals(403, key.getStatus());
+        assertTrue(key.getContentAsString().contains("ssl:privkey"));
+        String keyToken = createToken(accessToken, "{\"name\":\"k\",\"scopes\":[\"read\",\"write\"],\"permissions\":[\"ssl:privkey\"]}")
+                .at("/data/token").asString();
+        assertNotEquals(403, send(post("/api/v1/user/cert/ssl/00000000-0000-0000-0000-000000000000/privkey"),
+                keyToken, "{\"password\":\"x\"}").getStatus());
+        // ...and it only adds: the rest of write stays available
+        assertNotEquals(403, send(post("/api/v1/user/cert/convert/pem/to/der"), keyToken, "{\"cert\":\"x\"}").getStatus());
+    }
 }

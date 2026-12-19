@@ -46,6 +46,23 @@ public class ApiTokenController {
     @Resource
     IApiTokenService apiTokenService;
 
+    @Operation(summary = "List API Token Permissions",
+            description = "Fine-grained permissions that can be granted to an API token, grouped by scope, with the "
+                    + "lowest account role able to grant each and whether it must be selected explicitly")
+    @SuccessApiResponse
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
+    @GetMapping(value = "/user/token/permissions")
+    public ResultVO<java.util.List<java.util.Map<String, Object>>> listPermissions() {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
+                java.util.Arrays.stream(com.gregperlinli.certvault.security.TokenPermission.values())
+                        .map(p -> java.util.Map.<String, Object>of(
+                                "value", p.getValue(),
+                                "scope", p.scope().getValue(),
+                                "minRole", p.minRole().getAccountType(),
+                                "explicit", p.explicit()))
+                        .toList());
+    }
+
     @Operation(summary = "List API Tokens", description = "List the API tokens of the current user")
     @NoDataListApiResponse
     @SuccessApiResponse
@@ -81,7 +98,7 @@ public class ApiTokenController {
     )
     @PreAuthorize("hasAnyRole('USER', 'ADMIN', 'SUPERADMIN')")
     @Audited(value = AuditAction.TOKEN_CREATE, type = AuditTargetType.TOKEN, targetAfter = "#result.data?.info?.uuid",
-            detail = {"name=#dto.name", "scopes=#dto.scopes", "expiresInDays=#dto.expiresInDays"})
+            detail = {"name=#dto.name", "scopes=#dto.scopes", "permissions=#dto.permissions", "expiresInDays=#dto.expiresInDays"})
     @PostMapping(value = "/user/token")
     public ResultVO<CreatedApiTokenDTO> createToken(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Token request")
                                                     @RequestBody CreateApiTokenDTO dto) {

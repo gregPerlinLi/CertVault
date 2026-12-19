@@ -3,7 +3,6 @@ import type { ComponentPublicInstance } from "vue";
 import type {
   ApiTokenDTO,
   ApiTokenOrderBy,
-  ApiTokenScope,
   ApiTokenStatus,
   LoginRecordDTO
 } from "@api/types";
@@ -170,8 +169,6 @@ const tokToFirstPage = () => (tok.first === 0 ? refreshTok() : (tok.first = 0));
 watch(() => [tok.first, tok.rows], refreshTok);
 watch(() => [tok.status, tokSort.sortParams.value], tokToFirstPage);
 watchDebounced(() => tok.keyword, tokToFirstPage, { debounce: 500 });
-const scopeTone = (s: ApiTokenScope) =>
-  s === "admin" ? "danger" : s === "write" ? "warn" : "accent";
 const tokStatus = (tk: ApiTokenDTO) => {
   if (tk.revoked) {
     return { label: t("tokens.revoked"), tone: "muted" as const };
@@ -460,11 +457,9 @@ onMounted(() => {
               {{ t("sessionsAdmin.owner") }}: {{ data.owner }}
             </p>
             <div class="flex flex-wrap gap-1 md:hidden mt-1.5">
-              <StatusPill
-                v-for="s in data.scopes"
-                :key="s"
-                :label="s"
-                :tone="scopeTone(s)" />
+              <TokenScopePills
+                :permissions="data.permissions"
+                :scopes="data.scopes" />
             </div>
           </template>
         </Column>
@@ -492,11 +487,9 @@ onMounted(() => {
           }">
           <template #body="{ data }">
             <div class="flex gap-1">
-              <StatusPill
-                v-for="s in data.scopes"
-                :key="s"
-                :label="s"
-                :tone="scopeTone(s)" />
+              <TokenScopePills
+                :permissions="data.permissions"
+                :scopes="data.scopes" />
             </div>
           </template>
         </Column>

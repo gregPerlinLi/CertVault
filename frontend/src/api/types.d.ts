@@ -205,12 +205,36 @@ export interface ResponseCertDTO {
 
 export type ApiTokenScope = "read" | "write" | "admin";
 
+/** Fine-grained API token permissions under a scope (see utils/token-permissions) */
+export type ApiTokenPermission =
+  | "profile:read"
+  | "ssl:read"
+  | "ca:read"
+  | "audit:read"
+  | "ssl:issue"
+  | "ssl:renew"
+  | "ssl:comment"
+  | "ssl:revoke"
+  | "ssl:delete"
+  | "ssl:privkey"
+  | "tools"
+  | "ca:view"
+  | "ca:manage"
+  | "ca:revoke"
+  | "ca:privkey"
+  | "binding"
+  | "users:manage"
+  | "sessions:manage"
+  | "audit:all";
+
 export interface ApiTokenDTO {
   uuid: string;
   owner: string;
   name: string;
   tokenPrefix: string;
   scopes: ApiTokenScope[];
+  /** Empty: the scopes alone decide */
+  permissions: ApiTokenPermission[];
   expiresAt: string | null;
   lastUsedAt: string | null;
   createdAt: string;
