@@ -1,6 +1,7 @@
 import type {
   ApiTokenDTO,
   ApiTokenOrderBy,
+  ApiTokenPermission,
   ApiTokenScope,
   ApiTokenStatus,
   BaseParams,
@@ -25,6 +26,8 @@ export const getApiTokens = (params: GetApiTokensParams = {}) =>
 export interface CreateApiTokenParams extends BaseParams {
   name: string;
   scopes: ApiTokenScope[];
+  /** Narrow the scopes; a scope without any keeps all of its permissions */
+  permissions?: ApiTokenPermission[];
   /** 0 or undefined: never expires */
   expiresInDays?: number;
 }

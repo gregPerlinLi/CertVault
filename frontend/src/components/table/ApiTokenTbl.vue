@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import type { ApiTokenDTO, ApiTokenScope } from "@/api/types";
+import type {
+  ApiTokenDTO,
+  ApiTokenPermission,
+  ApiTokenScope
+} from "@/api/types";
+import { TOKEN_PERMISSIONS, permissionKey } from "@utils/token-permissions";
 import { createApiToken, getApiTokens, revokeApiToken } from "@/api/user/token";
 import { useConfirm } from "primevue/useconfirm";
 
@@ -25,7 +30,14 @@ const nameInvalid = ref(false);
 const form = reactive({
   name: "",
   scopes: ["read"] as ApiTokenScope[],
+  permissions: [] as ApiTokenPermission[],
   expiresInDays: 90
+});
+/** Scopes whose second-level permissions are shown */
+const expanded = reactive<Record<ApiTokenScope, boolean>>({
+  read: false,
+  write: false,
+  admin: false
 });
 
 /* Constants */
@@ -53,9 +65,19 @@ const scopeOptions = computed(() =>
   ].filter((s) => s.value !== "admin" || isAdmin.value || isSuperadmin.value)
 );
 
+/** Role of the signed-in user: 1 user, 2 admin, 3 superadmin */
+const myRole = computed(() => (isSuperadmin.value ? 3 : isAdmin.value ? 2 : 1));
+const permissionsOf = (scope: ApiTokenScope) =>
+  TOKEN_PERMISSIONS.filter(
+    (p) => p.scope === scope && p.minRole <= myRole.value
+  );
+/** Selected permissions that narrow a scope (explicit ones only add) */
+const narrowing = (scope: ApiTokenScope) =>
+  permissionsOf(scope).filter(
+    (p) => !p.explicit && form.permissions.includes(p.value)
+  ).length;
+
 /* Helpers */
-const scopeTone = (s: ApiTokenScope) =>
-  s === "admin" ? "danger" : s === "write" ? "warn" : "accent";
 const status = (tk: ApiTokenDTO) => {
   if (tk.revoked) {
     return { label: t("tokens.revoked"), tone: "muted" as const };
@@ -89,6 +111,8 @@ const refresh = async () => {
 const openCreate = () => {
   form.name = "";
   form.scopes = ["read"];
+  form.permissions = [];
+  expanded.read = expanded.write = expanded.admin = false;
   form.expiresInDays = 90;
   nameInvalid.value = false;
   createdToken.value = null;
@@ -109,6 +133,12 @@ const submitCreate = async () => {
     const created = await createApiToken({
       name: form.name,
       scopes: form.scopes,
+      // Only permissions of selected scopes
+      permissions: form.permissions.filter((v) =>
+        form.scopes.includes(
+          TOKEN_PERMISSIONS.find((p) => p.value === v)!.scope
+        )
+      ),
       expiresInDays: form.expiresInDays,
       abort: { timeout: 20000 }
     });
@@ -201,11 +231,9 @@ defineExpose({ refresh });
             dot
             :label="status(data).label"
             :tone="status(data).tone" />
-          <StatusPill
-            v-for="s in data.scopes"
-            :key="s"
-            :label="s"
-            :tone="scopeTone(s)" />
+          <TokenScopePills
+            :permissions="data.permissions"
+            :scopes="data.scopes" />
         </div>
         <p class="md:hidden mt-1 num text-ink-faint text-xs">
           {{ t("tokens.expires") }}:
@@ -226,13 +254,9 @@ defineExpose({ refresh });
         bodyCell: { class: 'hidden md:table-cell' }
       }">
       <template #body="{ data }">
-        <div class="flex gap-1">
-          <StatusPill
-            v-for="s in data.scopes"
-            :key="s"
-            :label="s"
-            :tone="scopeTone(s)" />
-        </div>
+        <TokenScopePills
+          :permissions="data.permissions"
+          :scopes="data.scopes" />
       </template>
     </Column>
     <Column
@@ -313,7 +337,7 @@ defineExpose({ refresh });
 
   <GlassDialog
     v-model:visible="createVisible"
-    :width="createdToken !== null ? '40rem' : '32rem'"
+    :width="createdToken !== null ? '40rem' : '36rem'"
     :closable="!creating"
     :icon="createdToken !== null ? 'pi-check-circle' : 'pi-key'"
     :subtitle="createdToken !== null ? undefined : t('tokens.dlgSubtitle')"
@@ -360,24 +384,87 @@ defineExpose({ refresh });
       <fieldset class="form-section">
         <legend>{{ t("tokens.scopes") }}</legend>
         <div class="flex flex-col gap-2">
-          <label
+          <div
             v-for="opt in scopeOptions"
             :key="opt.value"
             class="scope-card"
-            :class="{ on: form.scopes.includes(opt.value) }"
-            :for="`api-token-scope-${opt.value}`">
-            <Checkbox
-              v-model="form.scopes"
-              :disabled="creating"
-              :input-id="`api-token-scope-${opt.value}`"
-              :value="opt.value" />
-            <span class="flex flex-col min-w-0">
-              <code class="font-code font-semibold text-ink text-sm">{{
-                opt.value
-              }}</code>
-              <span class="text-ink-muted text-xs">{{ opt.description }}</span>
-            </span>
-          </label>
+            :class="{ on: form.scopes.includes(opt.value) }">
+            <div class="flex gap-3 items-center">
+              <Checkbox
+                v-model="form.scopes"
+                :disabled="creating"
+                :input-id="`api-token-scope-${opt.value}`"
+                :value="opt.value" />
+              <label
+                class="cursor-pointer flex flex-1 flex-col min-w-0"
+                :for="`api-token-scope-${opt.value}`">
+                <code class="font-code font-semibold text-ink text-sm">{{
+                  opt.value
+                }}</code>
+                <span class="text-ink-muted text-xs">{{
+                  opt.description
+                }}</span>
+              </label>
+              <Button
+                v-if="form.scopes.includes(opt.value)"
+                class="shrink-0"
+                severity="secondary"
+                size="small"
+                variant="text"
+                :aria-controls="`api-token-perms-${opt.value}`"
+                :aria-expanded="expanded[opt.value]"
+                :icon="
+                  expanded[opt.value] ? 'pi pi-chevron-up' : 'pi pi-sliders-h'
+                "
+                :label="
+                  narrowing(opt.value) === 0
+                    ? t('tokens.scopeAll')
+                    : t('tokens.scopeSome', { n: narrowing(opt.value) })
+                "
+                @click="expanded[opt.value] = !expanded[opt.value]"></Button>
+            </div>
+            <div
+              v-if="form.scopes.includes(opt.value) && expanded[opt.value]"
+              :id="`api-token-perms-${opt.value}`"
+              class="perm-list">
+              <p class="text-ink-muted text-xs">
+                {{ t("tokens.permHint") }}
+              </p>
+              <label
+                v-for="p in permissionsOf(opt.value)"
+                :key="p.value"
+                class="perm-opt"
+                :class="{ key: p.explicit }"
+                :for="`api-token-perm-${p.value}`">
+                <Checkbox
+                  v-model="form.permissions"
+                  :disabled="creating"
+                  :input-id="`api-token-perm-${p.value}`"
+                  :value="p.value" />
+                <span class="flex flex-col min-w-0">
+                  <span class="flex flex-wrap gap-x-2 items-baseline">
+                    <span class="font-medium text-ink text-sm">{{
+                      t(`tokens.perm.${permissionKey(p.value)}`)
+                    }}</span>
+                    <code class="font-code text-ink-faint text-[0.6875rem]">{{
+                      p.value
+                    }}</code>
+                  </span>
+                  <span class="text-ink-muted text-xs">{{
+                    t(`tokens.permDesc.${permissionKey(p.value)}`)
+                  }}</span>
+                  <span
+                    v-if="p.explicit"
+                    class="flex gap-1 items-center mt-0.5 text-warn text-xs">
+                    <i
+                      class="pi pi-lock text-[0.625rem]"
+                      aria-hidden="true"></i>
+                    {{ t("tokens.explicitHint") }}
+                  </span>
+                </span>
+              </label>
+            </div>
+          </div>
         </div>
       </fieldset>
       <Field for="api-token-expiry" :label="t('tokens.expiration')">
@@ -421,8 +508,8 @@ defineExpose({ refresh });
 }
 .scope-card {
   display: flex;
-  align-items: center;
-  gap: 0.75rem;
+  flex-direction: column;
+  gap: 0.625rem;
   padding: 0.625rem 0.875rem;
   border-radius: 14px;
   border: 1px solid var(--hairline);
@@ -431,6 +518,40 @@ defineExpose({ refresh });
   transition:
     border-color var(--dur-fast) ease,
     background-color var(--dur-fast) ease;
+}
+.perm-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.625rem 0 0.125rem 2.25rem;
+  border-top: 1px solid var(--hairline);
+}
+.perm-opt {
+  display: flex;
+  gap: 0.625rem;
+  align-items: flex-start;
+  padding: 0.375rem 0.5rem;
+  border-radius: 10px;
+  cursor: pointer;
+}
+.perm-opt:hover {
+  background: color-mix(in srgb, var(--accent-soft), transparent 40%);
+}
+.perm-opt:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.perm-opt.key {
+  background: color-mix(
+    in srgb,
+    var(--warn-soft, var(--well)),
+    transparent 30%
+  );
+}
+@media (max-width: 30rem) {
+  .perm-list {
+    padding-left: 0.25rem;
+  }
 }
 .scope-card.on {
   border-color: color-mix(in srgb, var(--accent) 55%, transparent);

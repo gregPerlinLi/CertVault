@@ -28,6 +28,12 @@ public class CreateApiTokenDTO {
     @Schema(name = "scopes", description = "Scopes: read, write, admin", example = "[\"read\"]", requiredMode = Schema.RequiredMode.REQUIRED)
     private Set<String> scopes;
 
+    @Schema(name = "permissions", description = "Fine-grained permissions under the scopes. A scope without any of "
+            + "its permissions keeps all of them; selecting some limits the token to those. Private key exports "
+            + "(ssl:privkey, ca:privkey) must always be selected explicitly. See GET /api/v1/user/token/permissions.",
+            example = "[\"ssl:read\", \"ssl:issue\", \"ssl:renew\"]", nullable = true)
+    private Set<String> permissions;
+
     @Schema(name = "expiresInDays", description = "Lifetime in days, null or 0 for never", example = "90", type = "integer", nullable = true)
     private Integer expiresInDays;
 }

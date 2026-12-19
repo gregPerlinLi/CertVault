@@ -18,6 +18,8 @@ import com.gregperlinli.certvault.mapper.ApiTokenMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
 import com.gregperlinli.certvault.security.CertVaultAuthenticationToken;
 import com.gregperlinli.certvault.security.CertVaultPrincipal;
+import com.gregperlinli.certvault.security.TokenPermission;
+import com.gregperlinli.certvault.security.TokenPermission;
 import com.gregperlinli.certvault.security.TokenScope;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import com.gregperlinli.certvault.utils.AuthUtils;
@@ -68,6 +70,21 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
                 && user.getRole() < AccountTypeConstant.ADMIN.getAccountType() ) {
             throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The admin scope requires an admin account.");
         }
+        Set<String> permissions = dto.getPermissions() == null ? Set.of() : dto.getPermissions();
+        for ( String value : permissions ) {
+            TokenPermission permission = TokenPermission.of(value);
+            if ( permission == null ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Unknown permission: " + value);
+            }
+            if ( !dto.getScopes().contains(permission.scope().getValue()) ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                        "The " + value + " permission requires the " + permission.scope().getValue() + " scope.");
+            }
+            if ( user.getRole() < permission.minRole().getAccountType() ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
+                        "Your account cannot grant the " + value + " permission.");
+            }
+        }
         Integer days = dto.getExpiresInDays();
         if ( days != null && (days < 0 || days > MAX_EXPIRES_IN_DAYS) ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "expiresInDays must be between 0 and " + MAX_EXPIRES_IN_DAYS + ".");
@@ -89,6 +106,7 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
                 .map(TokenScope::getValue)
                 .filter(dto.getScopes()::contains)
                 .collect(Collectors.joining(",")));
+        token.setPermissions(TokenPermission.join(permissions));
         token.setExpiresAt(days == null || days == 0 ? null : now.plusDays(days));
         token.setCreatedAt(now);
         token.setRevoked(false);
@@ -197,7 +215,8 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
             this.update(new UpdateWrapper<ApiToken>().eq("id", token.getId()).set("last_used_at", now));
         }
         CertVaultPrincipal principal = new CertVaultPrincipal(
-                user.getId(), user.getUsername(), effectiveRole, null, token.getUuid(), scopes
+                user.getId(), user.getUsername(), effectiveRole, null, token.getUuid(), scopes,
+                TokenPermission.parse(token.getPermissions())
         );
         return new CertVaultAuthenticationToken(principal, authorities);
     }

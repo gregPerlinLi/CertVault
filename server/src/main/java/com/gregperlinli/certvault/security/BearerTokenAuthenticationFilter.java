@@ -89,6 +89,13 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
                 accessDeniedHandler.handle(request, response, new AccessDeniedException("The API token does not have the write scope."));
                 return;
             }
+            CertVaultPrincipal principal = authentication.getPrincipal();
+            String denied = TokenPermission.deny(principal.scopes(), principal.permissions(), method,
+                    request.getRequestURI().substring(request.getContextPath().length()));
+            if ( denied != null ) {
+                accessDeniedHandler.handle(request, response, new AccessDeniedException(denied));
+                return;
+            }
         } else {
             try {
                 Jwt jwt = jwtDecoder.decode(token);

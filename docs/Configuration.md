@@ -94,6 +94,19 @@ The RSA key pair is used to encrypt sensitive data (such as certificate private 
 
 The web UI signs in with a short-lived JWT access token (sent as `Authorization: Bearer`) and a rotating refresh token stored in an HttpOnly cookie. The CLI and automation use personal API tokens (`cvt_...`) created under *Account → Security*.
 
+API tokens have two levels of permissions:
+
+- **Scopes** (first level): `read` (GET requests), `write` (modifying requests) and `admin` (use the owner's admin or superadmin role).
+- **Permissions** (second level, optional) narrow a scope down. A scope without any of its permissions keeps all of them; selecting some limits the token to those. For example `read` + `write` with only `ssl:issue` and `ssl:renew` can read everything but only issue and renew SSL certificates.
+
+| Scope | Permissions |
+|-------|-------------|
+| `read` | `profile:read`, `ssl:read`, `ca:read`, `audit:read` |
+| `write` | `ssl:issue`, `ssl:renew`, `ssl:comment`, `ssl:revoke`, `ssl:delete`, `ssl:privkey`, `tools` |
+| `admin` | `ca:view`, `ca:manage`, `ca:revoke`, `ca:privkey`, `binding` (admins); `users:manage`, `sessions:manage`, `audit:all` (superadmins) |
+
+Private key exports (`ssl:privkey`, `ca:privkey`) are never included in a whole scope: they must be selected explicitly, and they only add to the token without narrowing it. Once a token is narrowed, APIs not covered by any permission are refused. A denied request returns 403 naming the missing permission. `GET /api/v1/user/token/permissions` lists the permissions. Tokens created before 3.5.0 have no permissions and keep their behaviour, except that exporting private keys now needs a new token with `ssl:privkey` or `ca:privkey`.
+
 | Parameter                              | Type     | Required | Default      | Environment Variable             | Description                                                                                   |
 |----------------------------------------|----------|----------|--------------|----------------------------------|-----------------------------------------------------------------------------------------------|
 | `auth.jwt.private-key`                 | PEM      | Recommended | None      | `AUTH_JWT_PRIVATE_KEY`           | RSA private key that signs access tokens: PEM (PKCS#1 or PKCS#8), Base64 of a PEM file, or Base64 DER |

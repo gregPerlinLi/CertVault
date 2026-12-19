@@ -160,7 +160,11 @@ public class WebSecurityConfig {
         log.warn("User [{}] denied access to {} {}: {}",
                 authentication != null ? authentication.getName() : "anonymous",
                 request.getMethod(), request.getRequestURI(), e.getMessage());
-        write(response, HttpServletResponse.SC_FORBIDDEN, ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "Insufficient privileges.");
+        // API token scope and permission denials name what is missing, so the token can be fixed
+        // (raised by BearerTokenAuthenticationFilter before the security context is set)
+        boolean token = e.getMessage() != null && e.getMessage().startsWith("The API token");
+        write(response, HttpServletResponse.SC_FORBIDDEN, ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
+                token ? e.getMessage() : "Insufficient privileges.");
     }
 
     private static void write(HttpServletResponse response, int status, int code, String msg) throws IOException {

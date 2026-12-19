@@ -40,6 +40,9 @@ public class ApiTokenDTO {
     @Schema(name = "scopes", description = "Scopes", example = "[\"read\", \"write\"]")
     private Set<String> scopes;
 
+    @Schema(name = "permissions", description = "Fine-grained permissions; empty when the scopes alone decide", example = "[\"ssl:read\", \"ssl:issue\"]")
+    private Set<String> permissions;
+
     @Schema(name = "expiresAt", description = "Expiry time, null for never", type = "date-time", nullable = true)
     private LocalDateTime expiresAt;
 
@@ -58,6 +61,7 @@ public class ApiTokenDTO {
         this.name = token.getName();
         this.tokenPrefix = token.getTokenPrefix();
         this.scopes = TokenScope.parse(token.getScopes());
+        this.permissions = com.gregperlinli.certvault.security.TokenPermission.parse(token.getPermissions());
         this.expiresAt = token.getExpiresAt();
         this.lastUsedAt = token.getLastUsedAt();
         this.createdAt = token.getCreatedAt();

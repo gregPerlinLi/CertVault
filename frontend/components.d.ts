@@ -74,6 +74,7 @@ declare module 'vue' {
     Textarea: typeof import('primevue/textarea')['default']
     Toast: typeof import('primevue/toast')['default']
     ToggleSwitch: typeof import('primevue/toggleswitch')['default']
+    TokenScopePills: typeof import('./src/components/ui/TokenScopePills.vue')['default']
     TrustConstellation: typeof import('./src/components/dashboard/TrustConstellation.vue')['default']
     UpdUsrPasswdDlg: typeof import('./src/components/dialog/user/UpdUsrPasswdDlg.vue')['default']
     UpdUsrRolesDlg: typeof import('./src/components/dialog/user/UpdUsrRolesDlg.vue')['default']
