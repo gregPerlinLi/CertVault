@@ -218,8 +218,25 @@ There are three levels:
 | `--dur-slow` | 520ms (island rise) |
 
 - `.rise` fades an island in and lifts it on mount. Stagger it with `style="--i: n"` (55ms per step).
-- Only `transform` and `opacity` are animated.
+- Only `transform` and `opacity` are animated, with one exception: `Collapse` (`components/ui/Collapse.vue`, class `.disclosure`; never name a class `.collapse`, Tailwind uses it for `visibility: collapse`) animates the height of a disclosure through a `0fr → 1fr` grid row. Use it for anything that expands or collapses (options under a card, advanced settings, a field that appears for one choice) instead of `v-if`. Keep the spacing inside the collapsing content, so nothing jumps.
 - Under `prefers-reduced-motion: reduce`, all animation and transition durations collapse to ~1ms.
+
+### Every new feature moves
+
+A new module, dialog or view is not done until its states change smoothly. Check each of these:
+
+| State change | Use |
+|---|---|
+| Island or page appears | `.rise`, staggered with `--i` |
+| Table rows load, page, refresh | `usePageMotion` (also for unpaginated tables) |
+| Data is loading | a skeleton or `LoadingPlaceholder` in the space the content will take; `loading` on the button that started it |
+| Content expands or collapses | `Collapse` |
+| One value or label replaces another | `<Transition mode="out-in">` with a short fade or 4px slide |
+| A chevron or toggle changes state | rotate or slide the icon with `--dur` |
+| Something new needs attention once (a created token, a result) | a short reveal, at most one highlight pulse |
+| Dialogs and bottom sheets | `GlassDialog` already animates; don't add more |
+
+Durations come from the tokens (`--dur-fast` for fades and hovers, `--dur` for movement), easing from `--ease-out`. Stagger lists at 20–30ms per item, capped. Test with reduced motion on.
 
 ## Components
 
@@ -303,7 +320,8 @@ PrimeVue Toast with glass styling, via `useNotify()`: `success/info/warn/error(d
 ### Don't:
 
 - Don't add `backdrop-filter` to rows, pills or anything repeated.
-- Don't animate the sky or any layout property (width, height, top).
+- Don't animate the sky or any layout property (width, height, top), except a disclosure through `Collapse`.
+- Don't ship a feature whose loading, expanding or replacing states jump without a transition.
 - Don't use orange or red for decoration.
 - Don't hard-code English (or Chinese) strings in components.
 - Don't nest glass inside glass. Inner surfaces use `.glass-flat` or `.well`.

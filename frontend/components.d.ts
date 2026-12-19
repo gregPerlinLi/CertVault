@@ -20,6 +20,7 @@ declare module 'vue' {
     CertMgr: typeof import('./src/components/CertMgr.vue')['default']
     ChainConstellation: typeof import('./src/components/cert/ChainConstellation.vue')['default']
     Checkbox: typeof import('primevue/checkbox')['default']
+    Collapse: typeof import('./src/components/ui/Collapse.vue')['default']
     Column: typeof import('primevue/column')['default']
     ConfirmDialog: typeof import('primevue/confirmdialog')['default']
     CreateNewUsrsDlg: typeof import('./src/components/dialog/user/CreateNewUsrsDlg.vue')['default']

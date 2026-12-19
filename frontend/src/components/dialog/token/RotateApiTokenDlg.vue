@@ -102,11 +102,11 @@ watch(visible, (open) => {
           :keep-label="t('tokens.expReset')"
           :disabled="busy" />
       </Field>
-      <p
-        v-if="!expiry.custom && expiry.days < 0"
-        class="-mt-2 num text-ink-muted text-xs">
-        {{ t("tokens.rotateReset") }} · {{ resetPreview }}
-      </p>
+      <Collapse class="-mt-2" :open="!expiry.custom && expiry.days < 0">
+        <p class="num text-ink-muted text-xs">
+          {{ t("tokens.rotateReset") }} · {{ resetPreview }}
+        </p>
+      </Collapse>
     </form>
     <template #footer>
       <Button
