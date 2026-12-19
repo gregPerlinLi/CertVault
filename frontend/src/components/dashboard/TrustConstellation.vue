@@ -198,107 +198,120 @@ const open = (s: Star) =>
 
 <template>
   <div class="flex flex-col gap-3">
-    <div
-      v-if="stars.all.length === 0"
-      class="flex h-64 items-center justify-center px-8 text-center text-ink-muted text-sm">
-      {{ t("dashboard.sky.empty") }}
-    </div>
-
-    <div v-else class="relative sky-well">
-      <!-- Column captions -->
+    <Transition mode="out-in" name="fade">
       <div
-        class="font-semibold gap-2 grid grid-cols-3 pointer-events-none pt-2.5 px-3 sm:px-4 sm:text-[0.6875rem] sm:tracking-[0.08em] text-[0.625rem] text-ink-faint tracking-[0.04em] uppercase">
-        <span class="truncate">{{ t("dashboard.sky.roots") }}</span>
-        <span class="text-center truncate">{{
-          t("dashboard.sky.intermediates")
-        }}</span>
-        <span class="text-right truncate">{{ t("dashboard.sky.leaves") }}</span>
+        v-if="stars.all.length === 0"
+        class="flex h-64 items-center justify-center px-8 text-center text-ink-muted text-sm">
+        {{ t("dashboard.sky.empty") }}
       </div>
 
-      <svg
-        class="block h-auto w-full"
-        role="group"
-        :aria-label="t('dashboard.sky.title')"
-        :viewBox="`0 0 ${W} ${H}`">
-        <defs>
-          <radialGradient id="star-halo">
-            <stop offset="0%" stop-color="var(--star-halo)" />
-            <stop
-              offset="100%"
-              stop-color="var(--star-halo)"
-              stop-opacity="0" />
-          </radialGradient>
-          <radialGradient id="star-halo-warn">
-            <stop
-              offset="0%"
-              stop-color="var(--star-warn)"
-              stop-opacity="0.6" />
-            <stop
-              offset="100%"
-              stop-color="var(--star-warn)"
-              stop-opacity="0" />
-          </radialGradient>
-        </defs>
+      <div v-else class="relative sky-well">
+        <!-- Column captions -->
+        <div
+          class="font-semibold gap-2 grid grid-cols-3 pointer-events-none pt-2.5 px-3 sm:px-4 sm:text-[0.6875rem] sm:tracking-[0.08em] text-[0.625rem] text-ink-faint tracking-[0.04em] uppercase">
+          <span class="truncate">{{ t("dashboard.sky.roots") }}</span>
+          <span class="text-center truncate">{{
+            t("dashboard.sky.intermediates")
+          }}</span>
+          <span class="text-right truncate">{{
+            t("dashboard.sky.leaves")
+          }}</span>
+        </div>
 
-        <!-- Trust links -->
-        <g fill="none" stroke-linecap="round">
-          <path
-            v-for="l in links"
-            :key="l.id"
-            class="link"
-            :class="{ 'link-dim': l.dim, 'link-hot': focused?.id === l.id }"
-            :d="l.d" />
-        </g>
+        <svg
+          class="block h-auto w-full"
+          role="group"
+          :aria-label="t('dashboard.sky.title')"
+          :viewBox="`0 0 ${W} ${H}`">
+          <defs>
+            <radialGradient id="star-halo">
+              <stop offset="0%" stop-color="var(--star-halo)" />
+              <stop
+                offset="100%"
+                stop-color="var(--star-halo)"
+                stop-opacity="0" />
+            </radialGradient>
+            <radialGradient id="star-halo-warn">
+              <stop
+                offset="0%"
+                stop-color="var(--star-warn)"
+                stop-opacity="0.6" />
+              <stop
+                offset="100%"
+                stop-color="var(--star-warn)"
+                stop-opacity="0" />
+            </radialGradient>
+          </defs>
 
-        <!-- Stars -->
-        <g
-          v-for="s in stars.all"
-          :key="s.id"
-          class="star"
-          role="button"
-          tabindex="0"
-          :aria-label="ariaFor(s)"
-          :data-kind="s.kind"
-          :data-phase="s.phase"
-          :style="s.urgency ? { '--urgency': s.urgency } : undefined"
-          :transform="`translate(${s.x} ${s.y})`"
-          @blur="focused = null"
-          @click="open(s)"
-          @focus="focused = s"
-          @keydown.enter.prevent="open(s)"
-          @keydown.space.prevent="open(s)"
-          @mouseenter="focused = s"
-          @mouseleave="focused = null">
-          <circle
-            v-if="s.phase === 'expiring'"
-            class="flare"
-            fill="url(#star-halo-warn)"
-            :r="Math.max(s.r * 3.4, 11)" />
-          <circle
-            v-else-if="s.kind !== 'leaf'"
-            fill="url(#star-halo)"
-            :opacity="s.glow"
-            :r="s.r * 3.2" />
-          <circle class="hit" fill="transparent" :r="Math.max(9, s.r + 5)" />
-          <path
-            v-if="s.kind === 'issuer'"
-            class="core"
-            :d="diamond(s.r)"
-            :opacity="s.glow" />
-          <circle v-else class="core" :opacity="s.glow" :r="s.r" />
-          <circle
-            v-if="s.phase === 'expiring'"
-            class="alert"
-            fill="none"
-            :r="s.r + (s.kind === 'issuer' ? 4.5 : 3)" />
-          <circle
-            v-if="s.kind === 'root'"
-            class="ring"
-            fill="none"
-            :r="s.r + 4" />
-        </g>
-      </svg>
-    </div>
+          <!-- Trust links -->
+          <g fill="none" stroke-linecap="round">
+            <path
+              v-for="l in links"
+              :key="l.id"
+              class="link link-in"
+              :class="{ 'link-dim': l.dim, 'link-hot': focused?.id === l.id }"
+              :d="l.d" />
+          </g>
+
+          <!-- Stars -->
+          <g
+            v-for="s in stars.all"
+            :key="s.id"
+            class="star"
+            role="button"
+            tabindex="0"
+            :aria-label="ariaFor(s)"
+            :data-kind="s.kind"
+            :data-phase="s.phase"
+            :style="s.urgency ? { '--urgency': s.urgency } : undefined"
+            :transform="`translate(${s.x} ${s.y})`"
+            @blur="focused = null"
+            @click="open(s)"
+            @focus="focused = s"
+            @keydown.enter.prevent="open(s)"
+            @keydown.space.prevent="open(s)"
+            @mouseenter="focused = s"
+            @mouseleave="focused = null">
+            <g
+              class="star-in"
+              :style="{
+                '--d': `${(s.kind === 'root' ? 0 : s.kind === 'leaf' ? 2 : 1) * 90 + Math.round(s.y % 60)}ms`
+              }">
+              <circle
+                v-if="s.phase === 'expiring'"
+                class="flare"
+                fill="url(#star-halo-warn)"
+                :r="Math.max(s.r * 3.4, 11)" />
+              <circle
+                v-else-if="s.kind !== 'leaf'"
+                fill="url(#star-halo)"
+                :opacity="s.glow"
+                :r="s.r * 3.2" />
+              <circle
+                class="hit"
+                fill="transparent"
+                :r="Math.max(9, s.r + 5)" />
+              <path
+                v-if="s.kind === 'issuer'"
+                class="core"
+                :d="diamond(s.r)"
+                :opacity="s.glow" />
+              <circle v-else class="core" :opacity="s.glow" :r="s.r" />
+              <circle
+                v-if="s.phase === 'expiring'"
+                class="alert"
+                fill="none"
+                :r="s.r + (s.kind === 'issuer' ? 4.5 : 3)" />
+              <circle
+                v-if="s.kind === 'root'"
+                class="ring"
+                fill="none"
+                :r="s.r + 4" />
+            </g>
+          </g>
+        </svg>
+      </div>
+    </Transition>
 
     <!-- Readout + legend -->
     <div class="flex flex-wrap gap-x-5 gap-y-2 items-center min-h-6 text-xs">
@@ -334,9 +347,11 @@ const open = (s: Star) =>
           <span class="text-ink-faint">{{ t("dashboard.sky.openHint") }}</span>
         </div>
       </Transition>
-      <span v-if="truncated" class="ml-auto text-ink-faint">
-        {{ t("dashboard.sky.truncated", { n: truncated }) }}
-      </span>
+      <Transition name="fade">
+        <span v-if="truncated" class="ml-auto text-ink-faint">
+          {{ t("dashboard.sky.truncated", { n: truncated }) }}
+        </span>
+      </Transition>
     </div>
 
     <!-- Shape key -->
@@ -384,6 +399,27 @@ const open = (s: Star) =>
 .star {
   cursor: pointer;
   outline: none;
+}
+/* Stars light up column by column when the sky loads; links fade in under them */
+.star-in {
+  animation: star-in var(--dur-slow) var(--ease-out) both;
+  animation-delay: var(--d, 0ms);
+  transform-box: fill-box;
+  transform-origin: center;
+}
+@keyframes star-in {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+}
+.link-in {
+  animation: link-in var(--dur-slow) var(--ease-out) 120ms both;
+}
+@keyframes link-in {
+  from {
+    opacity: 0;
+  }
 }
 .star .core {
   fill: var(--star-live);

@@ -203,12 +203,12 @@ alice,Alice Chen,alice@example.com,S3cret!,user</pre>
         :disabled="busy"
         :label="t('common.cancel')"
         @click="visible = false"></Button>
-      <Button
+      <SwapButton
         icon="pi pi-user-plus"
         :disabled="users.length === 0 || busy"
         :label="t('createUsers.submit', { n: users.length })"
         :loading="busy"
-        @click="submit"></Button>
+        @click="submit" />
     </template>
   </GlassDialog>
 </template>

@@ -37,12 +37,16 @@ const isPhone = useMediaQuery("(max-width: 639px)");
         <!-- Header -->
         <header class="flex gap-3.5 items-start px-6 pb-4 pt-5">
           <span v-if="icon" class="dlg-icon" :data-tone="tone">
-            <i class="pi" :class="icon"></i>
+            <Transition mode="out-in" name="pop">
+              <i :key="icon" class="pi" :class="icon"></i>
+            </Transition>
           </span>
           <div class="flex flex-col gap-0.5 grow min-w-0 pt-0.5">
             <h2
               class="font-semibold text-ink text-lg leading-snug text-balance">
-              {{ title }}
+              <Transition mode="out-in" name="swap">
+                <span :key="title">{{ title }}</span>
+              </Transition>
             </h2>
             <p v-if="subtitle" class="text-ink-muted text-sm truncate">
               {{ subtitle }}
@@ -88,6 +92,11 @@ const isPhone = useMediaQuery("(max-width: 639px)");
   color: var(--accent);
   background: var(--accent-soft);
   box-shadow: inset 0 1px 0 var(--glass-highlight);
+}
+.dlg-icon {
+  transition:
+    color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
 }
 .dlg-icon[data-tone="danger"] {
   color: var(--danger);

@@ -45,7 +45,9 @@ const inspect = reactive({
   /** PFX password, asked for once the server says the file is locked */
   password: "",
   needsPassword: false,
-  wrongPassword: false
+  wrongPassword: false,
+  /** Changes with every new result, so it settles in */
+  resultKey: 0
 });
 const refPfxPassword = useTemplateRef<{ $el: HTMLElement }>("pfx-password");
 /** Quick local guess shown while typing */
@@ -113,8 +115,8 @@ const runInspect = async () => {
     warn(t("tools.inputEmpty"));
     return;
   }
+  // The previous result stays (dimmed) until the new one arrives
   inspect.busy = true;
-  inspect.result = null;
   try {
     const res = await inspectInput({
       input: inspect.binary ?? textToB64(text),
@@ -132,6 +134,7 @@ const runInspect = async () => {
       refPfxPassword.value?.$el.querySelector("input")?.focus();
     } else {
       inspect.result = res;
+      inspect.resultKey++;
     }
   } catch (err: unknown) {
     error((err as Error).message, t("tools.inspectFailed"));
@@ -278,52 +281,58 @@ watch(
             :placeholder="
               inspect.binary !== null ? undefined : t('tools.pastePlaceholder')
             " />
-          <p
-            v-if="inspect.binary !== null && inspect.text === ''"
-            class="absolute flex gap-2 inset-x-3 items-center pointer-events-none text-ink-muted text-sm top-3">
-            <i class="pi pi-file" aria-hidden="true"></i>
-            {{ t("tools.binaryLoaded", { name: inspect.fileName ?? "" }) }}
-          </p>
+          <Transition name="fade">
+            <p
+              v-if="inspect.binary !== null && inspect.text === ''"
+              class="absolute flex gap-2 inset-x-3 items-center pointer-events-none text-ink-muted text-sm top-3">
+              <i class="pi pi-file" aria-hidden="true"></i>
+              {{ t("tools.binaryLoaded", { name: inspect.fileName ?? "" }) }}
+            </p>
+          </Transition>
         </div>
-        <p
-          v-if="guess"
-          id="inspect-guess"
-          class="flex gap-1.5 items-center text-ink-faint text-xs"
-          aria-live="polite">
-          <i class="pi pi-sparkles text-[0.6875rem]" aria-hidden="true"></i>
-          {{ t("tools.detect.looksLike", { type: guess }) }}
-        </p>
-        <Field
-          v-if="inspect.needsPassword"
-          for="pfx-password"
-          :hint="
-            inspect.wrongPassword ? undefined : t('tools.pfx.passwordHint')
-          "
-          :label="t('tools.pfx.password', { name: inspect.fileName ?? '' })">
-          <Password
-            ref="pfx-password"
-            v-model="inspect.password"
-            input-class="w-full"
-            input-id="pfx-password"
-            :feedback="false"
-            :input-props="{
-              autocomplete: 'off',
-              'aria-describedby': inspect.wrongPassword
-                ? 'pfx-password-error'
-                : undefined
-            }"
-            :invalid="inspect.wrongPassword"
-            toggle-mask
-            @update:model-value="inspect.wrongPassword = false" />
+        <Collapse class="-mt-3" :open="!!guess">
           <p
-            v-if="inspect.wrongPassword"
-            id="pfx-password-error"
-            class="flex gap-1.5 items-center mt-1.5 text-danger text-xs"
-            role="alert">
-            <i class="pi pi-times-circle" aria-hidden="true"></i>
-            {{ t("tools.pfx.wrongPassword") }}
+            id="inspect-guess"
+            class="flex gap-1.5 items-center pt-3 text-ink-faint text-xs"
+            aria-live="polite">
+            <i class="pi pi-sparkles text-[0.6875rem]" aria-hidden="true"></i>
+            <Transition mode="out-in" name="swap">
+              <span :key="guess ?? ''">{{
+                t("tools.detect.looksLike", { type: guess ?? "" })
+              }}</span>
+            </Transition>
           </p>
-        </Field>
+        </Collapse>
+        <Collapse class="-mt-3" :open="inspect.needsPassword">
+          <div class="pt-3">
+            <Field
+              error-id="pfx-password-error"
+              for="pfx-password"
+              :error="
+                inspect.wrongPassword ? t('tools.pfx.wrongPassword') : undefined
+              "
+              :hint="t('tools.pfx.passwordHint')"
+              :label="
+                t('tools.pfx.password', { name: inspect.fileName ?? '' })
+              ">
+              <Password
+                ref="pfx-password"
+                v-model="inspect.password"
+                input-class="w-full"
+                input-id="pfx-password"
+                :feedback="false"
+                :input-props="{
+                  autocomplete: 'off',
+                  'aria-describedby': inspect.wrongPassword
+                    ? 'pfx-password-error'
+                    : undefined
+                }"
+                :invalid="inspect.wrongPassword"
+                toggle-mask
+                @update:model-value="inspect.wrongPassword = false" />
+            </Field>
+          </div>
+        </Collapse>
         <div class="flex flex-wrap gap-2 items-center">
           <label class="file-btn">
             <input
@@ -334,11 +343,14 @@ watch(
             <i class="pi pi-folder-open"></i>
             {{ t("tools.chooseFile") }}
           </label>
-          <span
-            v-if="inspect.fileName"
-            class="max-w-48 text-ink-faint text-xs truncate">
-            {{ inspect.fileName }}
-          </span>
+          <Transition mode="out-in" name="swap">
+            <span
+              v-if="inspect.fileName"
+              :key="inspect.fileName"
+              class="max-w-48 text-ink-faint text-xs truncate">
+              {{ inspect.fileName }}
+            </span>
+          </Transition>
           <Button
             class="ml-auto"
             severity="secondary"
@@ -356,27 +368,44 @@ watch(
             :loading="inspect.busy"></Button>
         </div>
       </form>
-      <section
-        v-if="inspect.result"
-        class="border-hairline border-t flex flex-col gap-4 mt-4 pt-4"
-        :aria-label="t('tools.result')">
-        <p class="flex gap-2 items-center text-ink-muted text-xs">
-          {{ t("tools.detect.detected") }}
-          <StatusPill tone="accent" :label="resultType ?? ''" />
-        </p>
-        <Pkcs12View
-          v-if="inspect.result.pkcs12"
-          :result="inspect.result.pkcs12" />
-        <CertChainView
-          v-else-if="inspect.result.chain"
-          :result="inspect.result.chain" />
-        <X509Details
-          v-else-if="inspect.result.certificate"
-          :details="inspect.result.certificate" />
-        <PrivkeyDetails
-          v-else-if="inspect.result.privateKey"
-          :details="inspect.result.privateKey" />
-      </section>
+      <!-- Result: a placeholder the first time, then each new result settles in -->
+      <Transition mode="out-in" name="swap">
+        <div
+          v-if="inspect.busy && !inspect.result && !inspect.needsPassword"
+          key="loading"
+          class="border-hairline border-t flex flex-col gap-3 mt-4 pt-4"
+          role="status"
+          :aria-label="t('tools.inspecting')">
+          <Skeleton height="1rem" width="8rem" />
+          <Skeleton height="2.5rem" />
+          <Skeleton height="2.5rem" width="90%" />
+          <Skeleton height="2.5rem" width="75%" />
+        </div>
+        <section
+          v-else-if="inspect.result"
+          :key="inspect.resultKey"
+          class="border-hairline border-t flex flex-col gap-4 mt-4 pt-4 result"
+          :data-busy="inspect.busy || undefined"
+          :aria-busy="inspect.busy || undefined"
+          :aria-label="t('tools.result')">
+          <p class="flex gap-2 items-center text-ink-muted text-xs">
+            {{ t("tools.detect.detected") }}
+            <StatusPill tone="accent" :label="resultType ?? ''" />
+          </p>
+          <Pkcs12View
+            v-if="inspect.result.pkcs12"
+            :result="inspect.result.pkcs12" />
+          <CertChainView
+            v-else-if="inspect.result.chain"
+            :result="inspect.result.chain" />
+          <X509Details
+            v-else-if="inspect.result.certificate"
+            :details="inspect.result.certificate" />
+          <PrivkeyDetails
+            v-else-if="inspect.result.privateKey"
+            :details="inspect.result.privateKey" />
+        </section>
+      </Transition>
     </Island>
 
     <!-- Convert -->
@@ -407,43 +436,52 @@ watch(
               :disabled="convert.busy"
               @change="onConvertFile(slot, $event)" />
             <span class="drop-icon">
-              <i
-                class="pi"
-                :class="
-                  convert[slot] !== null
-                    ? 'pi-check'
-                    : slot === 'cert'
-                      ? 'pi-file'
-                      : 'pi-key'
-                "></i>
+              <Transition mode="out-in" name="pop">
+                <i
+                  :key="convert[slot] !== null ? 'done' : 'empty'"
+                  class="pi"
+                  :class="
+                    convert[slot] !== null
+                      ? 'pi-check'
+                      : slot === 'cert'
+                        ? 'pi-file'
+                        : 'pi-key'
+                  "></i>
+              </Transition>
             </span>
             <span
               class="font-semibold text-ink text-sm"
               :required="slot === 'cert' || undefined">
               {{ slot === "cert" ? t("tools.certFile") : t("tools.keyFile") }}
             </span>
-            <span class="max-w-full text-ink-faint text-xs truncate">
-              {{ convert[slot]?.name ?? t("tools.choose") }}
-            </span>
+            <Transition mode="out-in" name="swap">
+              <span
+                :key="convert[slot]?.name ?? ''"
+                class="max-w-full text-ink-faint text-xs truncate">
+                {{ convert[slot]?.name ?? t("tools.choose") }}
+              </span>
+            </Transition>
           </label>
         </div>
-        <Field
-          v-if="convert.mode === 'pemToPfx'"
-          for="tools-pfx-password"
-          :hint="t('tools.pfxPasswordHint')"
-          :label="t('tools.pfxPassword')">
-          <Password
-            v-model="convert.password"
-            input-class="w-full"
-            input-id="tools-pfx-password"
-            :feedback="false"
-            :input-props="{ autocomplete: 'new-password' }"
-            toggle-mask />
-        </Field>
-        <PfxCompatSwitch
-          v-if="convert.mode === 'pemToPfx'"
-          v-model="convert.compatible"
-          input-id="tools-pfx-compat" />
+        <Collapse class="-mt-4" :open="convert.mode === 'pemToPfx'">
+          <div class="flex flex-col gap-4 pt-4">
+            <Field
+              for="tools-pfx-password"
+              :hint="t('tools.pfxPasswordHint')"
+              :label="t('tools.pfxPassword')">
+              <Password
+                v-model="convert.password"
+                input-class="w-full"
+                input-id="tools-pfx-password"
+                :feedback="false"
+                :input-props="{ autocomplete: 'new-password' }"
+                toggle-mask />
+            </Field>
+            <PfxCompatSwitch
+              v-model="convert.compatible"
+              input-id="tools-pfx-compat" />
+          </div>
+        </Collapse>
         <Button
           class="self-end"
           icon="pi pi-download"
@@ -456,6 +494,18 @@ watch(
 </template>
 
 <style scoped>
+/* A result being replaced stays visible but dimmed until the new one arrives */
+.result {
+  transition: opacity var(--dur) var(--ease-out);
+}
+.result[data-busy] {
+  opacity: 0.45;
+}
+.drop-icon {
+  transition:
+    color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
+}
 .file-btn {
   display: inline-flex;
   align-items: center;

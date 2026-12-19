@@ -331,40 +331,47 @@ watch(visible, () => {
             :placeholder="t('exportDlg.password')"
             required
             toggle-mask />
-          <Password
-            v-if="needsKeyPassword"
-            v-model="pfxPassword"
-            input-class="w-full"
-            :aria-label="
-              keyFormat === 'mobileconfig'
-                ? t('exportDlg.profilePassword')
-                : t('exportDlg.pfxPassword')
-            "
-            :feedback="false"
-            :input-props="{ autocomplete: 'new-password' }"
-            :placeholder="
-              keyFormat === 'mobileconfig'
-                ? t('exportDlg.profilePassword')
-                : t('exportDlg.pfxPassword')
-            "
-            :required="keyFormat === 'mobileconfig'"
-            toggle-mask />
-          <template v-if="keyFormat === 'mobileconfig'">
-            <p class="text-ink-muted text-xs">
-              {{ t("exportDlg.profileKeyHint") }}
-            </p>
-            <label
-              class="cursor-pointer flex gap-2 items-center text-sm"
-              :for="chainId">
-              <Checkbox v-model="profileChain" binary :input-id="chainId" />
-              <span class="text-ink">{{ t("exportDlg.profileChain") }}</span>
-            </label>
-          </template>
-          <PfxCompatSwitch
-            v-if="keyFormat === 'pfx'"
-            v-model="pfxCompatible"
-            :input-id="compatId" />
-          <Button
+          <Collapse class="-mt-2" :open="needsKeyPassword">
+            <div class="pt-2">
+              <Password
+                v-model="pfxPassword"
+                class="w-full"
+                input-class="w-full"
+                :aria-label="
+                  keyFormat === 'mobileconfig'
+                    ? t('exportDlg.profilePassword')
+                    : t('exportDlg.pfxPassword')
+                "
+                :feedback="false"
+                :input-props="{ autocomplete: 'new-password' }"
+                :placeholder="
+                  keyFormat === 'mobileconfig'
+                    ? t('exportDlg.profilePassword')
+                    : t('exportDlg.pfxPassword')
+                "
+                :required="keyFormat === 'mobileconfig'"
+                toggle-mask />
+            </div>
+          </Collapse>
+          <Collapse class="-mt-2" :open="keyFormat === 'mobileconfig'">
+            <div class="flex flex-col gap-2 pt-2">
+              <p class="text-ink-muted text-xs">
+                {{ t("exportDlg.profileKeyHint") }}
+              </p>
+              <label
+                class="cursor-pointer flex gap-2 items-center text-sm"
+                :for="chainId">
+                <Checkbox v-model="profileChain" binary :input-id="chainId" />
+                <span class="text-ink">{{ t("exportDlg.profileChain") }}</span>
+              </label>
+            </div>
+          </Collapse>
+          <Collapse class="-mt-2" :open="keyFormat === 'pfx'">
+            <div class="pt-2">
+              <PfxCompatSwitch v-model="pfxCompatible" :input-id="compatId" />
+            </div>
+          </Collapse>
+          <SwapButton
             class="self-end"
             icon="pi pi-key"
             severity="secondary"
@@ -381,7 +388,7 @@ watch(visible, () => {
                   ? t('exportDlg.exportPfx')
                   : t('exportDlg.exportKey')
             "
-            :loading="busy.exportPrivKey"></Button>
+            :loading="busy.exportPrivKey" />
         </form>
       </section>
     </div>

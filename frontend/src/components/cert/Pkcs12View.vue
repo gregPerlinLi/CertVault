@@ -131,12 +131,11 @@ const keySummary = (k: Pkcs12DTO["keys"][number]) =>
             class="pfx-chevron pi pi-chevron-down text-ink-faint text-xs"
             aria-hidden="true"></i>
         </button>
-        <div
-          v-if="openKey === i"
-          :id="`pfx-key-${i}`"
-          class="border-hairline border-t pt-4 px-3 pb-3">
-          <PrivkeyDetails :details="k.details" />
-        </div>
+        <Collapse :id="`pfx-key-${i}`" :open="openKey === i">
+          <div class="border-hairline border-t pt-4 px-3 pb-3">
+            <PrivkeyDetails :details="k.details" />
+          </div>
+        </Collapse>
       </div>
     </section>
 

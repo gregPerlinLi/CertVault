@@ -216,16 +216,20 @@ watch(algorithm, (newValue) => {
         </div>
         <div class="gap-4 grid grid-cols-2">
           <Field :label="t('request.algorithm')" :required="variant === 'ca'">
-            <InputText
-              v-if="variant === 'ssl' || caSelection !== null"
-              :aria-label="t('request.algorithm')"
-              :model-value="caSelection?.algorithm"
-              disabled />
-            <Select
-              v-else
-              v-model="algorithm"
-              :aria-label="t('request.algorithm')"
-              :options="['RSA', 'EC', 'Ed25519']"></Select>
+            <Transition mode="out-in" name="fade">
+              <InputText
+                v-if="variant === 'ssl' || caSelection !== null"
+                key="inherited"
+                :aria-label="t('request.algorithm')"
+                :model-value="caSelection?.algorithm"
+                disabled />
+              <Select
+                v-else
+                key="choice"
+                v-model="algorithm"
+                :aria-label="t('request.algorithm')"
+                :options="['RSA', 'EC', 'Ed25519']"></Select>
+            </Transition>
           </Field>
           <Field :label="t('request.keySize')" :required="isKeySizeRequired">
             <Select
@@ -328,33 +332,38 @@ watch(algorithm, (newValue) => {
         </Field>
         <Field :label="t('request.san')">
           <div class="flex flex-col gap-2">
-            <div
-              v-for="(row, i) in sans"
-              :key="row.id"
-              class="flex gap-2 items-start">
-              <Select
-                v-model="row.type"
-                class="shrink-0 w-32 sm:w-44"
-                :aria-label="t('request.sanType')"
-                :options="sanTypeOptions"
-                option-label="label"
-                option-value="value"
-                @change="sanInvalid.delete(row.id)"></Select>
-              <InputText
-                v-model="row.value"
-                class="font-code grow min-w-0 text-sm"
-                :aria-label="t('request.sanValue')"
-                :invalid="sanInvalid.has(row.id)"
-                :placeholder="t(`request.sanEg.${row.type}`)"
-                @focus="sanInvalid.delete(row.id)" />
-              <Button
-                icon="pi pi-trash"
-                severity="secondary"
-                variant="text"
-                rounded
-                :aria-label="t('request.sanRemove')"
-                @click="removeSan(i)"></Button>
-            </div>
+            <TransitionGroup
+              class="flex flex-col gap-2 relative"
+              name="list"
+              tag="div">
+              <div
+                v-for="(row, i) in sans"
+                :key="row.id"
+                class="flex gap-2 items-start">
+                <Select
+                  v-model="row.type"
+                  class="shrink-0 w-32 sm:w-44"
+                  :aria-label="t('request.sanType')"
+                  :options="sanTypeOptions"
+                  option-label="label"
+                  option-value="value"
+                  @change="sanInvalid.delete(row.id)"></Select>
+                <InputText
+                  v-model="row.value"
+                  class="font-code grow min-w-0 text-sm"
+                  :aria-label="t('request.sanValue')"
+                  :invalid="sanInvalid.has(row.id)"
+                  :placeholder="t(`request.sanEg.${row.type}`)"
+                  @focus="sanInvalid.delete(row.id)" />
+                <Button
+                  icon="pi pi-trash"
+                  severity="secondary"
+                  variant="text"
+                  rounded
+                  :aria-label="t('request.sanRemove')"
+                  @click="removeSan(i)"></Button>
+              </div>
+            </TransitionGroup>
             <Button
               class="self-start"
               icon="pi pi-plus"

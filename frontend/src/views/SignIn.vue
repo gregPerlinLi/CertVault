@@ -65,25 +65,19 @@ const trySignIn = async (ev: Event) => {
 <template>
   <main class="flex flex-col items-center justify-center min-h-dvh p-4">
     <!-- Corner controls -->
-    <div class="fixed flex gap-1 right-4 top-4">
-      <Button
-        severity="secondary"
-        variant="text"
-        rounded
+    <div class="fixed flex gap-1 right-4 rise top-4" style="--i: 2">
+      <ToggleIconButton
         :aria-label="isDark ? t('header.themeLight') : t('header.themeDark')"
-        :icon="isDark ? 'pi pi-sun' : 'pi pi-moon'"
+        :icon="isDark ? 'pi-sun' : 'pi-moon'"
         @click="
           (ev: MouseEvent) =>
             setPreference(isDark ? 'light' : 'dark', ev.currentTarget)
-        "></Button>
-      <Button
-        class="font-semibold text-sm w-10"
-        severity="secondary"
-        variant="text"
-        rounded
+        " />
+      <ToggleIconButton
+        class="w-10"
         :aria-label="t('header.switchLang')"
-        :label="t('header.langShort')"
-        @click="locale = locale === 'zh-CN' ? 'en' : 'zh-CN'"></Button>
+        :text="t('header.langShort')"
+        @click="locale = locale === 'zh-CN' ? 'en' : 'zh-CN'" />
     </div>
 
     <div class="glass flex flex-col gap-6 max-w-sm p-7 rise w-full sm:p-8">

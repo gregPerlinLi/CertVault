@@ -278,11 +278,15 @@ onBeforeMount(() => refresh());
         :to="tile.to">
         <span class="text-ink-muted text-xs">{{ t(tile.key) }}</span>
         <span class="font-semibold num text-3xl text-ink tracking-tight">
-          <Skeleton
-            v-if="tile.value === null && !loaded"
-            height="2.25rem"
-            width="3.5rem" />
-          <template v-else>{{ fmtNumber(tile.value) }}</template>
+          <Transition mode="out-in" name="swap">
+            <Skeleton
+              v-if="tile.value === null && !loaded"
+              height="2.25rem"
+              width="3.5rem" />
+            <span v-else :key="tile.value ?? 'none'">{{
+              fmtNumber(tile.value)
+            }}</span>
+          </Transition>
         </span>
       </component>
     </section>
@@ -295,13 +299,15 @@ onBeforeMount(() => refresh());
         style="--i: 2"
         :description="t('dashboard.sky.subtitle')"
         :title="t('dashboard.sky.title')">
-        <Skeleton v-if="!loaded" height="18rem" border-radius="18px" />
-        <TrustConstellation
-          v-else
-          :cas="cas"
-          :certs="certs"
-          :truncated="truncated"
-          @open="openInfo" />
+        <Transition mode="out-in" name="fade">
+          <Skeleton v-if="!loaded" height="18rem" border-radius="18px" />
+          <TrustConstellation
+            v-else
+            :cas="cas"
+            :certs="certs"
+            :truncated="truncated"
+            @open="openInfo" />
+        </Transition>
       </Island>
 
       <Island
@@ -309,20 +315,22 @@ onBeforeMount(() => refresh());
         style="--i: 3"
         :description="t('dashboard.runway.subtitle')"
         :title="t('dashboard.runway.title')">
-        <div v-if="!loaded" class="flex flex-col gap-3">
-          <Skeleton height="2.25rem" border-radius="12px" />
-          <Skeleton
-            v-for="i in 4"
-            :key="i"
-            height="2.5rem"
-            border-radius="12px" />
-        </div>
-        <ExpiryRunway
-          v-else
-          :can-renew="canRenew"
-          :items="runwayItems"
-          @open="openInfo"
-          @renew="openRenew" />
+        <Transition mode="out-in" name="fade">
+          <div v-if="!loaded" class="flex flex-col gap-3">
+            <Skeleton height="2.25rem" border-radius="12px" />
+            <Skeleton
+              v-for="i in 4"
+              :key="i"
+              height="2.5rem"
+              border-radius="12px" />
+          </div>
+          <ExpiryRunway
+            v-else
+            :can-renew="canRenew"
+            :items="runwayItems"
+            @open="openInfo"
+            @renew="openRenew" />
+        </Transition>
       </Island>
     </div>
 
@@ -357,50 +365,53 @@ onBeforeMount(() => refresh());
             <i class="pi pi-angle-right text-xs"></i>
           </RouterLink>
         </template>
-        <div v-if="!loaded" class="flex flex-col gap-3">
-          <Skeleton
-            v-for="i in 4"
-            :key="i"
-            height="2.5rem"
-            border-radius="12px" />
-        </div>
-        <p
-          v-else-if="sessions.length === 0"
-          class="py-6 text-center text-ink-muted text-sm">
-          {{ t("dashboard.sessions.empty") }}
-        </p>
-        <ul v-else class="divide-hairline divide-y flex flex-col">
-          <li
-            v-for="s in sessions"
-            :key="s.uuid"
-            class="flex gap-3 items-center py-2.5">
-            <span
-              class="session-dot"
-              :data-online="s.isOnline || undefined"
-              aria-hidden="true"></span>
-            <div class="flex flex-col grow min-w-0">
-              <span class="text-ink text-sm truncate">
-                {{ s.browser }} · {{ s.platform }}
-              </span>
-              <span class="num text-ink-faint text-xs truncate">
-                {{ s.ipAddress }} · {{ parseIpRegion(s) }}
-              </span>
-            </div>
-            <div class="flex flex-col items-end shrink-0">
-              <StatusPill
-                v-if="s.isCurrentSession"
-                tone="success"
-                :label="t('dashboard.sessions.current')" />
-              <StatusPill
-                v-else-if="s.isOnline"
-                tone="accent"
-                :label="t('dashboard.sessions.online')" />
-              <span class="num text-ink-faint text-xs mt-0.5">
-                {{ fmtRelative(s.loginTime) }}
-              </span>
-            </div>
-          </li>
-        </ul>
+        <Transition mode="out-in" name="fade">
+          <div v-if="!loaded" class="flex flex-col gap-3">
+            <Skeleton
+              v-for="i in 4"
+              :key="i"
+              height="2.5rem"
+              border-radius="12px" />
+          </div>
+          <p
+            v-else-if="sessions.length === 0"
+            class="py-6 text-center text-ink-muted text-sm">
+            {{ t("dashboard.sessions.empty") }}
+          </p>
+          <ul v-else class="divide-hairline divide-y flex flex-col">
+            <li
+              v-for="(s, i) in sessions"
+              :key="s.uuid"
+              class="flex gap-3 items-center py-2.5 reveal"
+              :style="{ '--i': Math.min(i, 6) * 0.5 }">
+              <span
+                class="session-dot"
+                :data-online="s.isOnline || undefined"
+                aria-hidden="true"></span>
+              <div class="flex flex-col grow min-w-0">
+                <span class="text-ink text-sm truncate">
+                  {{ s.browser }} · {{ s.platform }}
+                </span>
+                <span class="num text-ink-faint text-xs truncate">
+                  {{ s.ipAddress }} · {{ parseIpRegion(s) }}
+                </span>
+              </div>
+              <div class="flex flex-col items-end shrink-0">
+                <StatusPill
+                  v-if="s.isCurrentSession"
+                  tone="success"
+                  :label="t('dashboard.sessions.current')" />
+                <StatusPill
+                  v-else-if="s.isOnline"
+                  tone="accent"
+                  :label="t('dashboard.sessions.online')" />
+                <span class="num text-ink-faint text-xs mt-0.5">
+                  {{ fmtRelative(s.loginTime) }}
+                </span>
+              </div>
+            </li>
+          </ul>
+        </Transition>
       </Island>
     </div>
 

@@ -93,7 +93,11 @@ watch(visible, () => {
             fmtDate(data?.notAfter)
           }}</span>
           <i class="pi pi-arrow-right text-accent text-xs"></i>
-          <span class="font-semibold text-ink">{{ newEnd }}</span>
+          <Transition mode="out-in" name="swap">
+            <span :key="newEnd" class="font-semibold num text-ink">{{
+              newEnd
+            }}</span>
+          </Transition>
         </span>
       </div>
       <Field

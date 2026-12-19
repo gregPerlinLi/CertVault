@@ -238,6 +238,23 @@ A new module, dialog or view is not done until its states change smoothly. Check
 
 Durations come from the tokens (`--dur-fast` for fades and hovers, `--dur` for movement), easing from `--ease-out`. Stagger lists at 20–30ms per item, capped. Test with reduced motion on.
 
+Shared helpers (`main.css` and components), use them before writing new transitions:
+
+| Helper | For |
+|---|---|
+| `<Transition name="swap" mode="out-in">` | a value or label replaced by another (key the child by the value) |
+| `<Transition name="fade">` | something appearing or disappearing in place (filter buttons, empty states) |
+| `<Transition name="pop" mode="out-in">` | a small confirming icon (file chosen, check) |
+| `<TransitionGroup name="list">` | rows added to or removed from a list |
+| `.reveal`, `.reveal-glow` | a new result shown once; `--i` staggers |
+| `Collapse` | content that expands or collapses |
+| `SwapButton` | a button whose label changes (counts, modes, Copy → Copied) |
+| `ToggleIconButton` | an icon or short text that cycles (theme, language) |
+| `OperationButton :loading` | a row action while it runs |
+| `Field :error` | a field error that replaces its hint |
+
+Keep stale data visible (dimmed) while refreshing instead of clearing it first, so empty states do not flash. Panels and drawers keep their content until they have finished closing.
+
 ## Components
 
 ### Buttons

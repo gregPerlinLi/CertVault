@@ -195,7 +195,9 @@ const copy = async (v: string) => {
           <dt>{{ row.label }}</dt>
           <dd class="break-words text-ink">
             {{ row.value }}
-            <span v-if="showOid && row.oid" class="x-oid">{{ row.oid }}</span>
+            <Transition name="swap">
+              <span v-if="showOid && row.oid" class="x-oid">{{ row.oid }}</span>
+            </Transition>
           </dd>
         </div>
         <div class="x-row">
@@ -287,7 +289,7 @@ const copy = async (v: string) => {
         <h3 :id="`${uid}-priv`" class="mb-0! x-heading">
           {{ t("privkey.sections.privateKey") }}
         </h3>
-        <Button
+        <SwapButton
           size="small"
           severity="secondary"
           variant="text"
@@ -295,7 +297,7 @@ const copy = async (v: string) => {
           :label="revealed ? t('privkey.hide') : t('privkey.reveal')"
           :aria-expanded="revealed"
           :aria-controls="`${uid}-priv-list`"
-          @click="revealed = !revealed"></Button>
+          @click="revealed = !revealed" />
       </div>
       <p class="flex gap-2 items-start mb-1 private-note text-xs/5">
         <i class="mt-0.5 pi pi-shield text-[0.75rem]" aria-hidden="true"></i>
@@ -319,19 +321,23 @@ const copy = async (v: string) => {
               @click="copy(block.copy)"></Button>
           </dt>
           <dd>
-            <pre
-              v-if="revealed"
-              class="font-code max-h-32 overflow-y-auto px-3 py-2 text-ink text-xs whitespace-pre-wrap well"
-              :class="block.hex ? 'break-words' : 'break-all'"
-              tabindex="0"
-              :aria-label="block.label"
-              >{{ block.value }}</pre>
-            <p
-              v-else
-              class="font-code px-3 py-2 select-none text-ink-faint text-xs well">
-              <span aria-hidden="true">{{ MASK }}</span>
-              <span class="sr-only">{{ t("privkey.hiddenValue") }}</span>
-            </p>
+            <Transition mode="out-in" name="swap">
+              <pre
+                v-if="revealed"
+                key="value"
+                class="font-code max-h-32 overflow-y-auto px-3 py-2 text-ink text-xs whitespace-pre-wrap well"
+                :class="block.hex ? 'break-words' : 'break-all'"
+                tabindex="0"
+                :aria-label="block.label"
+                >{{ block.value }}</pre>
+              <p
+                v-else
+                key="mask"
+                class="font-code px-3 py-2 select-none text-ink-faint text-xs well">
+                <span aria-hidden="true">{{ MASK }}</span>
+                <span class="sr-only">{{ t("privkey.hiddenValue") }}</span>
+              </p>
+            </Transition>
           </dd>
         </div>
       </dl>

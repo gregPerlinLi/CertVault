@@ -36,6 +36,8 @@ const { isUser, isAdmin, isSuperadmin } = useUserStore();
 
 /* Reactives */
 const loading = ref(false);
+/** Row action in progress, "<action>:<uuid>" */
+const busyRow = ref<string | null>(null);
 const searchKeyword = ref("");
 const filters = reactive({
   status: null as CertStatusFilter | null,
@@ -210,15 +212,17 @@ const tryToggleCertAvailable = (data: CaInfoDTO) =>
     rejectProps: { severity: "secondary" },
     accept: async () => {
       const msg = info(t("cert.toggle.progress"));
+      busyRow.value = `toggle:${data.uuid}`;
 
       try {
         await toggleCaAvailability({ uuid: data.uuid });
         success(t("cert.toggle.done"));
-        refresh();
+        await refresh();
       } catch (err: unknown) {
         error((err as Error).message, t("cert.toggle.failed"));
       }
 
+      busyRow.value = null;
       remove(msg);
     }
   });
@@ -242,15 +246,17 @@ const confirmDelete = (data: CaInfoDTO | CertInfoDTO) =>
     rejectProps: { severity: "secondary" },
     accept: async () => {
       const msg = info(t("cert.del.progress"));
+      busyRow.value = `delete:${data.uuid}`;
 
       try {
         await delCertFn.value({ uuid: data.uuid });
         success(t("cert.del.done"));
-        refresh();
+        await refresh();
       } catch (err: unknown) {
         error((err as Error).message, t("cert.del.failed"));
       }
 
+      busyRow.value = null;
       remove(msg);
     }
   });
@@ -263,7 +269,11 @@ onBeforeMount(() => refresh());
   <Island :padded="false" class="rise">
     <template #title>
       <p class="text-ink-muted text-sm">
-        {{ t("cert.total", { n: fmtNumber(pagination.total) }) }}
+        <Transition mode="out-in" name="swap">
+          <span :key="pagination.total">{{
+            t("cert.total", { n: fmtNumber(pagination.total) })
+          }}</span>
+        </Transition>
       </p>
     </template>
     <template #actions>
@@ -309,7 +319,7 @@ onBeforeMount(() => refresh());
       v-model:rows="pagination.limit"
       v-model:sort-field="sortField"
       v-model:sort-order="sortOrder"
-      class="glass-table"
+      class="glass-table reveal"
       data-key="uuid"
       :loading="loading"
       :row-class="
@@ -353,14 +363,16 @@ onBeforeMount(() => refresh());
               :options="availableOptions"
               :placeholder="t('filter.anyAvailability')" />
           </template>
-          <Button
-            v-if="filterCount > 0"
-            icon="pi pi-filter-slash"
-            severity="secondary"
-            size="small"
-            variant="text"
-            :label="t('filter.clear')"
-            @click="clearFilters"></Button>
+          <Transition name="fade">
+            <Button
+              v-if="filterCount > 0"
+              icon="pi pi-filter-slash"
+              severity="secondary"
+              size="small"
+              variant="text"
+              :label="t('filter.clear')"
+              @click="clearFilters"></Button>
+          </Transition>
         </div>
       </template>
       <template #empty>
@@ -545,6 +557,7 @@ onBeforeMount(() => refresh());
               :label="
                 data.available ? t('cert.op.disable') : t('cert.op.enable')
               "
+              :loading="busyRow === `toggle:${data.uuid}`"
               @click="tryToggleCertAvailable(data)" />
             <template v-if="canManage">
               <span
@@ -560,6 +573,7 @@ onBeforeMount(() => refresh());
                 icon="pi-trash"
                 severity="danger"
                 :label="t('cert.op.delete')"
+                :loading="busyRow === `delete:${data.uuid}`"
                 @click="tryDelCert(data)" />
             </template>
           </div>

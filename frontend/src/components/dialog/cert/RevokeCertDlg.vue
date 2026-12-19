@@ -134,49 +134,59 @@ watch(visible, () => {
         </div>
       </fieldset>
 
-      <Field
-        v-if="compromise"
-        for="revoke-invalidity"
-        :hint="t('revoke.invalidityHint')"
-        :label="t('revoke.invalidityDate')">
-        <DatePicker
-          v-model="invalidityDate"
-          class="w-full"
-          hour-format="24"
-          input-id="revoke-invalidity"
-          :max-date="new Date()"
-          show-icon
-          show-time />
-      </Field>
+      <!-- Each block brings its own spacing, so closed ones leave no gap -->
+      <Collapse class="-mt-4" :open="compromise">
+        <div class="pt-4">
+          <Field
+            for="revoke-invalidity"
+            :hint="t('revoke.invalidityHint')"
+            :label="t('revoke.invalidityDate')">
+            <DatePicker
+              v-model="invalidityDate"
+              class="w-full"
+              hour-format="24"
+              input-id="revoke-invalidity"
+              :max-date="new Date()"
+              show-icon
+              show-time />
+          </Field>
+        </div>
+      </Collapse>
 
-      <p v-if="variant === 'ssl' && compromise" class="text-ink-muted text-xs">
-        {{ t("revoke.allVersionsForced") }}
-      </p>
-      <label
-        v-else-if="variant === 'ssl'"
-        class="cursor-pointer flex gap-2 items-start text-sm"
-        for="revoke-all">
-        <Checkbox v-model="allVersions" binary input-id="revoke-all" />
-        <span class="flex flex-col">
-          <span class="text-ink">{{ t("revoke.allVersions") }}</span>
-          <span class="text-ink-faint text-xs">{{
-            t("revoke.allVersionsHint")
-          }}</span>
-        </span>
-      </label>
+      <Transition v-if="variant === 'ssl'" mode="out-in" name="fade">
+        <p v-if="compromise" key="forced" class="text-ink-muted text-xs">
+          {{ t("revoke.allVersionsForced") }}
+        </p>
+        <label
+          v-else
+          key="choice"
+          class="cursor-pointer flex gap-2 items-start text-sm"
+          for="revoke-all">
+          <Checkbox v-model="allVersions" binary input-id="revoke-all" />
+          <span class="flex flex-col">
+            <span class="text-ink">{{ t("revoke.allVersions") }}</span>
+            <span class="text-ink-faint text-xs">{{
+              t("revoke.allVersionsHint")
+            }}</span>
+          </span>
+        </label>
+      </Transition>
 
-      <Field
-        v-if="needsConfirm"
-        for="revoke-confirm"
-        :hint="t('revoke.confirmHint', { name: data?.comment ?? '' })"
-        :label="t('revoke.confirm')">
-        <InputText
-          id="revoke-confirm"
-          v-model="confirmText"
-          autocomplete="off"
-          :disabled="busy"
-          :placeholder="data?.comment" />
-      </Field>
+      <Collapse class="-mt-4" :open="needsConfirm">
+        <div class="pt-4">
+          <Field
+            for="revoke-confirm"
+            :hint="t('revoke.confirmHint', { name: data?.comment ?? '' })"
+            :label="t('revoke.confirm')">
+            <InputText
+              id="revoke-confirm"
+              v-model="confirmText"
+              autocomplete="off"
+              :disabled="busy"
+              :placeholder="data?.comment" />
+          </Field>
+        </div>
+      </Collapse>
     </form>
     <template #footer>
       <Button

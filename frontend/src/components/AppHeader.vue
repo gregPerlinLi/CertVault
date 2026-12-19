@@ -102,6 +102,7 @@ const trySignOut = () =>
       busy.value = false;
     }
   });
+const menuOpen = ref(false);
 </script>
 
 <template>
@@ -124,28 +125,23 @@ const trySignOut = () =>
     </Transition>
 
     <div class="flex gap-1 items-center ml-auto">
-      <Button
+      <ToggleIconButton
         v-tooltip.bottom="themeLabel"
-        severity="secondary"
-        variant="text"
-        rounded
         :aria-label="themeLabel"
-        :icon="`pi ${themeIcon}`"
-        @click="cycleTheme"></Button>
-      <Button
+        :icon="themeIcon"
+        @click="cycleTheme" />
+      <ToggleIconButton
         v-tooltip.bottom="t('header.switchLang')"
-        class="font-semibold text-sm w-10"
-        severity="secondary"
-        variant="text"
-        rounded
+        class="w-10"
         :aria-label="t('header.switchLang')"
-        :label="t('header.langShort')"
-        @click="toggleLocale"></Button>
+        :text="t('header.langShort')"
+        @click="toggleLocale" />
 
       <button
         class="user-chip"
         type="button"
         aria-haspopup="menu"
+        :aria-expanded="menuOpen"
         :aria-label="t('header.userMenu')"
         :disabled="busy"
         @click="userMenu?.toggle($event)">
@@ -159,14 +155,27 @@ const trySignOut = () =>
           <span class="text-ink-faint text-xs">{{ displayRole }}</span>
         </span>
         <i
-          class="hidden pi pi-chevron-down text-[0.65rem] text-ink-faint sm:block"></i>
+          class="chip-chevron hidden pi pi-chevron-down text-[0.65rem] text-ink-faint sm:block"
+          :data-open="menuOpen || undefined"
+          aria-hidden="true"></i>
       </button>
-      <Menu ref="user-menu" :model="menuItems" popup />
+      <Menu
+        ref="user-menu"
+        :model="menuItems"
+        popup
+        @hide="menuOpen = false"
+        @show="menuOpen = true" />
     </div>
   </header>
 </template>
 
 <style scoped>
+.chip-chevron {
+  transition: transform var(--dur) var(--ease-out);
+}
+.chip-chevron[data-open] {
+  transform: rotate(180deg);
+}
 .user-chip {
   display: flex;
   align-items: center;

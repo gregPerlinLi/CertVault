@@ -426,7 +426,8 @@ ul.chain-tree .chain-node[aria-selected="true"] {
     transition:
       transform 420ms var(--ease-spring),
       width 420ms var(--ease-spring),
-      height 420ms var(--ease-spring);
+      height 420ms var(--ease-spring),
+      opacity var(--dur-fast) ease;
   }
   .cert-up-enter-active,
   .cert-down-enter-active {

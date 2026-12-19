@@ -132,6 +132,7 @@ defineExpose({
 
 <template>
   <AsyncDataTable
+    class="reveal"
     v-model:first="first"
     ref="table"
     v-model:rows="rows"
@@ -155,12 +156,23 @@ defineExpose({
     <template #header>
       <div class="flex flex-wrap gap-3 items-center">
         <p class="mr-auto text-ink-muted text-sm">
-          {{ t("users.total", { n: fmtNumber(totalRecords) }) }}
-          <span
-            v-if="selection.length > 0"
-            class="font-semibold ml-2 text-accent">
-            · {{ t("common.selected", { n: selection.length }) }}
-          </span>
+          <Transition mode="out-in" name="swap">
+            <span :key="totalRecords">{{
+              t("users.total", { n: fmtNumber(totalRecords) })
+            }}</span>
+          </Transition>
+          <Transition name="fade">
+            <span
+              v-if="selection.length > 0"
+              class="font-semibold ml-2 text-accent">
+              ·
+              <Transition mode="out-in" name="swap">
+                <span :key="selection.length">{{
+                  t("common.selected", { n: selection.length })
+                }}</span>
+              </Transition>
+            </span>
+          </Transition>
         </p>
         <slot name="actions"></slot>
         <FilterSelect

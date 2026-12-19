@@ -111,22 +111,29 @@ watch(visible, () => {
             :disabled="busy"
             @change="readFile(slot, $event)" />
           <span class="drop-icon">
-            <i
-              class="pi"
-              :class="
-                files[slot].data !== undefined
-                  ? 'pi-check'
-                  : slot === 'cert'
-                    ? 'pi-file'
-                    : 'pi-key'
-              "></i>
+            <Transition mode="out-in" name="pop">
+              <i
+                :key="files[slot].data !== undefined ? 'done' : 'empty'"
+                class="pi"
+                :class="
+                  files[slot].data !== undefined
+                    ? 'pi-check'
+                    : slot === 'cert'
+                      ? 'pi-file'
+                      : 'pi-key'
+                "></i>
+            </Transition>
           </span>
           <span class="font-semibold text-ink text-sm" required>
             {{ slot === "cert" ? t("importCa.cert") : t("importCa.key") }}
           </span>
-          <span class="max-w-full text-ink-faint text-xs truncate">
-            {{ files[slot].name ?? t("importCa.choose") }}
-          </span>
+          <Transition mode="out-in" name="swap">
+            <span
+              :key="files[slot].name ?? ''"
+              class="max-w-full text-ink-faint text-xs truncate">
+              {{ files[slot].name ?? t("importCa.choose") }}
+            </span>
+          </Transition>
         </label>
       </div>
       <Field for="import-comment" required :label="t('importCa.comment')">
@@ -186,6 +193,11 @@ watch(visible, () => {
   border-radius: 11px;
   color: var(--accent);
   background: var(--accent-soft);
+}
+.drop-icon {
+  transition:
+    color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
 }
 .drop[data-filled] .drop-icon {
   color: var(--success);
