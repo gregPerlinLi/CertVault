@@ -54,6 +54,12 @@ The following table lists the configurable parameters of the CertVault chart and
 | `pki.profileIdentifier` | Reverse-DNS prefix of Apple configuration profiles; `""` uses the reversed host of `server.baseUrl` | `""` |
 | `audit.retentionDays` | Days to keep audit entries, `0` keeps them forever | `180` |
 | `audit.stdout` | Also print audit entries to stdout as JSON lines | `true` |
+| `mcp.enabled` | Serve the MCP endpoint (`/mcp`) for AI clients | `false` |
+| `mcp.protocol` | `stateless` (MCP 2025 revisions) or `modern` (2026-07-28 revision) | `stateless` |
+| `mcp.rateLimitPerMinute` | MCP requests per API token and minute on each replica (`0`: unlimited) | `60` |
+| `mcp.issueRateLimitPerMinute` | Certificates issued or renewed through MCP per token and minute on each replica | `10` |
+| `mcp.privkeyLinkTtl` | Lifetime of one-time private key download links | `10m` |
+| `mcp.requestStateSecret` | Modern protocol only: at least 32 bytes, the same on every replica; stored in the Secret | `""` |
 | `management.endpointsInclude` | Actuator endpoints exposed on the management port | `health,info,prometheus` |
 | `management.healthShowDetails` | Health details visibility (`never`, `when-authorized`, `always`) | `when-authorized` |
 | `oidc.enabled`                              | Enable OIDC authentication                                            | `false`                    |

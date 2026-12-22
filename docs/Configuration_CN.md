@@ -84,7 +84,7 @@ RSA 密钥对用于加密存储敏感数据（如证书私钥）。
 
 > **警告：** 请务必备份 RSA 加密私钥。私钥丢失或被替换后，已存储的私钥将无法解密。
 >
-> 使用 Helm Chart 部署时，`encrypt.rsa.key.*` 留空（或为 `changeme`）会由 Chart 在安装时自动生成，详见 [Helm 自动管理密钥](#4-helm-自动管理密钥)。
+> 使用 Helm Chart 部署时，`encrypt.rsa.key.*` 留空（或为 `changeme`）会由 Chart 在安装时自动生成，详见 [Helm 自动管理密钥](#5-helm-自动管理密钥)。
 
 ### 3. 认证配置
 
@@ -97,11 +97,11 @@ API 令牌的权限分两级：
 
 | 权限范围 | 细粒度权限 |
 |-------|-------------|
-| `read` | `profile:read`、`ssl:read`、`ca:read`、`audit:read` |
+| `read` | `profile:read`、`ssl:read`、`ca:read`、`audit:read`、`mcp` |
 | `write` | `ssl:issue`、`ssl:renew`、`ssl:comment`、`ssl:revoke`、`ssl:delete`、`ssl:privkey`、`tools` |
 | `admin` | `ca:view`、`ca:manage`、`ca:revoke`、`ca:privkey`、`binding`（管理员）；`users:manage`、`sessions:manage`、`audit:all`（超级管理员） |
 
-导出私钥（`ssl:privkey`、`ca:privkey`）不包含在任何“全部”中，必须单独勾选；它们只增加权限，不会收窄令牌。令牌被收窄后，未被任何权限覆盖的接口一律拒绝。被拒绝的请求返回 403，并注明缺少的权限。`GET /api/v1/user/token/permissions` 可列出全部权限。3.5.0 之前创建的令牌没有细粒度权限，行为不变；但导出私钥需要新建带 `ssl:privkey` 或 `ca:privkey` 的令牌。
+导出私钥（`ssl:privkey`、`ca:privkey`）和 `mcp`（连接 AI 客户端，见 [MCP](MCP_CN.md)）不包含在任何“全部”中，必须单独勾选；它们只增加权限，不会收窄令牌。令牌被收窄后，未被任何权限覆盖的接口一律拒绝。被拒绝的请求返回 403，并注明缺少的权限。`GET /api/v1/user/token/permissions` 可列出全部权限。3.5.0 之前创建的令牌没有细粒度权限，行为不变；但导出私钥需要新建带 `ssl:privkey` 或 `ca:privkey` 的令牌。
 
 令牌创建后仍可在“账户 → 安全”或通过 API 修改（均需交互式登录，不能使用 API 令牌）：
 
@@ -132,7 +132,22 @@ API 令牌的权限分两级：
 >
 > 只需配置私钥，公钥会由私钥推导。如仍需配置 `AUTH_JWT_PUBLIC_KEY`，可通过 `openssl rsa -in jwt.key -pubout -out jwt.pub` 导出。
 
-### 4. Helm 自动管理密钥
+### 4. MCP（AI 客户端）
+
+MCP 端点（`/mcp`）让 AI 客户端使用带 `mcp` 权限的 API 令牌访问 CertVault，默认关闭。工具、客户端配置和安全说明见 [MCP](MCP_CN.md)。
+
+| 配置项 | 类型 | 必填 | 默认值 | 环境变量 | 说明 |
+|---|---|---|---|---|---|
+| `mcp.enabled` | 布尔 | 否 | `false` | `MCP_ENABLED` | 在 `/mcp` 提供 MCP 端点 |
+| `mcp.protocol` | 字符串 | 否 | `stateless` | `MCP_PROTOCOL` | `stateless`（MCP 2025 系列版本）或 `modern`（2026-07-28 新版） |
+| `mcp.rate-limit-per-minute` | 整数 | 否 | `60` | `MCP_RATE_LIMIT_PER_MINUTE` | 每个令牌每分钟的 MCP 请求数，按副本分别计算，`0` 为不限 |
+| `mcp.issue-rate-limit-per-minute` | 整数 | 否 | `10` | `MCP_ISSUE_RATE_LIMIT_PER_MINUTE` | 每个令牌每分钟通过 MCP 签发或续期的证书数，按副本分别计算 |
+| `mcp.privkey-link-ttl` | 时长 | 否 | `10m` | `MCP_PRIVKEY_LINK_TTL` | 一次性私钥下载链接的有效期（1 秒到 1 天） |
+| `mcp.request-state-secret` | 字符串 | 多副本且为 `modern` 时必填 | 空 | `MCP_REQUEST_STATE_SECRET` | 用于新版协议多次往返状态的签名，至少 32 字节，各副本必须相同 |
+
+使用 Helm 时，对应 `mcp.enabled`、`mcp.protocol`、`mcp.rateLimitPerMinute`、`mcp.issueRateLimitPerMinute`、`mcp.privkeyLinkTtl`、`mcp.requestStateSecret`（保存在 Secret 中）。
+
+### 5. Helm 自动管理密钥
 
 使用 Helm Chart 部署时，RSA 加密密钥（`encrypt.rsa.key.*`）和 JWT 签名密钥（`auth.jwt.*`）可以留空（或保持 `changeme`）。Chart 会在安装时自动生成密钥，并保存到名为 `<release fullname>-keys` 的 Secret 中。该 Secret 带有 `helm.sh/resource-policy: keep` 注解，执行 `helm uninstall` 后仍会保留，后续升级时会复用其中的密钥。
 

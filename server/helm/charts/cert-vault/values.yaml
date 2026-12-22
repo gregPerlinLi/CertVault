@@ -91,6 +91,22 @@ audit:
   retentionDays: 180
   stdout: true
 
+## MCP (Model Context Protocol) endpoint at /mcp, for AI clients authenticated with API tokens that have the mcp permission
+## @param mcp.enabled Serve the MCP endpoint
+## @param mcp.protocol stateless (MCP 2025 revisions, supported by current clients) or modern (the 2026-07-28 revision)
+## @param mcp.rateLimitPerMinute MCP requests per API token and minute on each replica (0: unlimited)
+## @param mcp.issueRateLimitPerMinute Certificates issued or renewed through MCP per API token and minute on each replica (0: unlimited)
+## @param mcp.privkeyLinkTtl Lifetime of the one-time private key download links given to AI clients
+## @param mcp.requestStateSecret Modern protocol only: secret (at least 32 bytes) sealing multi round-trip state, the same on every replica; stored in the Secret ("": random per replica)
+##
+mcp:
+  enabled: false
+  protocol: "stateless"
+  rateLimitPerMinute: 60
+  issueRateLimitPerMinute: 10
+  privkeyLinkTtl: "10m"
+  requestStateSecret: ""
+
 ## Management (actuator) configuration, served on service.ports.management
 ## @param management.endpointsInclude Comma separated actuator endpoints to expose
 ## @param management.healthShowDetails Health details visibility: never, when-authorized, always

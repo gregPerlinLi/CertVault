@@ -230,6 +230,11 @@ make install
 | `PKI_POLICY_OIDS / PKI_CPS_URL` | SSL 证书的证书策略与 CPS 地址 | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
 | `AUDIT_RETENTION_DAYS` | 审计日志保留天数，0 为永久保留（默认 180） | `AUDIT_RETENTION_DAYS=365` |
 | `AUDIT_STDOUT` | 同时以 JSON 行输出审计日志到标准输出（默认 true） | `AUDIT_STDOUT=false` |
+| `MCP_ENABLED` | 在 `/mcp` 为 AI 客户端提供 MCP 端点（默认 false，见 [MCP](MCP_CN.md)） | `MCP_ENABLED=true` |
+| `MCP_PROTOCOL` | `stateless`（默认）或 `modern` | `MCP_PROTOCOL=stateless` |
+| `MCP_RATE_LIMIT_PER_MINUTE / MCP_ISSUE_RATE_LIMIT_PER_MINUTE` | 每个令牌每分钟的 MCP 请求数 / 签发证书数（默认 60 / 10） | `MCP_RATE_LIMIT_PER_MINUTE=120` |
+| `MCP_PRIVKEY_LINK_TTL` | 一次性私钥链接的有效期（默认 `10m`） | `MCP_PRIVKEY_LINK_TTL=15m` |
+| `MCP_REQUEST_STATE_SECRET` | 仅 `modern`：至少 32 字节，各副本必须相同 | `MCP_REQUEST_STATE_SECRET="$(openssl rand -hex 32)"` |
 
 ## 验证部署
 

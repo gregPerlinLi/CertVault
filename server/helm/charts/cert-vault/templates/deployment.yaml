@@ -156,6 +156,26 @@ spec:
               value: {{ .stdout | toString | quote }}
             {{- end }}
             {{- end }}
+            {{- with .Values.mcp }}
+            - name: MCP_ENABLED
+              value: {{ .enabled | default false | toString | quote }}
+            {{- with .protocol }}
+            - name: MCP_PROTOCOL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- if not (kindIs "invalid" .rateLimitPerMinute) }}
+            - name: MCP_RATE_LIMIT_PER_MINUTE
+              value: {{ .rateLimitPerMinute | toString | quote }}
+            {{- end }}
+            {{- if not (kindIs "invalid" .issueRateLimitPerMinute) }}
+            - name: MCP_ISSUE_RATE_LIMIT_PER_MINUTE
+              value: {{ .issueRateLimitPerMinute | toString | quote }}
+            {{- end }}
+            {{- with .privkeyLinkTtl }}
+            - name: MCP_PRIVKEY_LINK_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.management }}
             {{- with .endpointsInclude }}
             - name: SPRING_MANAGEMENT_ENDPOINTS_INCLUDE

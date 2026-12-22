@@ -71,6 +71,8 @@ This platform is ideal for organizations needing centralized certificate managem
   Prometheus metrics for monitoring integration with Grafana
 - 🔑 **Security Enhancements**  
   OIDC authentication, encrypted sensitive data storage, and granular API permissions
+- 🤖 **AI Clients (MCP)**  
+  Look up, issue and renew certificates from Claude, Cursor or VS Code over MCP; private keys never reach the AI
 
 ## 🛠 Technology Stack
 
@@ -110,6 +112,7 @@ docker compose -f docker-compose-with-postgres.yml up -d
 ## 📚 Guidance
 
 - [How to deployment](docs/Deployment.md)
+- [Connecting AI clients (MCP)](docs/MCP.md)
 - How to use
 
 ## ⚙️ API Documentation

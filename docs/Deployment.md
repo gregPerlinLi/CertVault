@@ -228,6 +228,11 @@ make install
 | `PKI_POLICY_OIDS / PKI_CPS_URL` | Certificate policies and CPS URL of SSL certificates | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
 | `AUDIT_RETENTION_DAYS` | Days to keep audit entries, 0 keeps them forever (default 180) | `AUDIT_RETENTION_DAYS=365` |
 | `AUDIT_STDOUT` | Print audit entries to stdout as JSON lines (default true) | `AUDIT_STDOUT=false` |
+| `MCP_ENABLED` | Serve the MCP endpoint `/mcp` for AI clients (default false, see [MCP](MCP.md)) | `MCP_ENABLED=true` |
+| `MCP_PROTOCOL` | `stateless` (default) or `modern` | `MCP_PROTOCOL=stateless` |
+| `MCP_RATE_LIMIT_PER_MINUTE / MCP_ISSUE_RATE_LIMIT_PER_MINUTE` | MCP requests / certificates issued per token and minute (default 60 / 10) | `MCP_RATE_LIMIT_PER_MINUTE=120` |
+| `MCP_PRIVKEY_LINK_TTL` | Lifetime of one-time private key links (default `10m`) | `MCP_PRIVKEY_LINK_TTL=15m` |
+| `MCP_REQUEST_STATE_SECRET` | `modern` only: at least 32 bytes, the same on every replica | `MCP_REQUEST_STATE_SECRET="$(openssl rand -hex 32)"` |
 
 ## Verification
 
