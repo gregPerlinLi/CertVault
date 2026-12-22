@@ -273,6 +273,22 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
         if ( !AuthUtils.matchesPassword(confirmPassword, user.getPassword()) ) {
             throw new LoginException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "Password validation failed.");
         }
+        return privkeyOf(uuid, user);
+    }
+
+    @Override
+    public String getCertificatePrivkeyOf(String uuid, String owner) throws Exception {
+        QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
+        userQueryWrapper.eq("username", owner)
+                        .eq("deleted", false);
+        User user = userService.getOne(userQueryWrapper);
+        if ( user == null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
+        }
+        return privkeyOf(uuid, user);
+    }
+
+    private String privkeyOf(String uuid, User user) throws Exception {
         QueryWrapper<Certificate> certificateQueryWrapper = new QueryWrapper<>();
         certificateQueryWrapper.eq("uuid", uuid)
                             .eq("deleted", false);

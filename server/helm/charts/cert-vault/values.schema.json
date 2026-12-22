@@ -178,6 +178,56 @@
         }
       }
     },
+    "mcp": {
+      "type": "object",
+      "description": "MCP (Model Context Protocol) endpoint for AI clients",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Serve the MCP endpoint at /mcp"
+        },
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "stateless",
+            "modern"
+          ],
+          "default": "stateless",
+          "description": "stateless (MCP 2025 revisions) or modern (the 2026-07-28 revision)"
+        },
+        "rateLimitPerMinute": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 60,
+          "description": "MCP requests per API token and minute on each replica, 0 for unlimited"
+        },
+        "issueRateLimitPerMinute": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 10,
+          "description": "Certificates issued or renewed through MCP per API token and minute on each replica, 0 for unlimited"
+        },
+        "privkeyLinkTtl": {
+          "type": "string",
+          "pattern": "^[0-9]+(ms|s|m|h|d)$",
+          "default": "10m",
+          "description": "Lifetime of one-time private key download links, e.g. 10m"
+        },
+        "requestStateSecret": {
+          "type": "string",
+          "description": "Modern protocol only: at least 32 bytes, the same on every replica (stored in the Secret)",
+          "anyOf": [
+            {
+              "maxLength": 0
+            },
+            {
+              "minLength": 32
+            }
+          ]
+        }
+      }
+    },
     "management": {
       "type": "object",
       "description": "Management (actuator) configuration",

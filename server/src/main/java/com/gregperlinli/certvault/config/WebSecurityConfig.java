@@ -67,6 +67,8 @@ public class WebSecurityConfig {
                                                    OAuth2LoginHandlers oauth2LoginHandlers,
                                                    OidcProperties oidcProperties,
                                                    AuthProperties authProperties,
+                                                   com.gregperlinli.certvault.config.properties.McpProperties mcpProperties,
+                                                   com.gregperlinli.certvault.mcp.McpRateLimiter mcpRateLimiter,
                                                    byte[] cookieEncryptionKey) throws Exception {
         AuthenticationEntryPoint entryPoint = WebSecurityConfig::writeUnauthorized;
         AccessDeniedHandler accessDeniedHandler = WebSecurityConfig::writeForbidden;
@@ -79,6 +81,8 @@ public class WebSecurityConfig {
             http.cors(cors -> cors.configurationSource(corsConfigurationSource(origins)));
         }
 
+        BearerTokenAuthenticationFilter bearerFilter = new BearerTokenAuthenticationFilter(jwtDecoder,
+                accessTokenService, apiTokenService, entryPoint, accessDeniedHandler);
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
@@ -92,7 +96,9 @@ public class WebSecurityConfig {
                         // Managing credentials and sessions requires an interactive login, not an API token
                         .requestMatchers("/api/*/user/token/**", "/api/*/user/token",
                                 "/api/*/superadmin/token/**", "/api/*/superadmin/token",
-                                "/api/*/user/session/**", "/api/*/user/logout")
+                                "/api/*/user/session/**", "/api/*/user/logout",
+                                // One-time private key links are for the person, never for the token that made them
+                                "/api/*/user/privkey-link/**")
                             .hasAuthority(BearerTokenAuthenticationFilter.SESSION_AUTHORITY)
                         .requestMatchers(HttpMethod.PATCH, "/api/*/user/profile")
                             .hasAuthority(BearerTokenAuthenticationFilter.SESSION_AUTHORITY)
@@ -119,11 +125,10 @@ public class WebSecurityConfig {
                         .defaultAuthenticationEntryPointFor(entryPoint, request -> true)
                         .accessDeniedHandler(accessDeniedHandler)
                 )
-                .addFilterBefore(
-                        new BearerTokenAuthenticationFilter(jwtDecoder, accessTokenService, apiTokenService,
-                                entryPoint, accessDeniedHandler),
-                        LogoutFilter.class
-                )
+                .addFilterBefore(bearerFilter, LogoutFilter.class)
+                // Only API tokens with the mcp permission reach the MCP endpoint
+                .addFilterAfter(new com.gregperlinli.certvault.mcp.McpEndpointFilter(mcpProperties, mcpRateLimiter),
+                        BearerTokenAuthenticationFilter.class)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)

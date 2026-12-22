@@ -17,6 +17,7 @@ export const TOKEN_PERMISSIONS: PermissionDef[] = [
   { value: "ssl:read", scope: "read", minRole: 1, explicit: false },
   { value: "ca:read", scope: "read", minRole: 1, explicit: false },
   { value: "audit:read", scope: "read", minRole: 1, explicit: false },
+  { value: "mcp", scope: "read", minRole: 1, explicit: true },
   { value: "ssl:issue", scope: "write", minRole: 1, explicit: false },
   { value: "ssl:renew", scope: "write", minRole: 1, explicit: false },
   { value: "ssl:comment", scope: "write", minRole: 1, explicit: false },
@@ -43,6 +44,7 @@ export type PermissionKey =
   | "ssl_read"
   | "ca_read"
   | "audit_read"
+  | "mcp"
   | "ssl_issue"
   | "ssl_renew"
   | "ssl_comment"

@@ -209,6 +209,7 @@ public class AuditRecorder {
             line.put("session", entry.getSessionId());
             line.put("apiToken", entry.getApiTokenUuid());
             line.put("client", entry.getClient());
+            line.put("clientName", entry.getClientName());
             line.put("ip", entry.getIp());
             line.put("targetType", entry.getTargetType());
             line.put("targetId", entry.getTargetId());
@@ -260,7 +261,14 @@ public class AuditRecorder {
             entry.setIp(request.getRemoteAddr());
             entry.setUserAgent(cut(userAgent, 500));
         }
-        entry.setClient(entry.getApiTokenUuid() != null ? AuditClient.API.name()
+        boolean mcp = com.gregperlinli.certvault.mcp.McpCall.active();
+        if ( mcp ) {
+            entry.setClientName(com.gregperlinli.certvault.mcp.McpCall.clientName());
+        } else if ( entry.getApiTokenUuid() != null ) {
+            entry.setClientName(cut(userAgent, 128));
+        }
+        entry.setClient(mcp ? AuditClient.MCP.name()
+                : entry.getApiTokenUuid() != null ? AuditClient.API.name()
                 : request == null ? AuditClient.SYSTEM.name()
                 : userAgent != null && userAgent.contains("CertVaultCLI") ? AuditClient.CLI.name()
                 : AuditClient.WEB.name());

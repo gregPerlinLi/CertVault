@@ -1,6 +1,7 @@
 import type {
   AuditAction,
   AuditCategory,
+  AuditClient,
   AuditLogDTO,
   AuditRisk
 } from "@api/types";
@@ -16,6 +17,13 @@ export const auditCategories: AuditCategory[] = [
 ];
 
 export const auditRisks: AuditRisk[] = ["NORMAL", "SENSITIVE", "HIGH"];
+export const auditClients: AuditClient[] = [
+  "WEB",
+  "CLI",
+  "API",
+  "MCP",
+  "SYSTEM"
+];
 
 export const auditActions: Record<AuditCategory, AuditAction[]> = {
   AUTH: [
@@ -31,7 +39,8 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "SSL_COMMENT",
     "SSL_DELETE",
     "SSL_REVOKE",
-    "SSL_PRIVKEY_EXPORT"
+    "SSL_PRIVKEY_EXPORT",
+    "SSL_PRIVKEY_LINK"
   ],
   CA: [
     "CA_CREATE",

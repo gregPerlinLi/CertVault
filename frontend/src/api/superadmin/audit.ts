@@ -1,6 +1,7 @@
 import type {
   AuditAction,
   AuditCategory,
+  AuditClient,
   AuditLogDTO,
   AuditRisk,
   BaseParams,
@@ -24,6 +25,7 @@ export interface AuditFilterParams {
   success?: boolean;
   ip?: string;
   keyword?: string;
+  client?: AuditClient;
 }
 
 export interface GetAuditLogsParams extends BaseParams, AuditFilterParams {

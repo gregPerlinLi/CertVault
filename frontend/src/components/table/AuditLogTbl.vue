@@ -3,6 +3,7 @@ import type { ComponentPublicInstance } from "vue";
 import type {
   AuditAction,
   AuditCategory,
+  AuditClient,
   AuditLogDTO,
   AuditRisk
 } from "@api/types";
@@ -13,6 +14,7 @@ import { saveFile } from "@utils/index";
 import {
   auditActions,
   auditCategories,
+  auditClients,
   auditRisks,
   useAuditFormat
 } from "@/composables/audit";
@@ -50,7 +52,8 @@ const filters = reactive({
   category: null as AuditCategory | null,
   action: null as AuditAction | null,
   risk: null as AuditRisk | null,
-  success: null as boolean | null
+  success: null as boolean | null,
+  client: null as AuditClient | null
 });
 const rangeOptions = computed(() => [
   ...(["d1", "d7", "d30", "d180"] as const).map((value) => ({
@@ -71,6 +74,9 @@ const actionOptions = computed(() =>
 const riskOptions = computed(() =>
   auditRisks.map((value) => ({ value, label: fmt.riskLabel(value) }))
 );
+const clientOptions = computed(() =>
+  auditClients.map((value) => ({ value, label: fmt.clientLabel(value) }))
+);
 const resultOptions = computed(() => [
   { value: true, label: t("audit.success") },
   { value: false, label: t("audit.failed") }
@@ -83,7 +89,8 @@ const hasFilters = computed(
     filters.category !== null ||
     filters.action !== null ||
     filters.risk !== null ||
-    filters.success !== null
+    filters.success !== null ||
+    filters.client !== null
 );
 const clearFilters = () => {
   filters.actor = "";
@@ -93,6 +100,7 @@ const clearFilters = () => {
   filters.action = null;
   filters.risk = null;
   filters.success = null;
+  filters.client = null;
 };
 
 /** Current filters as request parameters */
@@ -121,7 +129,8 @@ const filterParams = (): AuditFilterParams => {
     category: filters.category ?? undefined,
     action: filters.action ?? undefined,
     risk: filters.risk ?? undefined,
-    success: filters.success ?? undefined
+    success: filters.success ?? undefined,
+    client: isAll ? (filters.client ?? undefined) : undefined
   };
 };
 
@@ -167,6 +176,7 @@ watch(
     filters.action,
     filters.risk,
     filters.success,
+    filters.client,
     sort.sortParams.value
   ],
   toFirstPage
@@ -364,6 +374,12 @@ onMounted(refresh);
               :label="t('audit.result')"
               :options="resultOptions"
               :placeholder="t('audit.anyResult')" />
+            <FilterSelect
+              v-if="isAll"
+              v-model="filters.client"
+              :label="t('audit.client')"
+              :options="clientOptions"
+              :placeholder="t('audit.anyClient')" />
             <InputText
               v-if="isAll"
               v-model.trim="filters.actor"
@@ -477,6 +493,10 @@ onMounted(refresh);
             {{ fmt.actorLabel(data) }}
           </span>
           <p v-if="data.client" class="text-ink-faint text-xs">
+            <i
+              v-if="data.client === 'MCP'"
+              class="mr-0.5 pi pi-sparkles text-[0.625rem]"
+              aria-hidden="true"></i>
             {{ fmt.clientLabel(data.client) }}
             <template v-if="data.apiTokenName">
               · {{ data.apiTokenName }}</template
@@ -595,7 +615,14 @@ onMounted(refresh);
           </div>
           <div v-if="selected.client" class="x-row">
             <dt>{{ t("audit.client") }}</dt>
-            <dd class="text-ink">{{ fmt.clientLabel(selected.client) }}</dd>
+            <dd class="text-ink">
+              {{ fmt.clientLabel(selected.client) }}
+              <span
+                v-if="selected.clientName"
+                class="block break-words font-code text-ink-faint text-xs">
+                {{ selected.clientName }}
+              </span>
+            </dd>
           </div>
           <div
             v-if="selected.apiTokenName || selected.apiTokenUuid"

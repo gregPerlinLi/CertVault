@@ -2,6 +2,7 @@
 import { login } from "@api/authentication";
 import { oidcLogin } from "@api/authentication/oauth";
 import { signInSchema } from "@utils/schema";
+import { afterSignIn } from "@/router";
 
 /* Services */
 const router = useRouter();
@@ -51,7 +52,7 @@ const trySignIn = async (ev: Event) => {
     });
 
     user.update(profile);
-    router.push("/dashboard");
+    router.push(afterSignIn(router.currentRoute.value.query.redirect));
     success(t("auth.signedIn"));
   } catch (err: unknown) {
     error((err as Error).message, t("auth.signInFailed"));

@@ -211,6 +211,7 @@ export type ApiTokenPermission =
   | "ssl:read"
   | "ca:read"
   | "audit:read"
+  | "mcp"
   | "ssl:issue"
   | "ssl:renew"
   | "ssl:comment"
@@ -278,7 +279,7 @@ export interface CreatedApiTokenDTO {
 export type AuditCategory =
   "AUTH" | "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "AUDIT";
 export type AuditRisk = "NORMAL" | "SENSITIVE" | "HIGH";
-export type AuditClient = "WEB" | "CLI" | "API" | "SYSTEM";
+export type AuditClient = "WEB" | "CLI" | "API" | "MCP" | "SYSTEM";
 export type AuditTargetType = "SSL" | "CA" | "USER" | "SESSION" | "TOKEN";
 export type AuditAction =
   | "LOGIN"
@@ -292,6 +293,7 @@ export type AuditAction =
   | "SSL_DELETE"
   | "SSL_REVOKE"
   | "SSL_PRIVKEY_EXPORT"
+  | "SSL_PRIVKEY_LINK"
   | "CA_CREATE"
   | "CA_RENEW"
   | "CA_IMPORT"
@@ -335,6 +337,8 @@ export interface AuditLogDTO {
   apiTokenUuid?: string;
   apiTokenName?: string;
   client?: AuditClient;
+  /** MCP client (e.g. "Claude Code 2.1"), or the User-Agent of API token requests */
+  clientName?: string;
   ip?: string;
   userAgent?: string;
   targetType?: AuditTargetType;
@@ -412,3 +416,28 @@ export interface InspectResultDTO {
 
 /** RFC 5280 CRLReason codes offered in the UI */
 export type RevocationReason = 0 | 1 | 2 | 3 | 4 | 5 | 9;
+
+/** How AI clients connect (GET /api/v1/user/mcp) */
+export interface McpInfoDTO {
+  enabled: boolean;
+  protocol: "stateless" | "modern";
+  /** Absolute when the server knows its base URL, else a path */
+  url: string;
+  privkeyLinkMinutes: number;
+}
+
+/** What a one-time private key link unlocks */
+export interface PrivkeyLinkInfoDTO {
+  certUuid: string;
+  comment: string;
+  algorithm: string;
+  keySize: number;
+  notAfter: string;
+  expiresAt: string;
+}
+
+export interface PrivkeyLinkRedeemedDTO {
+  certUuid: string;
+  /** Base64 of the PEM private key */
+  privkey: string;
+}

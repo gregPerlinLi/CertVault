@@ -28,6 +28,8 @@ public enum AuditAction {
     SSL_DELETE(SSL, SENSITIVE),
     SSL_REVOKE(SSL, SENSITIVE),
     SSL_PRIVKEY_EXPORT(SSL, HIGH),
+    /** A one-time private key download link was handed out (MCP) */
+    SSL_PRIVKEY_LINK(SSL, SENSITIVE),
 
     // CA certificates
     CA_CREATE(CA, NORMAL),

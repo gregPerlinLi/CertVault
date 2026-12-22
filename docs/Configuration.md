@@ -88,7 +88,7 @@ The RSA key pair is used to encrypt sensitive data (such as certificate private 
 
 > **Warning:** back up the RSA encryption private key. If it is lost or replaced, stored private keys can no longer be decrypted.
 >
-> With the Helm chart, leaving `encrypt.rsa.key.*` empty (or `changeme`) makes the chart generate the key at install time. See [Helm-managed keys](#34-helm-managed-keys).
+> With the Helm chart, leaving `encrypt.rsa.key.*` empty (or `changeme`) makes the chart generate the key at install time. See [Helm-managed keys](#35-helm-managed-keys).
 
 ### 3.3 Authentication
 
@@ -101,11 +101,11 @@ API tokens have two levels of permissions:
 
 | Scope | Permissions |
 |-------|-------------|
-| `read` | `profile:read`, `ssl:read`, `ca:read`, `audit:read` |
+| `read` | `profile:read`, `ssl:read`, `ca:read`, `audit:read`, `mcp` |
 | `write` | `ssl:issue`, `ssl:renew`, `ssl:comment`, `ssl:revoke`, `ssl:delete`, `ssl:privkey`, `tools` |
 | `admin` | `ca:view`, `ca:manage`, `ca:revoke`, `ca:privkey`, `binding` (admins); `users:manage`, `sessions:manage`, `audit:all` (superadmins) |
 
-Private key exports (`ssl:privkey`, `ca:privkey`) are never included in a whole scope: they must be selected explicitly, and they only add to the token without narrowing it. Once a token is narrowed, APIs not covered by any permission are refused. A denied request returns 403 naming the missing permission. `GET /api/v1/user/token/permissions` lists the permissions. Tokens created before 3.5.0 have no permissions and keep their behaviour, except that exporting private keys now needs a new token with `ssl:privkey` or `ca:privkey`.
+Private key exports (`ssl:privkey`, `ca:privkey`) and `mcp` (connecting AI clients, see [MCP](MCP.md)) are never included in a whole scope: they must be selected explicitly, and they only add to the token without narrowing it. Once a token is narrowed, APIs not covered by any permission are refused. A denied request returns 403 naming the missing permission. `GET /api/v1/user/token/permissions` lists the permissions. Tokens created before 3.5.0 have no permissions and keep their behaviour, except that exporting private keys now needs a new token with `ssl:privkey` or `ca:privkey`.
 
 Tokens can be changed after they are created, from *Account → Security* or the API (both need an interactive login, not an API token):
 
@@ -136,7 +136,22 @@ Edits and rotations are audited as `TOKEN_UPDATE` and `TOKEN_ROTATE`.
 >
 > Only the private key is required; the public key is derived from it. If you still want to set `AUTH_JWT_PUBLIC_KEY`, export it with `openssl rsa -in jwt.key -pubout -out jwt.pub`.
 
-### 3.4 Helm-managed keys
+### 3.4 MCP (AI clients)
+
+The MCP endpoint (`/mcp`) lets AI clients use CertVault with an API token that has the `mcp` permission. It is off by default. See [MCP](MCP.md) for the tools, client setup and security notes.
+
+| Parameter | Type | Required | Default | Environment Variable | Description |
+|---|---|---|---|---|---|
+| `mcp.enabled` | Boolean | No | `false` | `MCP_ENABLED` | Serve the MCP endpoint at `/mcp` |
+| `mcp.protocol` | String | No | `stateless` | `MCP_PROTOCOL` | `stateless` (MCP 2025 revisions) or `modern` (2026-07-28 revision) |
+| `mcp.rate-limit-per-minute` | Integer | No | `60` | `MCP_RATE_LIMIT_PER_MINUTE` | MCP requests per API token and minute on each replica, `0` for unlimited |
+| `mcp.issue-rate-limit-per-minute` | Integer | No | `10` | `MCP_ISSUE_RATE_LIMIT_PER_MINUTE` | Certificates issued or renewed through MCP per token and minute on each replica |
+| `mcp.privkey-link-ttl` | Duration | No | `10m` | `MCP_PRIVKEY_LINK_TTL` | Lifetime of one-time private key download links (1s to 1d) |
+| `mcp.request-state-secret` | String | `modern` with replicas | Empty | `MCP_REQUEST_STATE_SECRET` | Seals multi round-trip state of the modern protocol: at least 32 bytes, the same on every replica |
+
+With Helm: `mcp.enabled`, `mcp.protocol`, `mcp.rateLimitPerMinute`, `mcp.issueRateLimitPerMinute`, `mcp.privkeyLinkTtl`, `mcp.requestStateSecret` (stored in the Secret).
+
+### 3.5 Helm-managed keys
 
 When deploying with the Helm chart, the RSA encryption key (`encrypt.rsa.key.*`) and the JWT signing key (`auth.jwt.*`) can be left empty (or `changeme`). The chart then generates them at install time and stores them in a Secret named `<release fullname>-keys`. The Secret is annotated `helm.sh/resource-policy: keep`, so it survives `helm uninstall`, and it is reused on every upgrade.
 

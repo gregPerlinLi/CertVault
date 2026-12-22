@@ -59,6 +59,16 @@ public interface ICertificateService extends IService<Certificate> {
     String getCertificatePrivkey(String uuid, String confirmPassword, String owner) throws Exception;
 
     /**
+     * Get the private key of an SSL certificate without the password check, for callers that verified the user
+     * another way (one-time download links)
+     *
+     * @param uuid  certificate uuid
+     * @param owner username, under the same ownership rules as {@link #getCertificatePrivkey}
+     * @return Base64 of the PEM private key
+     */
+    String getCertificatePrivkeyOf(String uuid, String owner) throws Exception;
+
+    /**
      * Update SSL Certificate Comment
      *
      * @param uuid              Certificate UUID

@@ -69,8 +69,11 @@ public class AuditLogDTO {
     @Schema(name = "apiTokenName", description = "API token name", type = "string")
     private String apiTokenName;
 
-    @Schema(name = "client", description = "Client: WEB, CLI, API, SYSTEM", type = "string")
+    @Schema(name = "client", description = "Client: WEB, CLI, API, MCP, SYSTEM", type = "string")
     private String client;
+
+    @Schema(name = "clientName", description = "MCP client (e.g. Claude Code 2.1), or the User-Agent of API token requests", type = "string")
+    private String clientName;
 
     @Schema(name = "ip", description = "IP address", type = "string")
     private String ip;

@@ -27,7 +27,7 @@ class TokenPermissionTest {
 
     /** Reachable only with an interactive login, never with an API token (see WebSecurityConfig) */
     private static final List<String> SESSION_ONLY = List.of("/api/{v}/user/token", "/api/{v}/superadmin/token",
-            "/api/{v}/user/session", "/api/{v}/user/logout");
+            "/api/{v}/user/session", "/api/{v}/user/logout", "/api/{v}/user/privkey-link");
 
     @Resource
     RequestMappingHandlerMapping mapping;
@@ -114,6 +114,38 @@ class TokenPermissionTest {
                 "an explicit permission still needs its scope");
         // Unknown APIs are closed once a token is narrowed
         assertNotNull(deny(rw, issueOnly, "GET", "/api/v1/user/cert/new-thing"));
+    }
+
+    @Test
+    void permissionsOutsideRoutesFollowTheSameRules() {
+        Set<String> rw = Set.of("read", "write");
+        // mcp is explicit: never implied, and it does not narrow the read scope
+        assertFalse(TokenPermission.allows(rw, Set.of(), TokenPermission.MCP));
+        assertTrue(TokenPermission.allows(rw, Set.of("mcp"), TokenPermission.MCP));
+        assertFalse(TokenPermission.allows(Set.of("write"), Set.of("mcp"), TokenPermission.MCP), "needs the read scope");
+        assertTrue(TokenPermission.allows(rw, Set.of("mcp"), TokenPermission.CA_READ));
+        assertTrue(TokenPermission.allows(rw, Set.of("mcp"), TokenPermission.SSL_ISSUE));
+        assertFalse(TokenPermission.allows(Set.of("read"), Set.of("mcp"), TokenPermission.SSL_ISSUE));
+        assertFalse(TokenPermission.allows(rw, Set.of("mcp", "ssl:read"), TokenPermission.CA_READ));
+        assertFalse(TokenPermission.allows(rw, Set.of("mcp"), TokenPermission.SSL_PRIVKEY));
+        assertTrue(TokenPermission.allows(rw, Set.of("mcp", "ssl:privkey"), TokenPermission.SSL_PRIVKEY));
+        // The mcp permission alone does not narrow a token down for the REST API
+        assertNull(deny(rw, Set.of("mcp"), "DELETE", "/api/v1/user/cert/ssl/abc"));
+    }
+
+    @Test
+    void everyMcpToolNeedsAPermissionOfItsScope(@org.springframework.beans.factory.annotation.Autowired
+                                                    com.gregperlinli.certvault.mcp.CertVaultTools tools) {
+        for (var tool : tools.all()) {
+            if ( tool.name().equals("whoami") ) {
+                assertNull(tool.permission(), "whoami only needs mcp");
+                continue;
+            }
+            assertNotNull(tool.permission(), tool.name() + " must declare the permission it needs");
+            boolean writes = tool.kind() != com.gregperlinli.certvault.mcp.McpTool.Kind.READ;
+            assertTrue(!writes || tool.permission().scope() != TokenScope.READ,
+                    tool.name() + " changes data, so it needs a write permission");
+        }
     }
 
     @Test

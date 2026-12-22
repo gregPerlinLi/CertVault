@@ -77,6 +77,12 @@ public class AuditLog implements Serializable {
     @TableField("client")
     private String client;
 
+    /**
+     * Client name: the MCP client, or the User-Agent of other API token requests
+     */
+    @TableField("client_name")
+    private String clientName;
+
     @TableField("ip")
     private String ip;
 

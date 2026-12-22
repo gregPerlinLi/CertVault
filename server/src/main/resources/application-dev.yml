@@ -151,3 +151,35 @@ audit:
   retention-days: ${AUDIT_RETENTION_DAYS:180}
   # Also print every audit entry to stdout as a JSON line
   stdout: ${AUDIT_STDOUT:true}
+
+mcp:
+  # Model Context Protocol endpoint (/mcp) for AI clients, authenticated with API tokens that have the mcp permission
+  enabled: ${MCP_ENABLED:false}
+  # stateless: MCP 2025 revisions (most clients); modern: the 2026-07-28 revision
+  protocol: ${MCP_PROTOCOL:stateless}
+  # Calls per API token and minute on each replica; issuing and renewing have their own lower limit
+  rate-limit-per-minute: ${MCP_RATE_LIMIT_PER_MINUTE:60}
+  issue-rate-limit-per-minute: ${MCP_ISSUE_RATE_LIMIT_PER_MINUTE:10}
+  # Lifetime of the one-time private key download links handed out to AI clients
+  privkey-link-ttl: ${MCP_PRIVKEY_LINK_TTL:10m}
+  # Modern protocol only: seals multi round-trip state, at least 32 bytes, the same on every replica
+  request-state-secret: ${MCP_REQUEST_STATE_SECRET:}
+
+spring.ai.mcp.server:
+  enabled: ${mcp.enabled}
+  protocol: ${mcp.protocol}
+  name: CertVault
+  version: '@project.version@'
+  type: SYNC
+  annotation-scanner:
+    enabled: false
+  tool-callback-converter: false
+  capabilities:
+    resource: false
+    completion: false
+  request-timeout: 60s
+  modern:
+    mcp-endpoint: /mcp
+    request-state-secret: ${mcp.request-state-secret}
+  streamable-http:
+    mcp-endpoint: /mcp
