@@ -59,6 +59,7 @@ const en = {
     superadmin: "Superadmin"
   },
   nav: {
+    integrations: "API & integrations",
     privkeyLink: "Download private key",
     label: "Main navigation",
     overview: "Overview",
@@ -782,18 +783,20 @@ const en = {
   security: {
     onlineTitle: "Active sessions",
     onlineDesc: "Devices signed in right now.",
-    tokensTitle: "API tokens",
-    tokensDesc:
-      "Personal access tokens for the CertVault CLI and automation. Send them as",
     offlineTitle: "Sign-in history",
     offlineDesc: "The last 20 ended sessions.",
     activityTitle: "My activity",
     activityDesc:
       "Your own actions, actions by others on your account and certificates, and failed sign-ins to your account. Others are shown by role only."
   },
+  integrations: {
+    tokensTitle: "API tokens",
+    tokensDesc:
+      "Personal access tokens for the CertVault CLI, automation and AI clients. Send them in"
+  },
   mcp: {
     title: "Connect AI clients",
-    desc: "With MCP (Model Context Protocol), AI clients such as Claude, Cursor and VS Code can look up and issue your certificates in plain language.",
+    desc: "With MCP (Model Context Protocol), AI clients such as OpenCode, Codex, Claude and Cursor can look up and issue your certificates in plain language.",
     loading: "Loading the MCP configuration",
     loadFailed: "The MCP configuration could not be loaded.",
     offTitle: "MCP is not enabled on this server",
@@ -812,12 +815,18 @@ const en = {
     tokenExpires: "Valid until {date}.",
     client: "AI client",
     clients: {
+      opencode: "OpenCode",
+      codex: "Codex",
       claudeCode: "Claude Code",
       claudeDesktop: "Claude Desktop",
       cursor: "Cursor",
       vscode: "VS Code"
     },
     where: {
+      opencode:
+        "Add to opencode.json (in the project, or globally in ~/.config/opencode/opencode.json):",
+      codex:
+        "Add to ~/.codex/config.toml (shared by the Codex CLI, IDE extension and desktop app):",
       claudeCode: "Run in a terminal:",
       claudeDesktop:
         "Add to claude_desktop_config.json (Settings > Developer > Edit Config); needs Node.js:",

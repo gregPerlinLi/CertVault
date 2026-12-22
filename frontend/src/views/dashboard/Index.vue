@@ -146,7 +146,7 @@ const actions = computed(() => {
     {
       key: "dashboard.actions.apiTokens",
       icon: "pi-key",
-      run: () => router.push("/dashboard/account/security")
+      run: () => router.push("/dashboard/account/integrations")
     },
     {
       key: "dashboard.actions.profile",

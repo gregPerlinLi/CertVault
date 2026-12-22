@@ -2,7 +2,7 @@
 
 [中文](MCP_CN.md)
 
-CertVault serves a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. AI clients such as Claude Code, Claude Desktop, Cursor and VS Code can use it to look up, issue and renew SSL certificates in plain language: "which certificates expire next month?", "issue a 90-day certificate for api.example.com".
+CertVault serves a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. AI clients such as OpenCode, Codex, Claude Code, Claude Desktop, Cursor and VS Code can use it to look up, issue and renew SSL certificates in plain language: "which certificates expire next month?", "issue a 90-day certificate for api.example.com".
 
 The endpoint runs inside the CertVault server, keeps no session (any replica can answer), and acts as the owner of an API token, under the same rules as the REST API.
 
@@ -27,7 +27,7 @@ The endpoint must be reachable at `/mcp` on the same host as the web UI. If a re
 
 ## Connecting a client
 
-In the web UI, open **Account → Security → Connect AI clients**:
+In the web UI, open **Account → API & integrations → Connect AI clients**:
 
 1. **Create MCP token** creates a token named `MCP · <date>`, valid for 90 days, with the `read` scope and the `mcp` permission. The value is shown once.
 2. Choose the client. The configuration is filled in with the endpoint and the new token; copy it.
@@ -35,6 +35,36 @@ In the web UI, open **Account → Security → Connect AI clients**:
 To let the AI issue certificates, edit the token in the list above the panel: add the `write` scope (or only `ssl:issue`, `ssl:renew`…), and `ssl:privkey` if it may hand out private key links.
 
 The configurations, with `https://certvault.example.com` as the server:
+
+**OpenCode** (`opencode.json` in the project, or `~/.config/opencode/opencode.json`)
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "certvault": {
+        "type": "remote",
+        "url": "https://certvault.example.com/mcp",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer cvt_..." }
+      }
+    }
+  }
+}
+```
+
+`"oauth": false` matters: OpenCode tries OAuth on remote servers by default, and CertVault uses API tokens.
+
+**Codex** (`~/.codex/config.toml`, shared by the CLI, IDE extension and desktop app)
+
+```toml
+[mcp_servers.certvault]
+url = "https://certvault.example.com/mcp"
+http_headers = { "Authorization" = "Bearer cvt_..." }
+```
+
+To keep the token out of the file, use `bearer_token_env_var = "CERTVAULT_TOKEN"` instead of `http_headers`.
 
 **Claude Code**
 
@@ -115,7 +145,7 @@ Private keys never pass through MCP, because the model provider would see them. 
 ## Security notes
 
 - The endpoint accepts API tokens with the `mcp` permission only. The `mcp` permission must be selected explicitly. Sign-in sessions are refused, as are requests carrying an `Origin` header, which blocks browser pages from driving the endpoint.
-- A read-only token cannot change anything. Narrow tokens down with permissions, set an expiry, and rotate or revoke a token from *Account → Security* when a device is lost.
+- A read-only token cannot change anything. Narrow tokens down with permissions, set an expiry, and rotate or revoke a token from *Account → API & integrations* when a device is lost.
 - Changes made through MCP are audited with the client `MCP`, the token, and the client's name (the client info sent with each request in the `modern` protocol, otherwise the `User-Agent`). Superadmins can filter the audit log by client. Read-only tool calls are not audited. The Prometheus counter `certvault_mcp_calls_total{tool,outcome}` counts every call.
 - Rate limits are counted in memory on each replica. They stop a runaway agent; they are not a security boundary.
 

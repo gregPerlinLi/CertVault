@@ -35,6 +35,11 @@ const router = createRouter({
           meta: { title: "nav.security" }
         },
         {
+          path: "account/integrations",
+          component: () => import("@/views/dashboard/account/Integrations.vue"),
+          meta: { title: "nav.integrations" }
+        },
+        {
           path: "users",
           component: () => import("@views/dashboard/Users.vue"),
           meta: { title: "nav.users", minRole: UserRole.Admin }

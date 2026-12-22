@@ -92,7 +92,7 @@ The RSA key pair is used to encrypt sensitive data (such as certificate private 
 
 ### 3.3 Authentication
 
-The web UI signs in with a short-lived JWT access token (sent as `Authorization: Bearer`) and a rotating refresh token stored in an HttpOnly cookie. The CLI and automation use personal API tokens (`cvt_...`) created under *Account → Security*.
+The web UI signs in with a short-lived JWT access token (sent as `Authorization: Bearer`) and a rotating refresh token stored in an HttpOnly cookie. The CLI and automation use personal API tokens (`cvt_...`) created under *Account → API & integrations*.
 
 API tokens have two levels of permissions:
 
@@ -107,7 +107,7 @@ API tokens have two levels of permissions:
 
 Private key exports (`ssl:privkey`, `ca:privkey`) and `mcp` (connecting AI clients, see [MCP](MCP.md)) are never included in a whole scope: they must be selected explicitly, and they only add to the token without narrowing it. Once a token is narrowed, APIs not covered by any permission are refused. A denied request returns 403 naming the missing permission. `GET /api/v1/user/token/permissions` lists the permissions. Tokens created before 3.5.0 have no permissions and keep their behaviour, except that exporting private keys now needs a new token with `ssl:privkey` or `ca:privkey`.
 
-Tokens can be changed after they are created, from *Account → Security* or the API (both need an interactive login, not an API token):
+Tokens can be changed after they are created, from *Account → API & integrations* or the API (both need an interactive login, not an API token):
 
 - **Expiry**: 7, 30 or 90 days, 1 year, never, or an exact date and time (`expiresAt`, at most 3650 days ahead).
 - **Edit** (`PATCH /api/v1/user/token/{uuid}`): name, scopes and permissions, and expiry. The value stays the same, and new permissions apply to the next request.

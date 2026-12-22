@@ -81,6 +81,11 @@ const groups = computed<NavGroup[]>(() => {
         to: "/dashboard/account/security",
         label: "nav.security",
         icon: "pi-shield"
+      },
+      {
+        to: "/dashboard/account/integrations",
+        label: "nav.integrations",
+        icon: "pi-key"
       }
     ]
   });

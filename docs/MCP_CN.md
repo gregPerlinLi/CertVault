@@ -2,7 +2,7 @@
 
 [English](MCP.md)
 
-CertVault 在 `/mcp` 提供 [Model Context Protocol](https://modelcontextprotocol.io) 端点。Claude Code、Claude Desktop、Cursor、VS Code 等 AI 客户端可以用它以自然语言查询、签发和续期 SSL 证书，例如“下个月有哪些证书到期？”“给 api.example.com 签一张 90 天的证书”。
+CertVault 在 `/mcp` 提供 [Model Context Protocol](https://modelcontextprotocol.io) 端点。OpenCode、Codex、Claude Code、Claude Desktop、Cursor、VS Code 等 AI 客户端可以用它以自然语言查询、签发和续期 SSL 证书，例如“下个月有哪些证书到期？”“给 api.example.com 签一张 90 天的证书”。
 
 端点内嵌在 CertVault 服务中，不保存会话，任何副本都能处理请求。它以 API 令牌所属用户的身份工作，规则与 REST API 相同。
 
@@ -27,7 +27,7 @@ MCP 默认关闭，通过以下配置开启：
 
 ## 连接客户端
 
-在网页界面打开 **我的账户 → 安全 → 连接 AI 客户端**：
+在网页界面打开 **我的账户 → API 与集成 → 连接 AI 客户端**：
 
 1. 点击 **创建 MCP 令牌**，会创建一个名为 `MCP · <日期>` 的令牌：有效期 90 天，权限为 `read` 范围加 `mcp` 权限。令牌值只显示一次。
 2. 选择客户端。配置中会自动填好端点地址和新令牌，复制即可。
@@ -35,6 +35,36 @@ MCP 默认关闭，通过以下配置开启：
 如果要让 AI 签发证书，在面板上方的令牌列表中编辑该令牌：加上 `write` 范围（或只勾选 `ssl:issue`、`ssl:renew` 等）。如果允许它生成私钥下载链接，再加上 `ssl:privkey`。
 
 各客户端的配置如下，以 `https://certvault.example.com` 为例：
+
+**OpenCode**（项目中的 `opencode.json`，或全局的 `~/.config/opencode/opencode.json`）
+
+```json
+{
+  "$schema": "https://opencode.ai/config.json",
+  "mcp": {
+    "servers": {
+      "certvault": {
+        "type": "remote",
+        "url": "https://certvault.example.com/mcp",
+        "oauth": false,
+        "headers": { "Authorization": "Bearer cvt_..." }
+      }
+    }
+  }
+}
+```
+
+注意 `"oauth": false`：OpenCode 默认对远程服务器使用 OAuth，而 CertVault 使用 API 令牌。
+
+**Codex**（`~/.codex/config.toml`，CLI、IDE 插件和桌面应用共用）
+
+```toml
+[mcp_servers.certvault]
+url = "https://certvault.example.com/mcp"
+http_headers = { "Authorization" = "Bearer cvt_..." }
+```
+
+如果不想把令牌写进文件，可以改用 `bearer_token_env_var = "CERTVAULT_TOKEN"`，从环境变量读取。
 
 **Claude Code**
 
@@ -115,7 +145,7 @@ claude mcp add --transport http certvault https://certvault.example.com/mcp \
 ## 安全说明
 
 - 端点只接受带 `mcp` 权限的 API 令牌，且 `mcp` 权限必须单独勾选。登录会话和带 `Origin` 请求头的请求都会被拒绝，这样网页就无法操控端点。
-- 只读令牌不能修改任何内容。建议用细粒度权限收窄令牌并设置有效期；设备丢失时，可在“我的账户 → 安全”中轮换或吊销令牌。
+- 只读令牌不能修改任何内容。建议用细粒度权限收窄令牌并设置有效期；设备丢失时，可在“我的账户 → API 与集成”中轮换或吊销令牌。
 - 通过 MCP 进行的修改都会记入审计日志，客户端记为 `MCP`，同时记录令牌和客户端名称（`modern` 协议下取自每次请求附带的客户端信息，否则取 `User-Agent`）。超级管理员可以按客户端筛选审计日志。只读工具的调用不记审计。Prometheus 计数器 `certvault_mcp_calls_total{tool,outcome}` 统计每次调用。
 - 限流在每个副本的内存中计数，用来防止 AI 失控反复调用，不作为安全边界。
 
