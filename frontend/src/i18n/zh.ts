@@ -61,6 +61,7 @@ const zh: typeof en = {
     superadmin: "超级管理员"
   },
   nav: {
+    privkeyLink: "下载私钥",
     label: "主导航",
     overview: "总览",
     dashboard: "仪表盘",
@@ -782,6 +783,79 @@ const zh: typeof en = {
     activityDesc:
       "你自己的操作、他人对你的账户和证书的操作，以及针对你账户的登录失败。他人只显示角色。"
   },
+  mcp: {
+    title: "连接 AI 客户端",
+    desc: "通过 MCP（模型上下文协议），让 Claude、Cursor、VS Code 等 AI 客户端用自然语言查询和签发你的证书。",
+    loading: "正在读取 MCP 配置",
+    loadFailed: "无法读取 MCP 配置。",
+    offTitle: "此服务器未启用 MCP",
+    offBody: "请管理员在服务端开启后再连接：",
+    endpoint: "MCP 地址",
+    copied: "已复制",
+    modernNote:
+      "此服务器使用 MCP 2026-07-28 新版协议，需要支持该版本的客户端。",
+    tokenHint:
+      "AI 客户端用 API 令牌连接。一键创建一个只读令牌（含 MCP 权限，90 天有效），需要签发证书时可在上方令牌列表中编辑权限。",
+    createToken: "创建 MCP 令牌",
+    tokenCreated: "MCP 令牌已创建，下方配置已填入令牌",
+    tokenFailed: "MCP 令牌创建失败",
+    tokenOnce: "令牌只显示这一次，请立即复制下方配置。",
+    tokenExpires: "有效期至 {date}。",
+    client: "AI 客户端",
+    clients: {
+      claudeCode: "Claude Code",
+      claudeDesktop: "Claude Desktop",
+      cursor: "Cursor",
+      vscode: "VS Code"
+    },
+    where: {
+      claudeCode: "在终端中运行：",
+      claudeDesktop:
+        "加入 claude_desktop_config.json（设置 > 开发者 > 编辑配置），需要 Node.js：",
+      cursor: "加入 ~/.cursor/mcp.json（或项目的 .cursor/mcp.json）：",
+      vscode: "加入 .vscode/mcp.json，或通过“MCP: Add Server”添加："
+    },
+    snippetLabel: "{client} 配置",
+    placeholderNote:
+      "将 <token> 替换为带有 MCP 权限的 API 令牌，或先在上方创建一个。",
+    safetyPermissions:
+      "AI 只能使用令牌授予的权限：只读令牌无法签发或修改证书。",
+    safetyKeys:
+      "私钥永远不会发送给 AI。需要私钥时，AI 会给你一个一次性下载链接，{minutes} 分钟内由你本人登录后下载。",
+    safetyAudit:
+      "AI 发起的每次签发、续期和修改都记入审计日志，并标明来源客户端。"
+  },
+  privkeyLink: {
+    title: "下载私钥",
+    desc: "AI 客户端为你生成了一个一次性链接。私钥只能下载一次，下载后链接立即失效。",
+    loading: "正在验证链接",
+    certificate: "证书",
+    algorithm: "算法",
+    validUntil: "证书有效期至",
+    linkExpires: "链接有效期至",
+    format: "格式",
+    pem: "PEM 私钥 (.key)",
+    pfx: "PFX (PKCS#12)",
+    pfxPassword: "PFX 密码",
+    pfxPasswordHint: "用于保护 PFX 文件，导入时需要输入。",
+    pfxPasswordRequired: "请设置 PFX 密码",
+    download: "下载私钥",
+    downloadPfx: "下载 PFX",
+    downloading: "正在下载私钥",
+    done: "私钥已下载",
+    doneTitle: "私钥已下载",
+    doneBody: "此链接已失效。请妥善保管私钥文件，不要发送给 AI 或他人。",
+    failed: "私钥下载失败",
+    invalidTitle: "链接无效",
+    usedTitle: "链接已使用",
+    expiredTitle: "链接已过期",
+    invalidBody: "此链接不存在，或不属于当前登录的账户。",
+    usedBody:
+      "每个链接只能下载一次私钥。如需再次下载，请让 AI 重新生成链接，或在证书列表中导出。",
+    expiredBody: "请让 AI 重新生成链接，或在证书列表中导出私钥。",
+    toCerts: "前往 SSL 证书",
+    warning: "不要把私钥粘贴到 AI 对话中。"
+  },
   sessions: {
     loginTime: "登录时间",
     ip: "IP 地址",
@@ -836,6 +910,7 @@ const zh: typeof en = {
       ssl_read: "查看 SSL 证书",
       ca_read: "查看 CA 证书",
       audit_read: "我的审计日志",
+      mcp: "连接 AI 客户端（MCP）",
       ssl_issue: "签发 SSL 证书",
       ssl_renew: "续期 SSL 证书",
       ssl_comment: "修改 SSL 证书备注",
@@ -857,6 +932,7 @@ const zh: typeof en = {
       ssl_read: "列出证书，下载证书与证书链",
       ca_read: "列出已绑定的 CA，下载 CA 证书",
       audit_read: "读取自己的操作记录",
+      mcp: "通过 MCP 让 AI 客户端代你操作；能做什么仍取决于其他权限，私钥不会经过 AI",
       ssl_issue: "向已绑定的 CA 申请新证书",
       ssl_renew: "续期已有证书，可同时吊销旧版本",
       ssl_comment: "修改证书备注",
@@ -1065,6 +1141,7 @@ const zh: typeof en = {
     anyRisk: "全部风险",
     result: "结果",
     anyResult: "全部结果",
+    anyClient: "全部客户端",
     success: "成功",
     failed: "失败",
     clearFilters: "清除筛选",
@@ -1112,6 +1189,7 @@ const zh: typeof en = {
       WEB: "网页",
       CLI: "命令行",
       API: "API 令牌",
+      MCP: "AI 客户端（MCP）",
       SYSTEM: "系统"
     },
     targetTypes: {
@@ -1133,6 +1211,7 @@ const zh: typeof en = {
       SSL_DELETE: "删除 SSL 证书",
       SSL_REVOKE: "吊销 SSL 证书",
       SSL_PRIVKEY_EXPORT: "导出 SSL 私钥",
+      SSL_PRIVKEY_LINK: "生成私钥下载链接",
       CA_CREATE: "创建 CA",
       CA_RENEW: "续期 CA",
       CA_IMPORT: "导入 CA",

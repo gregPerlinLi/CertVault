@@ -59,6 +59,7 @@ const en = {
     superadmin: "Superadmin"
   },
   nav: {
+    privkeyLink: "Download private key",
     label: "Main navigation",
     overview: "Overview",
     dashboard: "Dashboard",
@@ -790,6 +791,83 @@ const en = {
     activityDesc:
       "Your own actions, actions by others on your account and certificates, and failed sign-ins to your account. Others are shown by role only."
   },
+  mcp: {
+    title: "Connect AI clients",
+    desc: "With MCP (Model Context Protocol), AI clients such as Claude, Cursor and VS Code can look up and issue your certificates in plain language.",
+    loading: "Loading the MCP configuration",
+    loadFailed: "The MCP configuration could not be loaded.",
+    offTitle: "MCP is not enabled on this server",
+    offBody: "Ask an administrator to turn it on:",
+    endpoint: "MCP endpoint",
+    copied: "Copied",
+    modernNote:
+      "This server speaks the MCP 2026-07-28 revision; the client must support it.",
+    tokenHint:
+      "AI clients connect with an API token. Create a read-only one (with the MCP permission, valid for 90 days) in one click; to issue certificates, edit its permissions in the token list above.",
+    createToken: "Create MCP token",
+    tokenCreated: "MCP token created and filled into the configuration below",
+    tokenFailed: "The MCP token could not be created",
+    tokenOnce:
+      "The token is shown only once: copy the configuration below now.",
+    tokenExpires: "Valid until {date}.",
+    client: "AI client",
+    clients: {
+      claudeCode: "Claude Code",
+      claudeDesktop: "Claude Desktop",
+      cursor: "Cursor",
+      vscode: "VS Code"
+    },
+    where: {
+      claudeCode: "Run in a terminal:",
+      claudeDesktop:
+        "Add to claude_desktop_config.json (Settings > Developer > Edit Config); needs Node.js:",
+      cursor: "Add to ~/.cursor/mcp.json (or the project's .cursor/mcp.json):",
+      vscode: 'Add to .vscode/mcp.json, or use "MCP: Add Server":'
+    },
+    snippetLabel: "{client} configuration",
+    placeholderNote:
+      "Replace <token> with an API token that has the MCP permission, or create one above first.",
+    safetyPermissions:
+      "The AI can only use what the token grants: a read-only token cannot issue or change certificates.",
+    safetyKeys:
+      "Private keys are never sent to the AI. When you need one, the AI gives you a one-time link to download it yourself, signed in, within {minutes} minutes.",
+    safetyAudit:
+      "Every certificate the AI issues, renews or changes is in the audit log, with the client it came from."
+  },
+  privkeyLink: {
+    title: "Download private key",
+    desc: "An AI client created a one-time link for you. The key can be downloaded once; the link stops working right after.",
+    loading: "Checking the link",
+    certificate: "Certificate",
+    algorithm: "Algorithm",
+    validUntil: "Certificate valid until",
+    linkExpires: "Link valid until",
+    format: "Format",
+    pem: "PEM private key (.key)",
+    pfx: "PFX (PKCS#12)",
+    pfxPassword: "PFX password",
+    pfxPasswordHint: "Protects the PFX file; it is asked for when importing.",
+    pfxPasswordRequired: "Set a PFX password",
+    download: "Download key",
+    downloadPfx: "Download PFX",
+    downloading: "Downloading the private key",
+    done: "Private key downloaded",
+    doneTitle: "Private key downloaded",
+    doneBody:
+      "This link no longer works. Keep the key file safe, and do not send it to an AI or anyone else.",
+    failed: "The private key could not be downloaded",
+    invalidTitle: "Invalid link",
+    usedTitle: "Link already used",
+    expiredTitle: "Link expired",
+    invalidBody:
+      "This link does not exist, or belongs to another account than the one signed in.",
+    usedBody:
+      "Each link downloads the key once. To download it again, ask the AI for a new link, or export it from the certificate list.",
+    expiredBody:
+      "Ask the AI for a new link, or export the key from the certificate list.",
+    toCerts: "Go to SSL certificates",
+    warning: "Do not paste private keys into an AI conversation."
+  },
   sessions: {
     loginTime: "Signed in",
     ip: "IP address",
@@ -845,6 +923,7 @@ const en = {
       ssl_read: "View SSL certificates",
       ca_read: "View CA certificates",
       audit_read: "My audit log",
+      mcp: "Connect AI clients (MCP)",
       ssl_issue: "Issue SSL certificates",
       ssl_renew: "Renew SSL certificates",
       ssl_comment: "Edit SSL comments",
@@ -866,6 +945,7 @@ const en = {
       ssl_read: "List certificates, download certificates and chains",
       ca_read: "List bound CAs, download CA certificates",
       audit_read: "Read your own activity",
+      mcp: "Let AI clients act for you through MCP; what they can do still depends on the other permissions, and private keys never pass through the AI",
       ssl_issue: "Request new certificates from bound CAs",
       ssl_renew: "Renew certificates, optionally revoking the old version",
       ssl_comment: "Change certificate comments",
@@ -1087,6 +1167,7 @@ const en = {
     anyRisk: "Any risk",
     result: "Result",
     anyResult: "Any result",
+    anyClient: "Any client",
     success: "Succeeded",
     failed: "Failed",
     clearFilters: "Clear filters",
@@ -1134,6 +1215,7 @@ const en = {
       WEB: "Web",
       CLI: "CLI",
       API: "API token",
+      MCP: "AI client (MCP)",
       SYSTEM: "System"
     },
     targetTypes: {
@@ -1155,6 +1237,7 @@ const en = {
       SSL_DELETE: "Deleted SSL certificate",
       SSL_REVOKE: "Revoked SSL certificate",
       SSL_PRIVKEY_EXPORT: "Exported SSL private key",
+      SSL_PRIVKEY_LINK: "Created a private key download link",
       CA_CREATE: "Created CA",
       CA_RENEW: "Renewed CA",
       CA_IMPORT: "Imported CA",

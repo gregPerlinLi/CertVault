@@ -65,6 +65,12 @@ const router = createRouter({
           meta: { title: "nav.sessions", minRole: UserRole.Superadmin }
         },
         {
+          // One-time private key link handed out by an AI client (MCP)
+          path: "privkey/:ticket",
+          component: () => import("@views/dashboard/PrivkeyLink.vue"),
+          meta: { title: "nav.privkeyLink" }
+        },
+        {
           path: "audit",
           component: () => import("@views/dashboard/Audit.vue"),
           meta: { title: "nav.audit", minRole: UserRole.Superadmin }
@@ -78,6 +84,20 @@ const router = createRouter({
     }
   ]
 });
+
+const AFTER_SIGN_IN = "certvault-after-sign-in";
+/** Only same-app private key links are followed after signing in */
+const safeRedirect = (value: unknown) =>
+  typeof value === "string" && /^\/dashboard\/privkey\/[\w-]+$/.test(value)
+    ? value
+    : undefined;
+/** Where to go once signed in: a pending private key link, else the dashboard */
+export const afterSignIn = (query?: unknown) => {
+  const target =
+    safeRedirect(query) ?? safeRedirect(sessionStorage.getItem(AFTER_SIGN_IN));
+  sessionStorage.removeItem(AFTER_SIGN_IN);
+  return target ?? "/dashboard";
+};
 
 // Set guards
 router.beforeEach(async (to) => {
@@ -96,13 +116,21 @@ router.beforeEach(async (to) => {
   const user = useUserStore();
 
   // Initialize
-  await common.initialize(to.path === "/" ? undefined : toast);
+  // Opening a private key link signed out is expected: it just leads to the sign-in page
+  await common.initialize(
+    to.path === "/" || safeRedirect(to.path) ? undefined : toast
+  );
 
   // Redirect
   if (to.path === "/" && user.isSignedIn.value) {
-    return "/dashboard";
+    return afterSignIn(to.query.redirect);
   }
   if (to.path !== "/" && !user.isSignedIn.value) {
+    // Come back to a private key link after signing in (kept for the OIDC round trip too)
+    if (safeRedirect(to.path)) {
+      sessionStorage.setItem(AFTER_SIGN_IN, to.path);
+      return { path: "/", query: { redirect: to.path } };
+    }
     return "/";
   }
   const minRole = to.meta.minRole as UserRole | undefined;

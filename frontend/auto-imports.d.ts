@@ -11,6 +11,7 @@ declare global {
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
   const auditActions: typeof import('./src/composables/audit')['auditActions']
   const auditCategories: typeof import('./src/composables/audit')['auditCategories']
+  const auditClients: typeof import('./src/composables/audit')['auditClients']
   const auditRisks: typeof import('./src/composables/audit')['auditRisks']
   const autoResetRef: typeof import('@vueuse/core')['autoResetRef']
   const computed: typeof import('vue')['computed']

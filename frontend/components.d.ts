@@ -46,6 +46,7 @@ declare module 'vue' {
     InputText: typeof import('primevue/inputtext')['default']
     Island: typeof import('./src/components/ui/Island.vue')['default']
     LoadingPlaceholder: typeof import('./src/components/placeholder/LoadingPlaceholder.vue')['default']
+    McpConnectPanel: typeof import('./src/components/ui/McpConnectPanel.vue')['default']
     Menu: typeof import('primevue/menu')['default']
     MngUsrSessDlg: typeof import('./src/components/dialog/user/MngUsrSessDlg.vue')['default']
     OfflineSessTbl: typeof import('./src/components/table/OfflineSessTbl.vue')['default']

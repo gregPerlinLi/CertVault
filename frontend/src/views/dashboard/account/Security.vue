@@ -69,6 +69,14 @@ onMounted(() => {
     <Island
       class="rise"
       style="--i: 2"
+      :description="t('mcp.desc')"
+      :title="t('mcp.title')">
+      <McpConnectPanel @created="refApiTokenTbl?.refresh()" />
+    </Island>
+
+    <Island
+      class="rise"
+      style="--i: 3"
       :description="t('security.offlineDesc')"
       :padded="false"
       :title="t('security.offlineTitle')">
@@ -89,7 +97,7 @@ onMounted(() => {
 
     <Island
       class="rise"
-      style="--i: 3"
+      style="--i: 4"
       :description="t('security.activityDesc')"
       :padded="false"
       :title="t('security.activityTitle')">
