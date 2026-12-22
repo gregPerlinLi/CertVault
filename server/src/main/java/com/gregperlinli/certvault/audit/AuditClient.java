@@ -13,6 +13,8 @@ public enum AuditClient {
     CLI,
     /** API token */
     API,
+    /** API token used by an AI client through the MCP endpoint */
+    MCP,
     /** No request (scheduled job) */
     SYSTEM
 }

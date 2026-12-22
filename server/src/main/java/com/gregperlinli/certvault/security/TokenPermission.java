@@ -26,7 +26,7 @@ public enum TokenPermission {
 
     // ---- read ----
     PROFILE_READ("profile:read", TokenScope.READ, AccountTypeConstant.USER, false,
-            route("GET", "/api/*/user/profile")),
+            route("GET", "/api/*/user/profile"), route("GET", "/api/*/user/mcp")),
     SSL_READ("ssl:read", TokenScope.READ, AccountTypeConstant.USER, false,
             route("GET", "/api/*/user/cert/ssl"), route("GET", "/api/*/user/cert/ssl/count"),
             route("GET", "/api/*/user/cert/ssl/*/cer")),
@@ -35,6 +35,8 @@ public enum TokenPermission {
             route("GET", "/api/*/user/cert/ca/*/cer")),
     AUDIT_READ("audit:read", TokenScope.READ, AccountTypeConstant.USER, false,
             route("GET", "/api/*/user/audit")),
+    /** Connect to the MCP endpoint (/mcp); what the tools may do still depends on the other permissions */
+    MCP("mcp", TokenScope.READ, AccountTypeConstant.USER, true),
 
     // ---- write ----
     SSL_ISSUE("ssl:issue", TokenScope.WRITE, AccountTypeConstant.USER, false,
@@ -202,6 +204,26 @@ public enum TokenPermission {
         boolean narrowed = permissions.stream().map(TokenPermission::of)
                 .anyMatch(q -> q != null && !q.explicit && q.scope == p.scope);
         return narrowed ? "The API token does not have the " + p.value + " permission." : null;
+    }
+
+    /**
+     * Whether a token may use a permission, outside of any route (MCP tools): the same rules as {@link #deny}
+     *
+     * @param scopes      first-level scopes of the token
+     * @param permissions second-level permissions of the token
+     * @param p           permission needed
+     * @return true when granted
+     */
+    public static boolean allows(Set<String> scopes, Set<String> permissions, TokenPermission p) {
+        if ( !scopes.contains(p.scope.getValue()) ) {
+            return false;
+        }
+        if ( p.explicit || permissions.contains(p.value) ) {
+            return permissions.contains(p.value);
+        }
+        // A scope selected without any of its permissions keeps all of them
+        return permissions.stream().map(TokenPermission::of)
+                .noneMatch(q -> q != null && !q.explicit && q.scope == p.scope);
     }
 
     private static Route route(String method, String pattern) {

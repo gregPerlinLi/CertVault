@@ -84,11 +84,12 @@ public class AuditController {
                                                        @Parameter(description = "Outcome") @RequestParam(value = "success", required = false) Boolean success,
                                                        @Parameter(description = "IP address prefix") @RequestParam(value = "ip", required = false) String ip,
                                                        @Parameter(description = "Target name or id") @RequestParam(value = "keyword", required = false) String keyword,
+                                                       @Parameter(description = "Client: WEB, CLI, API, MCP, SYSTEM") @RequestParam(value = "client", required = false) String client,
                                                        @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                        @RequestParam(value = "limit", defaultValue = "20") Integer limit,
                                                        @Parameter(description = "time or actor") @RequestParam(value = "orderBy", required = false) String orderBy,
                                                        @RequestParam(value = "isAsc", required = false, defaultValue = "false") Boolean isAsc) {
-        AuditFilter filter = new AuditFilter(time(from), time(to), actor, category, action, risk, success, ip, keyword);
+        AuditFilter filter = new AuditFilter(time(from), time(to), actor, category, action, risk, success, ip, keyword, client);
         PageDTO<AuditLogDTO> result = auditLogService.getAuditLogs(filter, page, limit, isAsc, orderBy);
         if ( result.getList() == null ) {
             return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "No data", result);
@@ -116,9 +117,10 @@ public class AuditController {
                                 @RequestParam(value = "success", required = false) Boolean success,
                                 @RequestParam(value = "ip", required = false) String ip,
                                 @RequestParam(value = "keyword", required = false) String keyword,
+                                @RequestParam(value = "client", required = false) String client,
                                 HttpServletResponse response) throws IOException {
         boolean csv = !"json".equalsIgnoreCase(format);
-        AuditFilter filter = new AuditFilter(time(from), time(to), actor, category, action, risk, success, ip, keyword);
+        AuditFilter filter = new AuditFilter(time(from), time(to), actor, category, action, risk, success, ip, keyword, client);
         int max = auditProperties.getExportLimit();
         long total = auditLogService.count(filter);
 
@@ -193,7 +195,7 @@ public class AuditController {
                                                           @RequestParam(value = "keyword", required = false) String keyword,
                                                           @RequestParam(value = "page", defaultValue = "1") Integer page,
                                                           @RequestParam(value = "limit", defaultValue = "20") Integer limit) {
-        AuditFilter filter = new AuditFilter(time(from), time(to), null, category, action, risk, success, null, keyword);
+        AuditFilter filter = new AuditFilter(time(from), time(to), null, category, action, risk, success, null, keyword, null);
         PageDTO<AuditLogDTO> result = auditLogService.getUserAuditLogs(SecurityUtils.currentUsername(), filter, page, limit);
         if ( result.getList() == null ) {
             return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "No data", result);
@@ -202,7 +204,7 @@ public class AuditController {
     }
 
     private static final List<String> CSV_HEADER = List.of("time", "uuid", "category", "action", "risk", "success",
-            "code", "message", "actor", "actorRole", "client", "ip", "sessionId", "apiTokenName", "apiTokenUuid",
+            "code", "message", "actor", "actorRole", "client", "clientName", "ip", "sessionId", "apiTokenName", "apiTokenUuid",
             "targetType", "targetId", "targetName", "subject", "userAgent", "detail");
 
     private static String csvRow(AuditLogDTO e) {
@@ -211,7 +213,7 @@ public class AuditController {
                         .format(DateTimeFormatter.ISO_OFFSET_DATE_TIME)),
                 csv(e.getUuid()), csv(e.getCategory()), csv(e.getAction()), csv(e.getRisk()),
                 csv(e.getSuccess()), csv(e.getCode()), csv(e.getMessage()), csv(e.getActor()), csv(e.getActorRole()),
-                csv(e.getClient()), csv(e.getIp()), csv(e.getSessionId()), csv(e.getApiTokenName()),
+                csv(e.getClient()), csv(e.getClientName()), csv(e.getIp()), csv(e.getSessionId()), csv(e.getApiTokenName()),
                 csv(e.getApiTokenUuid()), csv(e.getTargetType()), csv(e.getTargetId()), csv(e.getTargetName()),
                 csv(e.getSubject()), csv(e.getUserAgent()), csv(e.getDetail() == null ? null : e.getDetail().toString()));
     }

@@ -84,7 +84,9 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
             String method = request.getMethod();
-            boolean safe = "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
+            boolean safe = "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method)
+                    // MCP is POST only; each tool checks the permission it needs (McpEndpointFilter)
+                    || com.gregperlinli.certvault.mcp.McpEndpointFilter.matches(request);
             if ( !safe && !authentication.getPrincipal().scopes().contains(TokenScope.WRITE.getValue()) ) {
                 accessDeniedHandler.handle(request, response, new AccessDeniedException("The API token does not have the write scope."));
                 return;

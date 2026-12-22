@@ -69,7 +69,7 @@ public class AuditLogServiceImpl extends ServiceImpl<AuditLogMapper, AuditLog> i
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
         }
         AuditFilter scoped = filter == null ? AuditFilter.NONE : new AuditFilter(filter.from(), filter.to(), null,
-                filter.category(), filter.action(), filter.risk(), filter.success(), null, filter.keyword());
+                filter.category(), filter.action(), filter.risk(), filter.success(), null, filter.keyword(), null);
         QueryWrapper<AuditLog> wrapper = filtered(scoped, true);
         Integer uid = user.getId();
         wrapper.and(w -> w.eq("actor_uid", uid).or().eq("subject_uid", uid));
@@ -130,6 +130,7 @@ public class AuditLogServiceImpl extends ServiceImpl<AuditLogMapper, AuditLog> i
         wrapper.eq(QueryUtils.hasText(f.risk()), "risk", upper(f.risk()));
         wrapper.eq(f.success() != null, "success", f.success());
         wrapper.likeRight(QueryUtils.hasText(f.ip()), "ip", trim(f.ip()));
+        wrapper.eq(QueryUtils.hasText(f.client()), "client", upper(f.client()));
         if ( QueryUtils.hasText(f.keyword()) ) {
             String keyword = f.keyword().trim();
             wrapper.and(w -> w.like("target_name", keyword).or().eq("target_id", keyword));
@@ -154,6 +155,7 @@ public class AuditLogServiceImpl extends ServiceImpl<AuditLogMapper, AuditLog> i
         dto.setSessionId(e.getSessionId());
         dto.setApiTokenUuid(e.getApiTokenUuid());
         dto.setApiTokenName(e.getApiTokenName());
+        dto.setClientName(e.getClientName());
         dto.setIp(e.getIp());
         dto.setUserAgent(e.getUserAgent());
         return dto;
