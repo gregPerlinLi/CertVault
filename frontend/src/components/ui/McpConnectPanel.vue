@@ -16,11 +16,12 @@ const { success, warn, error } = useNotify();
 const { isActive, getSignal } = useAsyncGuard();
 
 /* Reactive */
-type Client = "claudeCode" | "claudeDesktop" | "cursor" | "vscode";
+type Client =
+  "opencode" | "codex" | "claudeCode" | "claudeDesktop" | "cursor" | "vscode";
 const info = ref<McpInfoDTO | null>(null);
 const loading = ref(true);
 const failed = ref(false);
-const client = ref<Client>("claudeCode");
+const client = ref<Client>("opencode");
 const creating = ref(false);
 /** The new token value, shown once */
 const token = ref<string | null>(null);
@@ -32,15 +33,42 @@ const url = computed(() =>
   info.value ? new URL(info.value.url, window.location.origin).href : ""
 );
 const clientOptions = computed(() =>
-  (["claudeCode", "claudeDesktop", "cursor", "vscode"] as const).map(
-    (value) => ({ value, label: t(`mcp.clients.${value}`) })
-  )
+  (
+    [
+      "opencode",
+      "codex",
+      "claudeCode",
+      "claudeDesktop",
+      "cursor",
+      "vscode"
+    ] as const
+  ).map((value) => ({ value, label: t(`mcp.clients.${value}`) }))
 );
 /** Placeholder until a token is created here */
 const bearer = computed(() => token.value ?? "<token>");
 const snippet = computed(() => {
   const u = url.value;
   switch (client.value) {
+    case "opencode":
+      return JSON.stringify(
+        {
+          $schema: "https://opencode.ai/config.json",
+          mcp: {
+            servers: {
+              certvault: {
+                type: "remote",
+                url: u,
+                oauth: false,
+                headers: { Authorization: `Bearer ${bearer.value}` }
+              }
+            }
+          }
+        },
+        null,
+        2
+      );
+    case "codex":
+      return `[mcp_servers.certvault]\nurl = "${u}"\nhttp_headers = { "Authorization" = "Bearer ${bearer.value}" }`;
     case "claudeCode":
       return `claude mcp add --transport http certvault ${u} \\\n  --header "Authorization: Bearer ${bearer.value}"`;
     case "claudeDesktop":
@@ -269,15 +297,18 @@ onMounted(load);
 
       <!-- Client configuration -->
       <div class="flex flex-col gap-2 reveal" style="--i: 2">
-        <SlideSelect
-          v-model="client"
-          class="self-start"
-          option-label="label"
-          option-value="value"
-          size="small"
-          :allow-empty="false"
-          :aria-label="t('mcp.client')"
-          :options="clientOptions" />
+        <!-- Six clients do not fit a phone: the picker scrolls sideways -->
+        <div class="client-scroll">
+          <SlideSelect
+            v-model="client"
+            class="shrink-0"
+            option-label="label"
+            option-value="value"
+            size="small"
+            :allow-empty="false"
+            :aria-label="t('mcp.client')"
+            :options="clientOptions" />
+        </div>
         <Transition mode="out-in" name="swap">
           <p :key="client" class="text-ink-faint text-xs">
             {{ snippetWhere }}
@@ -351,6 +382,22 @@ onMounted(load);
   border-radius: 999px;
   color: var(--ink-muted);
   background: color-mix(in oklab, var(--ink-faint) 14%, transparent);
+}
+.client-scroll {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+.client-scroll::-webkit-scrollbar {
+  display: none;
+}
+.client-scroll :deep(.p-selectbutton) {
+  flex-wrap: nowrap;
+}
+.client-scroll :deep(.p-togglebutton) {
+  flex: none;
+  white-space: nowrap;
 }
 .snippet pre {
   margin: 0;

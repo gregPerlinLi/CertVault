@@ -61,6 +61,7 @@ const zh: typeof en = {
     superadmin: "超级管理员"
   },
   nav: {
+    integrations: "API 与集成",
     privkeyLink: "下载私钥",
     label: "主导航",
     overview: "总览",
@@ -775,17 +776,20 @@ const zh: typeof en = {
   security: {
     onlineTitle: "活跃会话",
     onlineDesc: "当前已登录的设备。",
-    tokensTitle: "API 令牌",
-    tokensDesc: "用于 CertVault CLI 和自动化的个人访问令牌。请求时放在",
     offlineTitle: "登录历史",
     offlineDesc: "最近 20 条已结束的会话。",
     activityTitle: "我的操作记录",
     activityDesc:
       "你自己的操作、他人对你的账户和证书的操作，以及针对你账户的登录失败。他人只显示角色。"
   },
+  integrations: {
+    tokensTitle: "API 令牌",
+    tokensDesc:
+      "用于 CertVault CLI、自动化脚本和 AI 客户端的个人访问令牌。请求时放在"
+  },
   mcp: {
     title: "连接 AI 客户端",
-    desc: "通过 MCP（模型上下文协议），让 Claude、Cursor、VS Code 等 AI 客户端用自然语言查询和签发你的证书。",
+    desc: "通过 MCP（模型上下文协议），让 OpenCode、Codex、Claude、Cursor 等 AI 客户端用自然语言查询和签发你的证书。",
     loading: "正在读取 MCP 配置",
     loadFailed: "无法读取 MCP 配置。",
     offTitle: "此服务器未启用 MCP",
@@ -803,12 +807,17 @@ const zh: typeof en = {
     tokenExpires: "有效期至 {date}。",
     client: "AI 客户端",
     clients: {
+      opencode: "OpenCode",
+      codex: "Codex",
       claudeCode: "Claude Code",
       claudeDesktop: "Claude Desktop",
       cursor: "Cursor",
       vscode: "VS Code"
     },
     where: {
+      opencode:
+        "加入 opencode.json（项目根目录，或全局的 ~/.config/opencode/opencode.json）：",
+      codex: "加入 ~/.codex/config.toml（Codex CLI、IDE 插件和桌面应用共用）：",
       claudeCode: "在终端中运行：",
       claudeDesktop:
         "加入 claude_desktop_config.json（设置 > 开发者 > 编辑配置），需要 Node.js：",

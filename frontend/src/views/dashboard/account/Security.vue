@@ -12,13 +12,11 @@ const user = useUserStore();
 /* Reactives */
 const refOnlineSessTbl = useTemplateRef("online-sess-tbl");
 const refOfflineSessTbl = useTemplateRef("offline-sess-tbl");
-const refApiTokenTbl = useTemplateRef("api-token-tbl");
 
 /* Hooks */
 onMounted(() => {
   refOnlineSessTbl.value?.refresh();
   refOfflineSessTbl.value?.refresh();
-  refApiTokenTbl.value?.refresh();
 });
 </script>
 
@@ -55,28 +53,6 @@ onMounted(() => {
     <Island
       class="rise"
       style="--i: 1"
-      :padded="false"
-      :title="t('security.tokensTitle')">
-      <template #description>
-        {{ t("security.tokensDesc") }}
-        <code class="font-code text-ink text-xs"
-          >Authorization: Bearer &lt;token&gt;</code
-        >
-      </template>
-      <ApiTokenTbl ref="api-token-tbl" />
-    </Island>
-
-    <Island
-      class="rise"
-      style="--i: 2"
-      :description="t('mcp.desc')"
-      :title="t('mcp.title')">
-      <McpConnectPanel @created="refApiTokenTbl?.refresh()" />
-    </Island>
-
-    <Island
-      class="rise"
-      style="--i: 3"
       :description="t('security.offlineDesc')"
       :padded="false"
       :title="t('security.offlineTitle')">
@@ -97,7 +73,7 @@ onMounted(() => {
 
     <Island
       class="rise"
-      style="--i: 4"
+      style="--i: 2"
       :description="t('security.activityDesc')"
       :padded="false"
       :title="t('security.activityTitle')">

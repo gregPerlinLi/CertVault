@@ -61,6 +61,11 @@ const menuItems = computed(() => [
     icon: "pi pi-shield",
     command: () => router.push("/dashboard/account/security")
   },
+  {
+    label: t("nav.integrations"),
+    icon: "pi pi-key",
+    command: () => router.push("/dashboard/account/integrations")
+  },
   { separator: true },
   {
     label: t("auth.signOut"),
