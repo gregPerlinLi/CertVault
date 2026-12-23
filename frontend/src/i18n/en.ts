@@ -794,7 +794,103 @@ const en = {
     tokensDesc:
       "Personal access tokens for the CertVault CLI, automation and AI clients. Send them in"
   },
+  oauth: {
+    pageTitle: "Authorize application",
+    loading: "Loading the request",
+    wants: "“{name}” wants to access your CertVault account",
+    official: "Official CertVault app",
+    unverified: "Unverified application",
+    account: "Your account",
+    source: "From",
+    sendsTo: "Returns to",
+    requested: "Requested",
+    localWarning:
+      "The result goes to a program on this computer. Only agree if you just started connecting from here.",
+    deviceWarning:
+      "Make sure the terminal is yours and the IP address and time match. If someone sent you this code, deny the request.",
+    permissions: "Allow this application to",
+    groups: {
+      read: "Read",
+      write: "Issue and change",
+      keys: "Private keys",
+      admin: "Administer"
+    },
+    groupDesc: {
+      read: "See certificates and CAs, and decode certificates",
+      write: "Issue or change certificates in your name",
+      keys: "AI clients can only create one-time download links and never get the key itself; the CLI still needs your password to export one",
+      admin: "Manage CAs and users with your admin role"
+    },
+    pickOne: "Choose at least one permission.",
+    approve: "Allow ({n} permissions)",
+    deny: "Deny",
+    revokeNote: "You can revoke this at any time in API & integrations.",
+    failed: "Authorization failed",
+    doneTitle: "Authorized",
+    doneBody:
+      "Returning to the application. If nothing happens, close this page and go back to it.",
+    deniedTitle: "Denied",
+    deniedBody: "The application got no access. You can close this page.",
+    goneTitle: "Request no longer valid",
+    goneBody:
+      "This request does not exist, has expired, or was already answered. Start connecting again from the application.",
+    errors: {
+      title: "This request cannot be handled",
+      client:
+        "The application is not recognised: its details cannot be loaded, or its registration was cleaned up. Remove this server in the application and add it again.",
+      redirect:
+        "The application asked to return to an address it did not register. The request was stopped for your safety.",
+      other:
+        "The application sent an incomplete or invalid request. Try again from there."
+    },
+    device: {
+      title: "Connect a device",
+      desc: "Enter the code the CertVault CLI shows in your terminal.",
+      code: "Device code",
+      hint: "Only enter a code from your own terminal, never one that someone sent you.",
+      continue: "Continue",
+      incomplete: "Enter all 8 letters",
+      unknown:
+        "The code is wrong or has expired; start signing in again in the terminal",
+      tooMany: "Too many wrong codes, try again in a few minutes",
+      doneBody:
+        "The terminal finishes signing in within a few seconds. You can close this page."
+    },
+    apps: {
+      title: "Authorized applications",
+      desc: "AI clients and the CertVault CLI signed in with OAuth. Revoking takes effect at once; the application then has to be authorized again.",
+      allDesc:
+        "Applications every user authorized with OAuth. Revoking takes effect at once.",
+      app: "Application",
+      authorized: "Authorized",
+      search: "Search application or owner…",
+      empty: "No application is authorized yet.",
+      revoke: "Revoke",
+      revokeHeader: "Revoke access",
+      revokeMessage:
+        "Revoke the access of “{name}”? It is disconnected at once.",
+      revokeProgress: "Revoking",
+      revokeDone: "Access revoked",
+      revokeFailed: "Failed to revoke",
+      fetchFailed: "Failed to load authorized applications"
+    }
+  },
   mcp: {
+    mode: "How to sign in",
+    modes: { oauth: "Sign in with OAuth (recommended)", token: "API token" },
+    oauthHint:
+      "The configuration contains no secret. On first use the client opens your browser, where you sign in and choose what it may do.",
+    login: {
+      opencode:
+        "Then run opencode mcp auth certvault, or enter /mcps in OpenCode and select it to sign in.",
+      codex: "Then run codex mcp login certvault.",
+      claudeCode:
+        "Then enter /mcp in Claude Code and select certvault to sign in.",
+      claudeDesktop:
+        "Restart Claude Desktop; your browser opens the consent page.",
+      cursor: "Then sign in from Cursor's MCP settings.",
+      vscode: "Then start the server and follow the prompt to sign in."
+    },
     title: "Connect AI clients",
     desc: "With MCP (Model Context Protocol), AI clients such as OpenCode, Codex, Claude and Cursor can look up and issue your certificates in plain language.",
     loading: "Loading the MCP configuration",
@@ -806,7 +902,7 @@ const en = {
     modernNote:
       "This server speaks the MCP 2026-07-28 revision; the client must support it.",
     tokenHint:
-      "AI clients connect with an API token. Create a read-only one (with the MCP permission, valid for 90 days) in one click; to issue certificates, edit its permissions in the token list above.",
+      "AI clients connect with an API token. Create a read-only one (with the MCP permission, valid for 90 days) in one click; to issue certificates, edit its permissions in the token list below.",
     createToken: "Create MCP token",
     tokenCreated: "MCP token created and filled into the configuration below",
     tokenFailed: "The MCP token could not be created",
@@ -837,7 +933,7 @@ const en = {
     placeholderNote:
       "Replace <token> with an API token that has the MCP permission, or create one above first.",
     safetyPermissions:
-      "The AI can only use what the token grants: a read-only token cannot issue or change certificates.",
+      "The AI can only do what you allow: with read permissions only, it cannot issue or change certificates.",
     safetyKeys:
       "Private keys are never sent to the AI. When you need one, the AI gives you a one-time link to download it yourself, signed in, within {minutes} minutes.",
     safetyAudit:
@@ -1232,7 +1328,8 @@ const en = {
       CA: "CA",
       USER: "User",
       SESSION: "Session",
-      TOKEN: "API token"
+      TOKEN: "API token",
+      APP: "Authorized application"
     },
     actions: {
       LOGIN: "Signed in",
@@ -1270,6 +1367,10 @@ const en = {
       TOKEN_UPDATE: "Updated API token",
       TOKEN_ROTATE: "Rotated API token",
       TOKEN_REVOKE: "Revoked API token",
+      OAUTH_AUTHORIZE: "Authorized an application",
+      OAUTH_DENY: "Denied an application",
+      OAUTH_REVOKE: "Revoked an application",
+      OAUTH_REUSE: "OAuth credential used twice",
       AUDIT_EXPORT: "Exported audit log"
     }
   }

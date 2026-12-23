@@ -46,6 +46,15 @@ export default defineConfig(({ mode }) => {
           changeOrigin: true,
           target: env.VITE_TEST_SERVER_TARGET
         },
+        // The consent page is part of the web UI
+        "^/oauth/(?!consent)": {
+          changeOrigin: true,
+          target: env.VITE_TEST_SERVER_TARGET
+        },
+        "/.well-known": {
+          changeOrigin: true,
+          target: env.VITE_TEST_SERVER_TARGET
+        },
         "/swagger-ui": {
           changeOrigin: true,
           target: env.VITE_TEST_SERVER_TARGET

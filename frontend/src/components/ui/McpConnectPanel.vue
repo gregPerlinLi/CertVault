@@ -44,80 +44,75 @@ const clientOptions = computed(() =>
     ] as const
   ).map((value) => ({ value, label: t(`mcp.clients.${value}`) }))
 );
+/** OAuth when the server offers it; API tokens for automation and clients without OAuth */
+const mode = ref<"oauth" | "token">("oauth");
+const useOAuth = computed(() => !!info.value?.oauth && mode.value === "oauth");
+const modeOptions = computed(() =>
+  (["oauth", "token"] as const).map((value) => ({
+    value,
+    label: t(`mcp.modes.${value}`)
+  }))
+);
 /** Placeholder until a token is created here */
-const bearer = computed(() => token.value ?? "<token>");
+const bearer = computed(() => `Bearer ${token.value ?? "<token>"}`);
 const snippet = computed(() => {
   const u = url.value;
+  const json = (v: unknown) => JSON.stringify(v, null, 2);
+  /** Connection of clients configured with a URL and headers */
+  const remote = useOAuth.value
+    ? { url: u }
+    : { url: u, headers: { Authorization: bearer.value } };
   switch (client.value) {
     case "opencode":
-      return JSON.stringify(
-        {
-          $schema: "https://opencode.ai/config.json",
-          mcp: {
-            servers: {
-              certvault: {
-                type: "remote",
-                url: u,
-                oauth: false,
-                headers: { Authorization: `Bearer ${bearer.value}` }
-              }
-            }
-          }
-        },
-        null,
-        2
-      );
-    case "codex":
-      return `[mcp_servers.certvault]\nurl = "${u}"\nhttp_headers = { "Authorization" = "Bearer ${bearer.value}" }`;
-    case "claudeCode":
-      return `claude mcp add --transport http certvault ${u} \\\n  --header "Authorization: Bearer ${bearer.value}"`;
-    case "claudeDesktop":
-      return JSON.stringify(
-        {
-          mcpServers: {
-            certvault: {
-              command: "npx",
-              args: [
-                "-y",
-                "mcp-remote",
-                u,
-                "--header",
-                "Authorization:${CERTVAULT_AUTH}"
-              ],
-              env: { CERTVAULT_AUTH: `Bearer ${bearer.value}` }
-            }
-          }
-        },
-        null,
-        2
-      );
-    case "cursor":
-      return JSON.stringify(
-        {
-          mcpServers: {
-            certvault: {
-              url: u,
-              headers: { Authorization: `Bearer ${bearer.value}` }
-            }
-          }
-        },
-        null,
-        2
-      );
-    case "vscode":
-      return JSON.stringify(
-        {
+      return json({
+        $schema: "https://opencode.ai/config.json",
+        mcp: {
           servers: {
             certvault: {
-              type: "http",
-              url: u,
-              headers: { Authorization: `Bearer ${bearer.value}` }
+              type: "remote",
+              ...remote,
+              // OpenCode tries OAuth unless told not to
+              ...(useOAuth.value ? {} : { oauth: false })
             }
           }
-        },
-        null,
-        2
+        }
+      });
+    case "codex":
+      return (
+        `[mcp_servers.certvault]\nurl = "${u}"` +
+        (useOAuth.value
+          ? ""
+          : `\nhttp_headers = { "Authorization" = "${bearer.value}" }`)
       );
+    case "claudeCode":
+      return (
+        `claude mcp add --transport http certvault ${u}` +
+        (useOAuth.value
+          ? ""
+          : ` \\\n  --header "Authorization: ${bearer.value}"`)
+      );
+    case "claudeDesktop":
+      return json({
+        mcpServers: {
+          certvault: useOAuth.value
+            ? { command: "npx", args: ["-y", "mcp-remote", u] }
+            : {
+                command: "npx",
+                args: [
+                  "-y",
+                  "mcp-remote",
+                  u,
+                  "--header",
+                  "Authorization:${CERTVAULT_AUTH}"
+                ],
+                env: { CERTVAULT_AUTH: bearer.value }
+              }
+        }
+      });
+    case "cursor":
+      return json({ mcpServers: { certvault: remote } });
+    case "vscode":
+      return json({ servers: { certvault: { type: "http", ...remote } } });
   }
   return "";
 });
@@ -254,11 +249,27 @@ onMounted(load);
         </p>
       </div>
 
-      <!-- Token -->
-      <div class="flex flex-col gap-2 reveal" style="--i: 1">
+      <!-- How to sign in -->
+      <div class="flex flex-col gap-3 reveal" style="--i: 1">
+        <SlideSelect
+          v-if="info.oauth"
+          v-model="mode"
+          class="self-start"
+          option-label="label"
+          option-value="value"
+          size="small"
+          :allow-empty="false"
+          :aria-label="t('mcp.mode')"
+          :options="modeOptions" />
         <Transition mode="out-in" name="swap">
+          <p
+            v-if="useOAuth"
+            key="oauth"
+            class="max-w-prose text-ink-muted text-sm">
+            {{ t("mcp.oauthHint") }}
+          </p>
           <div
-            v-if="token === null"
+            v-else-if="token === null"
             key="create"
             class="flex flex-wrap gap-3 items-center justify-between">
             <p class="max-w-prose text-ink-muted text-sm">
@@ -317,7 +328,7 @@ onMounted(load);
         <div class="relative snippet well">
           <Transition mode="out-in" name="fade">
             <pre
-              :key="`${client}:${token !== null}`"
+              :key="`${client}:${useOAuth}:${token !== null}`"
               class="font-code overflow-x-auto p-3 pr-24 text-ink text-xs/5"
               :aria-label="
                 t('mcp.snippetLabel', { client: t(`mcp.clients.${client}`) })
@@ -334,7 +345,19 @@ onMounted(load);
             :label="copied === 'snippet' ? t('mcp.copied') : t('common.copy')"
             @click="copy('snippet')" />
         </div>
-        <Collapse :open="token === null">
+        <Collapse :open="useOAuth">
+          <Transition mode="out-in" name="swap">
+            <p
+              :key="client"
+              class="flex gap-1.5 items-start pt-0.5 text-ink-muted text-xs">
+              <i
+                class="mt-0.5 pi pi-sign-in text-accent"
+                aria-hidden="true"></i>
+              {{ t(`mcp.login.${client}`) }}
+            </p>
+          </Transition>
+        </Collapse>
+        <Collapse :open="!useOAuth && token === null">
           <p class="flex gap-1.5 items-center pt-0.5 text-ink-faint text-xs">
             <i class="pi pi-info-circle" aria-hidden="true"></i>
             {{ t("mcp.placeholderNote") }}

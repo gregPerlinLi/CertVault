@@ -19,6 +19,7 @@ import { useConfirm } from "primevue/useconfirm";
 /* Async components */
 const AsyncDataTable = useAsyncDataTable();
 const refSessTable = useTemplateRef<ComponentPublicInstance>("sess-table");
+const refOAuthAppTbl = useTemplateRef("oauth-app-tbl");
 const refTokTable = useTemplateRef<ComponentPublicInstance>("tok-table");
 
 /* Services */
@@ -227,6 +228,7 @@ usePageMotion({
 onMounted(() => {
   refreshSess();
   refreshTok();
+  refOAuthAppTbl.value?.refresh();
 });
 </script>
 
@@ -572,6 +574,16 @@ onMounted(() => {
           </template>
         </Column>
       </AsyncDataTable>
+    </Island>
+
+    <!-- Applications authorized through OAuth -->
+    <Island
+      class="rise"
+      style="--i: 2"
+      :description="t('oauth.apps.allDesc')"
+      :padded="false"
+      :title="t('oauth.apps.title')">
+      <OAuthAppTbl ref="oauth-app-tbl" scope="all" />
     </Island>
   </div>
 </template>

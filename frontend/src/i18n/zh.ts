@@ -787,7 +787,93 @@ const zh: typeof en = {
     tokensDesc:
       "用于 CertVault CLI、自动化脚本和 AI 客户端的个人访问令牌。请求时放在"
   },
+  oauth: {
+    pageTitle: "授权应用",
+    loading: "正在读取授权请求",
+    wants: "“{name}”想要访问你的 CertVault 账户",
+    official: "CertVault 官方",
+    unverified: "未验证的应用",
+    account: "当前账户",
+    source: "应用来源",
+    sendsTo: "授权后返回",
+    requested: "发起时间",
+    localWarning:
+      "授权结果会交给本机上的程序。仅当你刚刚在这台电脑上发起连接时才同意。",
+    deviceWarning:
+      "请确认终端由你本人操作，且 IP 和时间相符。如果代码是别人发给你的，请拒绝。",
+    permissions: "允许此应用",
+    groups: {
+      read: "只读",
+      write: "签发与修改",
+      keys: "私钥",
+      admin: "管理"
+    },
+    groupDesc: {
+      read: "查看证书与 CA，解析证书内容",
+      write: "以你的名义签发或更改证书",
+      keys: "AI 客户端只能生成一次性下载链接，拿不到私钥本身；CLI 导出私钥仍需账户密码",
+      admin: "以管理员身份操作 CA 与用户"
+    },
+    pickOne: "请至少选择一项权限。",
+    approve: "同意（{n} 项权限）",
+    deny: "拒绝",
+    revokeNote: "可随时在“API 与集成”中撤销。",
+    failed: "授权失败",
+    doneTitle: "已授权",
+    doneBody: "正在返回应用。如果没有自动跳转，可以关闭此页面，回到应用查看。",
+    deniedTitle: "已拒绝",
+    deniedBody: "应用没有获得任何访问权限，可以关闭此页面。",
+    goneTitle: "请求已失效",
+    goneBody: "授权请求不存在、已过期或已处理。请回到应用重新发起连接。",
+    errors: {
+      title: "无法处理授权请求",
+      client:
+        "无法识别此应用：服务器读取不到它的信息，或它的注册已被清理。请在应用中移除后重新添加此服务器。",
+      redirect: "应用提供的返回地址与登记的不一致。为安全起见，请求已停止。",
+      other: "应用发来的请求不完整或有误，请回到应用重试。"
+    },
+    device: {
+      title: "连接设备",
+      desc: "输入终端中 CertVault CLI 显示的代码。",
+      code: "设备代码",
+      hint: "只输入你自己终端里显示的代码，不要输入别人发给你的代码。",
+      continue: "继续",
+      incomplete: "请输入完整的 8 个字母",
+      unknown: "代码不正确或已过期，请在终端中重新发起登录",
+      tooMany: "错误次数过多，请几分钟后再试",
+      doneBody: "终端会在几秒内完成登录，可以关闭此页面。"
+    },
+    apps: {
+      title: "已授权的应用",
+      desc: "通过 OAuth 登录的 AI 客户端和 CertVault CLI。撤销后立即失效，需要重新授权才能使用。",
+      allDesc: "所有用户通过 OAuth 授权的应用。撤销后立即失效。",
+      app: "应用",
+      authorized: "授权时间",
+      search: "搜索应用或所有者…",
+      empty: "还没有授权任何应用。",
+      revoke: "撤销授权",
+      revokeHeader: "撤销授权",
+      revokeMessage: "撤销“{name}”的访问权限？它会立即断开。",
+      revokeProgress: "正在撤销",
+      revokeDone: "已撤销授权",
+      revokeFailed: "撤销失败",
+      fetchFailed: "已授权的应用加载失败"
+    }
+  },
   mcp: {
+    mode: "登录方式",
+    modes: { oauth: "OAuth 登录（推荐）", token: "API 令牌" },
+    oauthHint:
+      "配置中不含任何密钥。客户端首次连接时会打开浏览器，由你登录并选择允许的权限。",
+    login: {
+      opencode:
+        "保存后运行 opencode mcp auth certvault，或在 OpenCode 中输入 /mcps 选择它登录。",
+      codex: "保存后运行 codex mcp login certvault。",
+      claudeCode: "然后在 Claude Code 中输入 /mcp，选择 certvault 登录。",
+      claudeDesktop: "重启 Claude Desktop，浏览器会打开授权页。",
+      cursor: "保存后在 Cursor 的 MCP 设置中点击登录。",
+      vscode: "保存后启动该服务器，按提示登录。"
+    },
     title: "连接 AI 客户端",
     desc: "通过 MCP（模型上下文协议），让 OpenCode、Codex、Claude、Cursor 等 AI 客户端用自然语言查询和签发你的证书。",
     loading: "正在读取 MCP 配置",
@@ -799,7 +885,7 @@ const zh: typeof en = {
     modernNote:
       "此服务器使用 MCP 2026-07-28 新版协议，需要支持该版本的客户端。",
     tokenHint:
-      "AI 客户端用 API 令牌连接。一键创建一个只读令牌（含 MCP 权限，90 天有效），需要签发证书时可在上方令牌列表中编辑权限。",
+      "AI 客户端用 API 令牌连接。一键创建一个只读令牌（含 MCP 权限，90 天有效），需要签发证书时可在下方令牌列表中编辑权限。",
     createToken: "创建 MCP 令牌",
     tokenCreated: "MCP 令牌已创建，下方配置已填入令牌",
     tokenFailed: "MCP 令牌创建失败",
@@ -828,7 +914,7 @@ const zh: typeof en = {
     placeholderNote:
       "将 <token> 替换为带有 MCP 权限的 API 令牌，或先在上方创建一个。",
     safetyPermissions:
-      "AI 只能使用令牌授予的权限：只读令牌无法签发或修改证书。",
+      "AI 只能使用你授予的权限：只授予只读权限时，无法签发或修改证书。",
     safetyKeys:
       "私钥永远不会发送给 AI。需要私钥时，AI 会给你一个一次性下载链接，{minutes} 分钟内由你本人登录后下载。",
     safetyAudit:
@@ -1206,7 +1292,8 @@ const zh: typeof en = {
       CA: "CA",
       USER: "用户",
       SESSION: "会话",
-      TOKEN: "API 令牌"
+      TOKEN: "API 令牌",
+      APP: "已授权的应用"
     },
     actions: {
       LOGIN: "登录",
@@ -1244,6 +1331,10 @@ const zh: typeof en = {
       TOKEN_UPDATE: "修改 API 令牌",
       TOKEN_ROTATE: "轮换 API 令牌",
       TOKEN_REVOKE: "吊销 API 令牌",
+      OAUTH_AUTHORIZE: "授权应用",
+      OAUTH_DENY: "拒绝授权应用",
+      OAUTH_REVOKE: "撤销应用授权",
+      OAUTH_REUSE: "检测到 OAuth 凭据重复使用",
       AUDIT_EXPORT: "导出审计日志"
     }
   }
