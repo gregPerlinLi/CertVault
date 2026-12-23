@@ -25,6 +25,8 @@ interface Star {
   kind: "root" | "mid" | "issuer" | "leaf";
   x: number;
   y: number;
+  /** Place across the chain, shared by a CA and the stars around it */
+  across: number;
   r: number;
   phase: CertPhase | "disabled";
   glow: number;
@@ -35,10 +37,25 @@ interface Star {
   data: CaInfoDTO | CertInfoDTO;
 }
 
-/* Layout */
-const W = 640;
-const H = 340;
+/* Layout: roots on the left on wide screens, on top on phones */
+const vertical = useMediaQuery("(max-width: 639px)");
 const PAD = 26;
+/** Size along the chain (root to certificate) and across it */
+const depth = computed(() => (vertical.value ? 460 : 640));
+const breadth = computed(() => (vertical.value ? 360 : 340));
+const width = computed(() => (vertical.value ? breadth.value : depth.value));
+/** Without captions, phones need less room above the roots */
+const TOP = 20;
+const height = computed(() =>
+  vertical.value ? depth.value - TOP : breadth.value
+);
+/** Margin beside the outermost CAs; phones leave room for their certificates */
+const inset = computed(() => (vertical.value ? 72 : PAD));
+/** Position of a star from its place along the chain (0..640) and across it */
+const place = (along: number, across: number) => {
+  const a = (along * depth.value) / 640;
+  return vertical.value ? { x: across, y: a - TOP } : { x: a, y: across };
+};
 
 // Deterministic 0..1 noise from a uuid
 const hash = (s: string, salt = 0) => {
@@ -51,7 +68,9 @@ const hash = (s: string, salt = 0) => {
 };
 
 const spread = (n: number, i: number) =>
-  n <= 1 ? H / 2 : PAD + ((H - PAD * 2) * i) / (n - 1);
+  n <= 1
+    ? breadth.value / 2
+    : inset.value + ((breadth.value - inset.value * 2) * i) / (n - 1);
 
 // Healthy stars fade as they age; expiring ones flare up so they stand out
 const glowOf = (phase: Star["phase"], life: number, floor: number) =>
@@ -78,14 +97,19 @@ const stars = computed(() => {
   const mids = props.cas.filter((c) => c.parentCa !== null);
   const parents = new Set(props.cas.map((c) => c.parentCa));
 
-  const mkCa = (c: CaInfoDTO, kind: Star["kind"], x: number, y: number) => {
+  const mkCa = (
+    c: CaInfoDTO,
+    kind: Star["kind"],
+    along: number,
+    across: number
+  ) => {
     const phase = c.available ? certPhase(c, now) : "disabled";
     const days = daysLeft(c, now);
     const star: Star = {
       id: c.uuid,
       kind,
-      x,
-      y,
+      ...place(along, across),
+      across,
       r: kind === "root" ? 7 : 5,
       phase,
       glow: glowOf(phase, lifeLeft(c, now), 0.4),
@@ -103,13 +127,13 @@ const stars = computed(() => {
   );
 
   // Intermediates sit near their parent when it is known; leaf CAs sit a
-  // step further right, closer to the certificates they sign
+  // step further along, closer to the certificates they sign
   const midStars = mids
     .map((c, i) => ({
       c,
-      y: byId.get(c.parentCa!)?.y ?? spread(mids.length, i)
+      across: byId.get(c.parentCa!)?.across ?? spread(mids.length, i)
     }))
-    .sort((a, b) => a.y - b.y)
+    .sort((a, b) => a.across - b.across)
     .map(({ c }, i) =>
       parents.has(c.uuid)
         ? mkCa(c, "mid", 215 + hash(c.uuid) * 55, spread(mids.length, i))
@@ -119,19 +143,23 @@ const stars = computed(() => {
   // Leaves cluster around their issuing CA
   const leafStars = props.certs.map((c) => {
     const parent = byId.get(c.caUuid);
-    const baseY = parent?.y ?? PAD + hash(c.uuid, 7) * (H - PAD * 2);
-    const y = Math.min(
-      H - PAD / 2,
-      Math.max(PAD / 2, baseY + (hash(c.uuid, 3) - 0.5) * 110)
+    const base =
+      parent?.across ?? PAD + hash(c.uuid, 7) * (breadth.value - PAD * 2);
+    const across = Math.min(
+      breadth.value - PAD / 2,
+      Math.max(
+        PAD / 2,
+        base + (hash(c.uuid, 3) - 0.5) * (vertical.value ? 120 : 110)
+      )
     );
-    const x = 420 + hash(c.uuid, 5) * (W - 420 - PAD);
+    const along = 420 + hash(c.uuid, 5) * (640 - 420 - PAD);
     const phase = certPhase(c, now);
     const days = daysLeft(c, now);
     return {
       id: c.uuid,
       kind: "leaf",
-      x,
-      y,
+      ...place(along, across),
+      across,
       r: 2.2 + lifeLeft(c, now) * 1.6,
       phase,
       glow: glowOf(phase, lifeLeft(c, now), 0.35),
@@ -158,9 +186,12 @@ const links = computed(() => {
       continue;
     }
     const mx = (p.x + s.x) / 2;
+    const my = (p.y + s.y) / 2;
     ret.push({
       id: s.id,
-      d: `M${p.x},${p.y} C${mx},${p.y} ${mx},${s.y} ${s.x},${s.y}`,
+      d: vertical.value
+        ? `M${p.x},${p.y} C${p.x},${my} ${s.x},${my} ${s.x},${s.y}`
+        : `M${p.x},${p.y} C${mx},${p.y} ${mx},${s.y} ${s.x},${s.y}`,
       dim: s.phase === "expired" || s.phase === "disabled"
     });
   }
@@ -201,13 +232,19 @@ const open = (s: Star) =>
     <Transition mode="out-in" name="fade">
       <div
         v-if="stars.all.length === 0"
+        key="empty"
         class="flex h-64 items-center justify-center px-8 text-center text-ink-muted text-sm">
         {{ t("dashboard.sky.empty") }}
       </div>
 
-      <div v-else class="relative sky-well">
-        <!-- Column captions -->
+      <div
+        v-else
+        :key="vertical ? 'vertical' : 'horizontal'"
+        class="relative sky-well"
+        :class="{ 'sky-vertical': vertical }">
+        <!-- Column captions; on phones the shape key below names the tiers -->
         <div
+          v-if="!vertical"
           class="font-semibold gap-2 grid grid-cols-3 pointer-events-none pt-2.5 px-3 sm:px-4 sm:text-[0.6875rem] sm:tracking-[0.08em] text-[0.625rem] text-ink-faint tracking-[0.04em] uppercase">
           <span class="truncate">{{ t("dashboard.sky.roots") }}</span>
           <span class="text-center truncate">{{
@@ -222,7 +259,7 @@ const open = (s: Star) =>
           class="block h-auto w-full"
           role="group"
           :aria-label="t('dashboard.sky.title')"
-          :viewBox="`0 0 ${W} ${H}`">
+          :viewBox="`0 0 ${width} ${height}`">
           <defs>
             <radialGradient id="star-halo">
               <stop offset="0%" stop-color="var(--star-halo)" />
@@ -275,7 +312,7 @@ const open = (s: Star) =>
             <g
               class="star-in"
               :style="{
-                '--d': `${(s.kind === 'root' ? 0 : s.kind === 'leaf' ? 2 : 1) * 90 + Math.round(s.y % 60)}ms`
+                '--d': `${(s.kind === 'root' ? 0 : s.kind === 'leaf' ? 2 : 1) * 90 + Math.round(s.across % 60)}ms`
               }">
               <circle
                 v-if="s.phase === 'expiring'"
@@ -290,7 +327,7 @@ const open = (s: Star) =>
               <circle
                 class="hit"
                 fill="transparent"
-                :r="Math.max(9, s.r + 5)" />
+                :r="Math.max(vertical ? 14 : 9, s.r + 5)" />
               <path
                 v-if="s.kind === 'issuer'"
                 class="core"
@@ -379,6 +416,11 @@ const open = (s: Star) =>
   border: 1px solid var(--hairline);
   overflow: hidden;
 }
+.sky-vertical {
+  background:
+    radial-gradient(90% 70% at 50% 8%, var(--accent-soft), transparent 60%),
+    var(--well);
+}
 
 .link {
   stroke: var(--star-link);
@@ -400,7 +442,7 @@ const open = (s: Star) =>
   cursor: pointer;
   outline: none;
 }
-/* Stars light up column by column when the sky loads; links fade in under them */
+/* Stars light up tier by tier when the sky loads; links fade in under them */
 .star-in {
   animation: star-in var(--dur-slow) var(--ease-out) both;
   animation-delay: var(--d, 0ms);
