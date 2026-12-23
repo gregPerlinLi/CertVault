@@ -84,7 +84,7 @@ RSA 密钥对用于加密存储敏感数据（如证书私钥）。
 
 > **警告：** 请务必备份 RSA 加密私钥。私钥丢失或被替换后，已存储的私钥将无法解密。
 >
-> 使用 Helm Chart 部署时，`encrypt.rsa.key.*` 留空（或为 `changeme`）会由 Chart 在安装时自动生成，详见 [Helm 自动管理密钥](#5-helm-自动管理密钥)。
+> 使用 Helm Chart 部署时，`encrypt.rsa.key.*` 留空（或为 `changeme`）会由 Chart 在安装时自动生成，详见 [Helm 自动管理密钥](#6-helm-自动管理密钥)。
 
 ### 3. 认证配置
 
@@ -147,7 +147,22 @@ MCP 端点（`/mcp`）让 AI 客户端使用带 `mcp` 权限的 API 令牌访问
 
 使用 Helm 时，对应 `mcp.enabled`、`mcp.protocol`、`mcp.rateLimitPerMinute`、`mcp.issueRateLimitPerMinute`、`mcp.privkeyLinkTtl`、`mcp.requestStateSecret`（保存在 Secret 中）。
 
-### 5. Helm 自动管理密钥
+### 5. OAuth 服务（AI 客户端与 CLI）
+
+让 AI 客户端和 CertVault CLI 通过浏览器登录，不必使用 API 令牌，默认关闭。它与 OIDC 登录无关：OIDC 登录时 CertVault 是客户端，这里 CertVault 是授权服务器。反向代理需要转发的路径和客户端配置见 [MCP](MCP_CN.md#oauth-登录)。
+
+| 配置项 | 类型 | 必填 | 默认值 | 环境变量 | 说明 |
+|---|---|---|---|---|---|
+| `oauth-server.enabled` | 布尔 | 否 | `false` | `OAUTH_SERVER_ENABLED` | 在 `/oauth/*` 提供 OAuth 2.1 授权服务器；`SERVER_BASE_URL` 必须是不带路径的 https 地址 |
+| `oauth-server.access-token-ttl` | 时长 | 否 | `1h` | `OAUTH_ACCESS_TOKEN_TTL` | 访问令牌的有效期 |
+| `oauth-server.refresh-token-ttl` | 时长 | 否 | `30d` | `OAUTH_REFRESH_TOKEN_TTL` | 应用超过这段时间未使用，需要重新授权 |
+| `oauth-server.cimd.enabled` | 布尔 | 否 | `true` | `OAUTH_CIMD_ENABLED` | 接受以 https 地址标识的客户端，由服务器读取其元数据（需要访问外网） |
+| `oauth-server.cimd.allowed-hosts` | 列表 | 否 | 空 | `OAUTH_CIMD_ALLOWED_HOSTS` | 允许读取元数据的主机，逗号分隔，子域名写作 `*.example.com`；为空则允许任何公网主机 |
+| `oauth-server.dcr.enabled` | 布尔 | 否 | `true` | `OAUTH_DCR_ENABLED` | 允许客户端自行注册（Dynamic Client Registration） |
+
+使用 Helm 时，对应 `oauthServer.enabled`、`oauthServer.accessTokenTtl`、`oauthServer.refreshTokenTtl`、`oauthServer.cimd.enabled`、`oauthServer.cimd.allowedHosts`、`oauthServer.dcr.enabled`。
+
+### 6. Helm 自动管理密钥
 
 使用 Helm Chart 部署时，RSA 加密密钥（`encrypt.rsa.key.*`）和 JWT 签名密钥（`auth.jwt.*`）可以留空（或保持 `changeme`）。Chart 会在安装时自动生成密钥，并保存到名为 `<release fullname>-keys` 的 Secret 中。该 Secret 带有 `helm.sh/resource-policy: keep` 注解，执行 `helm uninstall` 后仍会保留，后续升级时会复用其中的密钥。
 

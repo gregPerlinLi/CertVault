@@ -176,6 +176,34 @@ spec:
               value: {{ . | quote }}
             {{- end }}
             {{- end }}
+            {{- with .Values.oauthServer }}
+            - name: OAUTH_SERVER_ENABLED
+              value: {{ .enabled | default false | toString | quote }}
+            {{- with .accessTokenTtl }}
+            - name: OAUTH_ACCESS_TOKEN_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .refreshTokenTtl }}
+            - name: OAUTH_REFRESH_TOKEN_TTL
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .cimd }}
+            {{- if not (kindIs "invalid" .enabled) }}
+            - name: OAUTH_CIMD_ENABLED
+              value: {{ .enabled | toString | quote }}
+            {{- end }}
+            {{- with .allowedHosts }}
+            - name: OAUTH_CIMD_ALLOWED_HOSTS
+              value: {{ join "," . | quote }}
+            {{- end }}
+            {{- end }}
+            {{- with .dcr }}
+            {{- if not (kindIs "invalid" .enabled) }}
+            - name: OAUTH_DCR_ENABLED
+              value: {{ .enabled | toString | quote }}
+            {{- end }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.management }}
             {{- with .endpointsInclude }}
             - name: SPRING_MANAGEMENT_ENDPOINTS_INCLUDE

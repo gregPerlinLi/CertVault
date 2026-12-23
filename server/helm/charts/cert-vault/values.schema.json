@@ -228,6 +228,59 @@
         }
       }
     },
+    "oauthServer": {
+      "type": "object",
+      "description": "OAuth 2.1 authorization server for AI clients (MCP) and the CertVault CLI; needs an https server.baseUrl",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Serve the authorization server at /oauth/*"
+        },
+        "accessTokenTtl": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h|d)$",
+          "default": "1h",
+          "description": "Lifetime of access tokens, e.g. 1h"
+        },
+        "refreshTokenTtl": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h|d)$",
+          "default": "30d",
+          "description": "An application unused for this long has to be authorized again, e.g. 30d"
+        },
+        "cimd": {
+          "type": "object",
+          "description": "Client ID Metadata Documents: clients identified by an https URL that the server fetches",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Accept these clients (needs outbound https access)"
+            },
+            "allowedHosts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "description": "Hosts documents may be fetched from, *.example.com for subdomains; empty for any public host"
+            }
+          }
+        },
+        "dcr": {
+          "type": "object",
+          "description": "Dynamic Client Registration",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Let clients register themselves"
+            }
+          }
+        }
+      }
+    },
     "management": {
       "type": "object",
       "description": "Management (actuator) configuration",
