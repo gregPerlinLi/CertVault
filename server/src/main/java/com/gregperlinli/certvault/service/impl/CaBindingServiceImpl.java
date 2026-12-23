@@ -1,12 +1,15 @@
 package com.gregperlinli.certvault.service.impl;
 
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
+import com.gregperlinli.certvault.constant.AccountTypeConstant;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.CaBindingDTO;
+import com.gregperlinli.certvault.domain.entities.Ca;
 import com.gregperlinli.certvault.domain.entities.CaBinding;
 import com.gregperlinli.certvault.domain.entities.User;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.CaBindingMapper;
+import com.gregperlinli.certvault.mapper.CaMapper;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
@@ -20,6 +23,7 @@ import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -35,10 +39,35 @@ public class CaBindingServiceImpl extends ServiceImpl<CaBindingMapper, CaBinding
     @Resource
     IUserService userService;
 
+    /** The CA service depends on this one */
+    @Resource
+    CaMapper caMapper;
+
     private static final int BATCH_SIZE = 500;
 
+    /**
+     * Who may use a CA is decided by its owner; superadmins may decide for every CA
+     */
+    private void checkOwnership(List<CaBindingDTO> bindings, String operator) {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", operator).eq("deleted", false));
+        if ( user == null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
+        }
+        for ( String uuid : bindings.stream().map(CaBindingDTO::getCaUuid).collect(Collectors.toSet()) ) {
+            Ca ca = caMapper.selectOne(new QueryWrapper<Ca>().select("uuid", "owner").eq("uuid", uuid).eq("deleted", false));
+            if ( ca == null ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The CA does not exist.");
+            }
+            if ( !Objects.equals(ca.getOwner(), user.getId())
+                    && user.getRole() != AccountTypeConstant.SUPERADMIN.getAccountType() ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
+            }
+        }
+    }
+
     @Override
-    public Boolean newBinding(CaBindingDTO caBindingDTO) {
+    public Boolean newBinding(CaBindingDTO caBindingDTO, String operator) {
+        checkOwnership(List.of(caBindingDTO), operator);
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", caBindingDTO.getUsername())
                         .eq("deleted", false);
@@ -55,7 +84,7 @@ public class CaBindingServiceImpl extends ServiceImpl<CaBindingMapper, CaBinding
 
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public Boolean newBindings(List<CaBindingDTO> caBindingDTOs) throws Exception {
+    public Boolean newBindings(List<CaBindingDTO> caBindingDTOs, String operator) throws Exception {
         // 1. 参数校验
         for (CaBindingDTO dto : caBindingDTOs) {
             if ( !GenericUtils.allOfNullable(dto) ) {
@@ -64,6 +93,7 @@ public class CaBindingServiceImpl extends ServiceImpl<CaBindingMapper, CaBinding
                 );
             }
         }
+        checkOwnership(caBindingDTOs, operator);
 
         // 2. 检查用户存在性
         List<String> usernames = caBindingDTOs.stream()
@@ -130,7 +160,8 @@ public class CaBindingServiceImpl extends ServiceImpl<CaBindingMapper, CaBinding
     }
 
     @Override
-    public Boolean deleteBinding(CaBindingDTO caBindingDTO) {
+    public Boolean deleteBinding(CaBindingDTO caBindingDTO, String operator) {
+        checkOwnership(List.of(caBindingDTO), operator);
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", caBindingDTO.getUsername())
                         .eq("deleted", false);
@@ -146,7 +177,7 @@ public class CaBindingServiceImpl extends ServiceImpl<CaBindingMapper, CaBinding
 
     @Transactional(rollbackFor = Exception.class)
     @Override
-    public Boolean deleteBindings(List<CaBindingDTO> caBindingDTOs) throws Exception {
+    public Boolean deleteBindings(List<CaBindingDTO> caBindingDTOs, String operator) throws Exception {
         // 1. 参数校验
         for (CaBindingDTO dto : caBindingDTOs) {
             if ( !GenericUtils.allOfNullable(dto) ) {
@@ -156,6 +187,7 @@ public class CaBindingServiceImpl extends ServiceImpl<CaBindingMapper, CaBinding
                 );
             }
         }
+        checkOwnership(caBindingDTOs, operator);
 
         // 2. 检查用户存在性
         List<String> usernames = caBindingDTOs.stream()
