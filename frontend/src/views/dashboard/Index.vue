@@ -300,7 +300,10 @@ onBeforeMount(() => refresh());
         :description="t('dashboard.sky.subtitle')"
         :title="t('dashboard.sky.title')">
         <Transition mode="out-in" name="fade">
-          <Skeleton v-if="!loaded" height="18rem" border-radius="18px" />
+          <Skeleton
+            v-if="!loaded"
+            class="h-[26rem]! sm:h-72!"
+            border-radius="18px" />
           <TrustConstellation
             v-else
             :cas="cas"

@@ -309,7 +309,7 @@ PrimeVue Toast with glass styling, via `useNotify()`: `success/info/warn/error(d
 
 ### Dashboard
 
-`TrustConstellation.vue` is an SVG sky of CAs and certificates. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.
+`TrustConstellation.vue` is an SVG sky of CAs and certificates: roots on the left, or on top below 640px. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.
 
 ## Internationalization
 
