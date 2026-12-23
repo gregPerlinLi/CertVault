@@ -259,6 +259,35 @@ public class CertUtils {
     }
 
     /**
+     * How many CA certificates may follow a CA certificate in a path (RFC 5280 §4.2.1.9)
+     *
+     * @return null when there is no limit
+     */
+    public static Integer getPathLen(X509CertificateHolder cert) {
+        Extension ext = cert.getExtension(Extension.basicConstraints);
+        if ( ext == null ) {
+            return null;
+        }
+        BasicConstraints bc = BasicConstraints.getInstance(ext.getParsedValue());
+        return bc.getPathLenConstraint() == null ? null : bc.getPathLenConstraint().intValue();
+    }
+
+    /**
+     * Whether a certificate is signed with its own key; equal names alone do not prove it
+     */
+    public static boolean isSelfSigned(X509CertificateHolder cert) {
+        if ( !cert.getSubject().equals(cert.getIssuer()) ) {
+            return false;
+        }
+        try {
+            return cert.isSignatureValid(new org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder()
+                    .setProvider(new org.bouncycastle.jce.provider.BouncyCastleProvider()).build(cert));
+        } catch ( Exception e ) {
+            return false;
+        }
+    }
+
+    /**
      * 辅助方法：获取证书的密钥算法
      *
      * @param cert 证书

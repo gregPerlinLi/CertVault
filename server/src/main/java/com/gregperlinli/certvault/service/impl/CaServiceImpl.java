@@ -491,7 +491,8 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         ca.setKeySize(keySize);
         ca.setPrivkey(EncryptAndDecryptUtils.encrypt(importCertDTO.getPrivkey()));
         ca.setCert(importCertDTO.getCertificate());
-        ca.setAllowSubCa(true);
+        Integer pathLen = CertUtils.getPathLen(CertUtils.parseCertificate(importCertDTO.getCertificate()));
+        ca.setAllowSubCa(pathLen == null || pathLen > 0);
         ca.setOwner(user.getId());
         ca.setComment(importCertDTO.getComment());
         ca.setAvailable(true);
@@ -542,6 +543,14 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             }
             if ( !ca.getAllowSubCa() ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA does not allow sub CA.");
+            }
+            int levels = subCaLevels(ca);
+            if ( levels == 0 ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA does not allow sub CA.");
+            }
+            if ( levels == 1 && Boolean.TRUE.equals(requestCertDTO.getAllowSubCa()) ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                        "The CA only allows sub CAs that cannot issue further CAs.");
             }
             checkCaKey(ca.getAlgorithm(), requestCertDTO.getKeySize());
             QueryWrapper<CaBinding> caBindingQueryWrapper = new QueryWrapper<>();
@@ -605,6 +614,13 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             if ( parentCa == null ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The parent CA does not exist.");
             }
+            int levels = subCaLevels(parentCa);
+            if ( levels == 0 ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The parent CA does not allow sub CA.");
+            }
+            // Issued by older versions one level too deep: its own certificates are valid, those of its sub CAs never were
+            caRenewRequest.setAllowSubCa(ca.getAllowSubCa() && levels > 1);
+            ca.setAllowSubCa(caRenewRequest.getAllowSubCa());
             caRenewRequest.setParentCa(parentCa.getCert());
             caRenewRequest.setParentCaPrivkey(EncryptAndDecryptUtils.decrypt(parentCa.getPrivkey()));
         }
@@ -624,6 +640,22 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             return new ResponseCaDTO(genResponse, ca.getParentCa(), ca.getAllowSubCa());
         }
         return null;
+    }
+
+    /**
+     * How many levels of CAs may still be issued below a CA, given the path lengths of its whole chain
+     */
+    private int subCaLevels(Ca ca) throws Exception {
+        int levels = Integer.MAX_VALUE;
+        Set<String> seen = new HashSet<>();
+        for ( Ca c = ca; c != null && seen.add(c.getUuid()); c = c.getParentCa() == null ? null
+                : this.getOne(new QueryWrapper<Ca>().eq("uuid", c.getParentCa())) ) {
+            Integer pathLen = CertUtils.getPathLen(CertUtils.parseCertificate(c.getCert()));
+            if ( pathLen != null ) {
+                levels = Math.min(levels, pathLen - (seen.size() - 1));
+            }
+        }
+        return Math.max(levels, 0);
     }
 
     @Override

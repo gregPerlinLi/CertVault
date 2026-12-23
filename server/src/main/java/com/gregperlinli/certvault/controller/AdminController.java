@@ -686,7 +686,7 @@ public class AdminController {
      */
     @Operation(
             summary = "Bind CA Certificate to User",
-            description = "Bind a specified CA for user to sign SSL certificates"
+            description = "Bind a specified CA for user to sign SSL certificates (CA owner or superadmin)"
     )
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
@@ -696,7 +696,7 @@ public class AdminController {
     @PostMapping(value = "/cert/ca/bind/create")
     public ResultVO<Void> bindCaToUser(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "CA-User binding entity")
                                            @RequestBody CaBindingDTO caBindingDTO) {
-        Boolean result = caBindingService.newBinding(caBindingDTO);
+        Boolean result = caBindingService.newBinding(caBindingDTO, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -712,7 +712,7 @@ public class AdminController {
      */
     @Operation(
             summary = "Bind CA Certificate to Users",
-            description = "Batch bind users to specified CA certificate"
+            description = "Batch bind users to specified CA certificate (CA owner or superadmin)"
     )
     @ParamNotNullApiResponse
     @DoesNotExistApiResponse
@@ -723,7 +723,7 @@ public class AdminController {
     @PostMapping(value = "/cert/ca/binds/create")
     public ResultVO<Void> bindCasToUsers(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "List of CA-User binding entities")
                                              @RequestBody List<CaBindingDTO> caBindingDTOs) throws Exception {
-        Boolean result = caBindingService.newBindings(caBindingDTOs);
+        Boolean result = caBindingService.newBindings(caBindingDTOs, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -738,7 +738,7 @@ public class AdminController {
      */
     @Operation(
             summary = "Unbind CA Certificate from User",
-            description = "Unbind a specified CA certificate from a user"
+            description = "Unbind a specified CA certificate from a user (CA owner or superadmin)"
     )
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
@@ -748,7 +748,7 @@ public class AdminController {
     @PostMapping(value = "/cert/ca/bind/delete")
     public ResultVO<Void> unbindCaFromUser(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "CA-User binding entity")
                                                @RequestBody CaBindingDTO caBindingDTO) {
-        Boolean result = caBindingService.deleteBinding(caBindingDTO);
+        Boolean result = caBindingService.deleteBinding(caBindingDTO, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -764,7 +764,7 @@ public class AdminController {
      */
     @Operation(
             summary = "Unbind CA Certificate from Users",
-            description = "Batch unbind users from specified CA certificate"
+            description = "Batch unbind users from specified CA certificate (CA owner or superadmin)"
     )
     @ParamNotNullApiResponse
     @DoesNotExistApiResponse
@@ -775,7 +775,7 @@ public class AdminController {
     @PostMapping(value = "/cert/ca/binds/delete")
     public ResultVO<Void> unbindCasFromUsers(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "List of CA-User binding entities")
                                                  @RequestBody List<CaBindingDTO> caBindingDTOs) throws Exception {
-        Boolean result = caBindingService.deleteBindings(caBindingDTOs);
+        Boolean result = caBindingService.deleteBindings(caBindingDTOs, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }

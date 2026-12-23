@@ -7,6 +7,7 @@ import com.gregperlinli.certvault.domain.entities.CaRenewRequest;
 import com.gregperlinli.certvault.domain.exception.CertGenException;
 import com.gregperlinli.certvault.utils.CertUtils;
 import org.bouncycastle.asn1.x500.X500Name;
+import org.bouncycastle.asn1.ASN1ObjectIdentifier;
 import org.bouncycastle.asn1.x509.BasicConstraints;
 import org.bouncycastle.asn1.x509.Extension;
 import org.bouncycastle.asn1.x509.KeyUsage;
@@ -134,21 +135,14 @@ public class CaGenerator {
             }
             X500Name subject = new X500Name(dnBuilder.toString());
 
-            // 6. 设置颁发者（issuer）
+            // 6. 设置颁发者（issuer）：直接使用父证书的主题，重新编码后部分客户端无法匹配
             X500Name issuer = isIntermediate
-                    ? new X500Name(parentCert.getSubject().toString())
+                    ? parentCert.getSubject()
                     : subject;
 
             // 7. 检查父 CA 的路径长度约束
             if (isIntermediate) {
-                BasicConstraints parentBC = CertUtils.getBasicConstraints(parentCert);
-                if (parentBC != null && parentBC.getPathLenConstraint() != null) {
-                    int parentPathLen = parentBC.getPathLenConstraint().intValue();
-                    int currentPathLen = request.getAllowSubCa() ? 1 : 0;
-                    if (currentPathLen > parentPathLen) {
-                        throw new CertGenException(ResultStatusCodeConstant.BUSINESS_EXCEPTION.getResultCode(), "Parent CA does not allow issuing CA with this path length");
-                    }
-                }
+                checkPathLen(parentCert, subCaPathLen(request.getAllowSubCa()));
             }
 
             // 8. 设置有效期（当前时间 ± expiry 天）
@@ -181,7 +175,7 @@ public class CaGenerator {
             if (isIntermediate) {
                 // 中间 CA：允许签发下级 CA 的条件
                 // 0 表示只能签发终端，1 表示可签发 1 层下级 CA
-                int pathLen = request.getAllowSubCa() ? 1 : 0;
+                int pathLen = subCaPathLen(request.getAllowSubCa());
                 certBuilder.addExtension(Extension.basicConstraints, true, new BasicConstraints(pathLen));
             } else {
                 // 根 CA：允许无限层级
@@ -239,6 +233,22 @@ public class CaGenerator {
         }
     }
 
+    /** 0: only end-entity certificates; 1: one more level of CAs below it */
+    private static int subCaPathLen(Boolean allowSubCa) {
+        return Boolean.TRUE.equals(allowSubCa) ? 1 : 0;
+    }
+
+    /** Every level uses up one step of the parent's path length */
+    private static void checkPathLen(X509CertificateHolder parentCert, int pathLen) {
+        Integer parentPathLen = CertUtils.getPathLen(parentCert);
+        if (parentPathLen == null || pathLen < parentPathLen) {
+            return;
+        }
+        throw new CertGenException(ResultStatusCodeConstant.BUSINESS_EXCEPTION.getResultCode(), parentPathLen == 0
+                ? "The parent CA does not allow sub CAs."
+                : "The parent CA only allows sub CAs that cannot issue further CAs.");
+    }
+
     /**
      * CA 证书续期方法
      * @param request 包含旧证书、私钥和新有效期的请求
@@ -271,23 +281,19 @@ public class CaGenerator {
                 if (!parentCert.getSubject().equals(oldCert.getIssuer())) {
                     throw new CertGenException(ResultStatusCodeConstant.BUSINESS_EXCEPTION.getResultCode(), "Parent CA does not match the issuer of the old certificate");
                 }
+            } else if (!CertUtils.isSelfSigned(oldCert)) {
+                // Signing it with its own key would produce a certificate nobody can verify
+                throw new CertGenException(ResultStatusCodeConstant.BUSINESS_EXCEPTION.getResultCode(), "This CA was issued outside this platform and cannot be renewed here. Ask its issuer for a new certificate.");
             }
 
             // 6. 检查父 CA 的路径长度约束
             if (isIntermediate) {
-                BasicConstraints parentBC = CertUtils.getBasicConstraints(parentCert);
-                if (parentBC != null && parentBC.getPathLenConstraint() != null) {
-                    int parentPathLen = parentBC.getPathLenConstraint().intValue();
-                    int currentPathLen = request.getAllowSubCa() ? 1 : 0;
-                    if (currentPathLen > parentPathLen) {
-                        throw new CertGenException(ResultStatusCodeConstant.BUSINESS_EXCEPTION.getResultCode(), "Parent CA does not allow issuing CA with this path length");
-                    }
-                }
+                checkPathLen(parentCert, subCaPathLen(request.getAllowSubCa()));
             }
 
             // 7. 提取原始证书的主体信息
-            X500Name issuer = new X500Name(String.valueOf(oldCert.getIssuer()));
-            X500Name subject = new X500Name(String.valueOf(oldCert.getSubject()));
+            X500Name subject = oldCert.getSubject();
+            X500Name issuer = isIntermediate ? parentCert.getSubject() : subject;
             PublicKey publicKey = new JcaX509CertificateConverter()
                     .setProvider("BC")
                     .getCertificate(oldCert)
@@ -321,10 +327,19 @@ public class CaGenerator {
             certBuilder.addExtension(Extension.keyUsage, true,
                     new KeyUsage(KeyUsage.digitalSignature | KeyUsage.keyCertSign | KeyUsage.cRLSign));
             if (isIntermediate) {
-                int pathLen = request.getAllowSubCa() ? 1 : 0;
+                int pathLen = subCaPathLen(request.getAllowSubCa());
                 certBuilder.addExtension(Extension.basicConstraints, true, new BasicConstraints(pathLen));
             } else {
-                certBuilder.addExtension(Extension.basicConstraints, true, new BasicConstraints(true));
+                Integer pathLen = CertUtils.getPathLen(oldCert);
+                certBuilder.addExtension(Extension.basicConstraints, true,
+                        pathLen == null ? new BasicConstraints(true) : new BasicConstraints(pathLen));
+            }
+            // Keep what an imported CA brought along, such as name constraints
+            for (ASN1ObjectIdentifier oid : oldCert.getExtensions() == null
+                    ? new ASN1ObjectIdentifier[0] : oldCert.getExtensions().getExtensionOIDs()) {
+                if (!CertExtensions.managed(oid) && !oid.equals(Extension.keyUsage)) {
+                    certBuilder.addExtension(oldCert.getExtension(oid));
+                }
             }
             PublicKey parentPublicKey = isIntermediate
                     ? new JcaX509CertificateConverter().setProvider("BC").getCertificate(parentCert).getPublicKey()
