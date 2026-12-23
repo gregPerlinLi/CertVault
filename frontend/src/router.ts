@@ -142,18 +142,20 @@ router.beforeEach(async (to) => {
   const common = useCommonStore();
   const user = useUserStore();
 
+  // An invalid OAuth request is explained without signing in
+  const oauthError = to.path === "/oauth/consent" && !!to.query.error;
+
   // Initialize
   // These links are often opened signed out: it just leads to the sign-in page
   await common.initialize(
-    to.path === "/" || returnTarget(to) ? undefined : toast
+    to.path === "/" || oauthError || returnTarget(to) ? undefined : toast
   );
 
   // Redirect
   if (to.path === "/" && user.isSignedIn.value) {
     return afterSignIn(to.query.redirect);
   }
-  if (to.path === "/oauth/consent" && to.query.error) {
-    // An invalid request is explained without signing in
+  if (oauthError) {
     return;
   }
   if (to.path !== "/" && !user.isSignedIn.value) {
