@@ -2,7 +2,6 @@ package com.gregperlinli.certvault.mcp;
 
 import com.gregperlinli.certvault.security.CertVaultPrincipal;
 import com.gregperlinli.certvault.security.SecurityUtils;
-import com.gregperlinli.certvault.security.TokenPermission;
 import io.micrometer.core.instrument.MeterRegistry;
 import io.modelcontextprotocol.spec.McpSchema;
 import jakarta.annotation.Resource;
@@ -82,7 +81,7 @@ public class McpDispatcher {
                     + ", which " + name + " needs.");
         }
         if ( tool.kind().issues() ) {
-            long wait = rateLimiter.issue(principal.apiTokenUuid());
+            long wait = rateLimiter.issue(principal.credentialId());
             if ( wait > 0 ) {
                 count(name, "limited");
                 return error("Too many certificates issued or renewed through this token; try again in " + wait
@@ -144,13 +143,13 @@ public class McpDispatcher {
 
     private static boolean allowed(CertVaultPrincipal principal, McpTool tool) {
         return tool.permission() == null
-                || TokenPermission.allows(principal.scopes(), principal.permissions(), tool.permission());
+                || principal.allows(tool.permission());
     }
 
     private static CertVaultPrincipal principal() {
         try {
             CertVaultPrincipal p = SecurityUtils.currentPrincipal();
-            return p.isApiToken() ? p : null;
+            return p.credentialId() != null ? p : null;
         } catch ( RuntimeException e ) {
             return null;
         }

@@ -17,6 +17,8 @@ public enum AuditTargetType {
     SESSION,
     /** API token, id is the token UUID */
     TOKEN,
+    /** Authorized OAuth application, id is the authorization id */
+    APP,
     /** No target */
     NONE
 }

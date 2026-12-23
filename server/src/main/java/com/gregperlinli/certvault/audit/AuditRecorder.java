@@ -262,13 +262,17 @@ public class AuditRecorder {
             entry.setUserAgent(cut(userAgent, 500));
         }
         boolean mcp = com.gregperlinli.certvault.mcp.McpCall.active();
-        if ( mcp ) {
+        CertVaultPrincipal.OAuthApp app = actor == null && principal != null ? principal.oauth() : null;
+        if ( app != null ) {
+            entry.setClientName(cut(app.clientName(), 128));
+        } else if ( mcp ) {
             entry.setClientName(com.gregperlinli.certvault.mcp.McpCall.clientName());
         } else if ( entry.getApiTokenUuid() != null ) {
             entry.setClientName(cut(userAgent, 128));
         }
         entry.setClient(mcp ? AuditClient.MCP.name()
                 : entry.getApiTokenUuid() != null ? AuditClient.API.name()
+                : app != null ? AuditClient.CLI.name()
                 : request == null ? AuditClient.SYSTEM.name()
                 : userAgent != null && userAgent.contains("CertVaultCLI") ? AuditClient.CLI.name()
                 : AuditClient.WEB.name());

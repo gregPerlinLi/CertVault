@@ -35,6 +35,9 @@ public class AuditTargets {
     @Resource
     ApiTokenMapper apiTokenMapper;
 
+    @Resource
+    com.gregperlinli.certvault.mapper.OAuthAuthorizationMapper oauthAuthorizationMapper;
+
     /**
      * Resolve a target. Never fails: an unknown object still yields a target with its id.
      *
@@ -83,6 +86,12 @@ public class AuditTargets {
                             .select("uuid", "uid", "name").eq("uuid", id), false);
                     yield token == null ? AuditTarget.of(type, id)
                             : new AuditTarget(type, id, token.getName(), token.getUid(), Map.of());
+                }
+                case APP -> {
+                    var app = oauthAuthorizationMapper.selectOne(new QueryWrapper<com.gregperlinli.certvault.domain.entities.OAuthAuthorization>()
+                            .select("id", "uid", "client_name").eq("id", id), false);
+                    yield app == null ? AuditTarget.of(type, id)
+                            : new AuditTarget(type, id, app.getClientName(), app.getUid(), Map.of());
                 }
                 case NONE -> null;
             };

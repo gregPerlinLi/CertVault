@@ -51,6 +51,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     @Lazy
     IApiTokenService apiTokenService;
 
+    @Resource
+    @Lazy
+    com.gregperlinli.certvault.oauth.OAuthGrantService oauthGrantService;
+
     /**
      * End the sessions of users whose role or status changed, so the change takes effect immediately
      */
@@ -59,6 +63,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             authSessionService.revokeUserSessions(u.getId());
             if ( revokeApiTokens ) {
                 apiTokenService.revokeUserTokens(u.getId());
+                oauthGrantService.revokeUser(u.getId());
             }
         }
     }

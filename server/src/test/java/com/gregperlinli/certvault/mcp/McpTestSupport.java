@@ -20,17 +20,17 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
  *
  * @author gregPerlinLi
  */
-abstract class McpTestSupport {
+public abstract class McpTestSupport {
 
-    static final ObjectMapper MAPPER = new ObjectMapper();
-    static final String PASSWORD = "Passw0rd!";
+    protected static final ObjectMapper MAPPER = new ObjectMapper();
+    protected static final String PASSWORD = "Passw0rd!";
 
-    MockMvc mvc;
-    String admin;
-    String user;
-    String other;
+    protected MockMvc mvc;
+    protected String admin;
+    protected String user;
+    protected String other;
 
-    void users(IUserService userService) throws Exception {
+    protected void users(IUserService userService) throws Exception {
         String s = UUID.randomUUID().toString().substring(0, 8);
         admin = "pa" + s;
         user = "pu" + s;
@@ -41,7 +41,7 @@ abstract class McpTestSupport {
                 new CreateUserDTO(other, "P Other", other + "@t.example", PASSWORD, AccountTypeConstant.USER.getAccountType())));
     }
 
-    String login(String account) throws Exception {
+    protected String login(String account) throws Exception {
         MockHttpServletResponse r = mvc.perform(post("/api/v1/auth/login").contentType(MediaType.APPLICATION_JSON)
                 .header("User-Agent", "Mozilla/5.0 (X11; Linux x86_64) Firefox/140.0")
                 .with(req -> { req.setRemoteAddr("203.0.113.10"); return req; })
@@ -51,7 +51,7 @@ abstract class McpTestSupport {
         return token;
     }
 
-    JsonNode rest(MockHttpServletRequestBuilder req, String bearer, Object body) throws Exception {
+    protected JsonNode rest(MockHttpServletRequestBuilder req, String bearer, Object body) throws Exception {
         req.header("Authorization", "Bearer " + bearer);
         if ( body != null ) {
             req.contentType(MediaType.APPLICATION_JSON).content(MAPPER.writeValueAsString(body));
@@ -60,7 +60,7 @@ abstract class McpTestSupport {
     }
 
     /** A CA issuing SSL certificates, bound to the user */
-    String boundCa(String forUser) throws Exception {
+    protected String boundCa(String forUser) throws Exception {
         String t = login(admin);
         Map<String, Object> base = Map.of("country", "CN", "province", "GD", "city", "GZ", "organization", "CV",
                 "organizationalUnit", "QA", "algorithm", "EC", "keySize", 384);
@@ -81,7 +81,7 @@ abstract class McpTestSupport {
     }
 
     /** A new API token of the user */
-    String token(String account, List<String> scopes, List<String> permissions) throws Exception {
+    protected String token(String account, List<String> scopes, List<String> permissions) throws Exception {
         JsonNode r = rest(post("/api/v1/user/token"), login(account),
                 Map.of("name", "mcp-" + UUID.randomUUID().toString().substring(0, 6), "scopes", scopes,
                         "permissions", permissions));

@@ -62,6 +62,13 @@ public enum AuditAction {
     TOKEN_ROTATE(TOKEN, SENSITIVE),
     TOKEN_REVOKE(TOKEN, SENSITIVE),
 
+    // OAuth applications
+    OAUTH_AUTHORIZE(TOKEN, SENSITIVE),
+    OAUTH_DENY(TOKEN, NORMAL),
+    OAUTH_REVOKE(TOKEN, SENSITIVE),
+    /** A used code or replaced refresh token was presented again: the authorization was revoked */
+    OAUTH_REUSE(TOKEN, HIGH),
+
     // Audit log itself
     AUDIT_EXPORT(AUDIT, HIGH);
 
