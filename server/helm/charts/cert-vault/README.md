@@ -60,6 +60,12 @@ The following table lists the configurable parameters of the CertVault chart and
 | `mcp.issueRateLimitPerMinute` | Certificates issued or renewed through MCP per token and minute on each replica | `10` |
 | `mcp.privkeyLinkTtl` | Lifetime of one-time private key download links | `10m` |
 | `mcp.requestStateSecret` | Modern protocol only: at least 32 bytes, the same on every replica; stored in the Secret | `""` |
+| `oauthServer.enabled` | OAuth sign-in for AI clients and the CLI; needs an https `server.baseUrl` | `false` |
+| `oauthServer.accessTokenTtl` | Lifetime of access tokens | `1h` |
+| `oauthServer.refreshTokenTtl` | An application unused for this long has to be authorized again | `30d` |
+| `oauthServer.cimd.enabled` | Accept clients identified by an https URL, which the server fetches (outbound access) | `true` |
+| `oauthServer.cimd.allowedHosts` | Hosts these documents may be fetched from; `[]` for any public host | `[]` |
+| `oauthServer.dcr.enabled` | Let clients register themselves; needed when the server has no outbound access | `true` |
 | `management.endpointsInclude` | Actuator endpoints exposed on the management port | `health,info,prometheus` |
 | `management.healthShowDetails` | Health details visibility (`never`, `when-authorized`, `always`) | `when-authorized` |
 | `oidc.enabled`                              | Enable OIDC authentication                                            | `false`                    |
@@ -124,6 +130,10 @@ Only providers with `enabled: true` are rendered; removing or disabling a provid
 `pki.baseUrl` (AIA) and `pki.crlBaseUrl` (CRL Distribution Point) are written into every issued certificate and stay there until it expires. Use a stable host name served over plain **http**, without a redirect to https: clients download CA certificates and CRLs before they can trust any TLS certificate. Both paths are public (`/pki/ca/{uuid}.crt`, `/pki/crl/{uuid}.crl`), so you can route only `/pki/` of a dedicated host to the service, e.g. with a second ingress rule without TLS redirection.
 
 The health indicator `/actuator/health/crl` on the management port reports DOWN when a CRL expires within 24 hours.
+
+### OAuth sign-in for AI clients and the CLI
+
+`oauthServer.enabled: true` lets AI clients (with `mcp.enabled`) and the CertVault CLI sign in through the browser. `server.baseUrl` must be the public **https** address without a path, otherwise the pod does not start. The default ingress path `/` is enough; if you route single paths, add `/mcp`, `/oauth`, `/device` and `/.well-known`. When the pods cannot reach the clients' websites directly (e.g. `claude.ai`, `chatgpt.com`; proxy variables are not used), set `oauthServer.cimd.enabled: false` and keep `oauthServer.dcr.enabled: true`.
 
 ### Several replicas
 

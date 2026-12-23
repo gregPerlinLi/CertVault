@@ -20,7 +20,8 @@ import tools.jackson.databind.ObjectMapper;
 import java.io.IOException;
 
 /**
- * Guards the MCP endpoint, after the bearer token filter: only API tokens with the mcp permission get through,
+ * Guards the MCP endpoint, after the bearer token filter: only API tokens with the mcp permission and OAuth access
+ * tokens issued for it get through,
  * requests from browser pages are refused, and each token is rate limited.
  * <p>
  * What a tool may do is checked per tool, against the token's other permissions.
@@ -39,8 +40,12 @@ public class McpEndpointFilter extends OncePerRequestFilter {
 
     private final McpRateLimiter rateLimiter;
 
-    public McpEndpointFilter(McpProperties properties, McpRateLimiter rateLimiter) {
+    private final com.gregperlinli.certvault.oauth.OAuthResources oauthResources;
+
+    public McpEndpointFilter(McpProperties properties, McpRateLimiter rateLimiter,
+                             com.gregperlinli.certvault.oauth.OAuthResources oauthResources) {
         this.properties = properties;
+        this.oauthResources = oauthResources;
         this.rateLimiter = rateLimiter;
     }
 
@@ -75,25 +80,27 @@ public class McpEndpointFilter extends OncePerRequestFilter {
         CertVaultPrincipal principal = authentication != null
                 && authentication.getPrincipal() instanceof CertVaultPrincipal p ? p : null;
         if ( principal == null ) {
-            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+            response.setHeader(HttpHeaders.WWW_AUTHENTICATE, oauthResources.mcpChallenge(null));
             write(response, HttpServletResponse.SC_UNAUTHORIZED, ResultStatusCodeConstant.UNAUTHORIZED.getResultCode(),
-                    "An API token with the mcp permission is required: Authorization: Bearer cvt_...");
+                    oauthResources.mcpAvailable() ? "Sign in with OAuth, or send an API token with the mcp permission."
+                            : "An API token with the mcp permission is required: Authorization: Bearer cvt_...");
             return;
         }
-        if ( !principal.isApiToken() ) {
+        if ( principal.credentialId() == null ) {
             write(response, HttpServletResponse.SC_FORBIDDEN, ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
-                    "The MCP endpoint only accepts API tokens, not sign-in sessions.");
+                    "The MCP endpoint does not accept sign-in sessions.");
             return;
         }
-        if ( !TokenPermission.allows(principal.scopes(), principal.permissions(), TokenPermission.MCP) ) {
+        // OAuth tokens that get here were issued for this endpoint
+        if ( principal.oauth() == null && !principal.allows(TokenPermission.MCP) ) {
             write(response, HttpServletResponse.SC_FORBIDDEN, ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
                     "The API token does not have the mcp permission, which must be granted explicitly.");
             return;
         }
-        long wait = rateLimiter.request(principal.apiTokenUuid());
+        long wait = rateLimiter.request(principal.credentialId());
         if ( wait > 0 ) {
             response.setHeader(HttpHeaders.RETRY_AFTER, String.valueOf(wait));
-            write(response, 429, 429, "Too many MCP requests for this API token; try again in " + wait + " seconds.");
+            write(response, 429, 429, "Too many MCP requests for this token; try again in " + wait + " seconds.");
             return;
         }
         McpCall.mark(request, request.getHeader(HttpHeaders.USER_AGENT));

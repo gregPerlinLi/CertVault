@@ -280,7 +280,8 @@ export type AuditCategory =
   "AUTH" | "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "AUDIT";
 export type AuditRisk = "NORMAL" | "SENSITIVE" | "HIGH";
 export type AuditClient = "WEB" | "CLI" | "API" | "MCP" | "SYSTEM";
-export type AuditTargetType = "SSL" | "CA" | "USER" | "SESSION" | "TOKEN";
+export type AuditTargetType =
+  "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "APP";
 export type AuditAction =
   | "LOGIN"
   | "LOGIN_FAILED"
@@ -317,6 +318,10 @@ export type AuditAction =
   | "TOKEN_UPDATE"
   | "TOKEN_ROTATE"
   | "TOKEN_REVOKE"
+  | "OAUTH_AUTHORIZE"
+  | "OAUTH_DENY"
+  | "OAUTH_REVOKE"
+  | "OAUTH_REUSE"
   | "AUDIT_EXPORT";
 
 export interface AuditLogDTO {
@@ -424,6 +429,8 @@ export interface McpInfoDTO {
   /** Absolute when the server knows its base URL, else a path */
   url: string;
   privkeyLinkMinutes: number;
+  /** Clients can sign in with OAuth instead of an API token */
+  oauth: boolean;
 }
 
 /** What a one-time private key link unlocks */
@@ -440,4 +447,38 @@ export interface PrivkeyLinkRedeemedDTO {
   certUuid: string;
   /** Base64 of the PEM private key */
   privkey: string;
+}
+
+/** An authorization request waiting for the user */
+export interface OAuthRequestDTO {
+  /** Chosen by the application itself, not verified */
+  clientName: string;
+  /** The CertVault CLI */
+  official: boolean;
+  /** Host that vouches for the client's metadata, when it has any */
+  clientHost: string | null;
+  redirectUri: string | null;
+  redirectHost: string | null;
+  /** The answer goes to a program on this computer */
+  local: boolean;
+  device: boolean;
+  resource: string;
+  scopes: ApiTokenPermission[];
+  requestIp: string | null;
+  createdAt: string;
+  expiresAt: string;
+}
+
+export interface OAuthAppDTO {
+  id: string;
+  clientName: string;
+  official: boolean;
+  clientHost: string | null;
+  owner: string;
+  resource: string;
+  scopes: ApiTokenPermission[];
+  requestIp: string | null;
+  authorizedAt: string;
+  lastUsedAt: string | null;
+  expiresAt: string;
 }

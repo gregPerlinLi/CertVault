@@ -72,7 +72,7 @@ This platform is ideal for organizations needing centralized certificate managem
 - 🔑 **Security Enhancements**  
   OIDC authentication, encrypted sensitive data storage, and granular API permissions
 - 🤖 **AI Clients (MCP)**  
-  Look up, issue and renew certificates from Claude, Cursor or VS Code over MCP; private keys never reach the AI
+  Look up, issue and renew certificates from Claude, Cursor or VS Code over MCP, signing in with OAuth; private keys never reach the AI
 
 ## 🛠 Technology Stack
 

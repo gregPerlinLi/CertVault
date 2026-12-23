@@ -64,7 +64,16 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "PASSWORD_CHANGE"
   ],
   SESSION: ["SESSION_REVOKE", "SESSION_REVOKE_ALL"],
-  TOKEN: ["TOKEN_CREATE", "TOKEN_UPDATE", "TOKEN_ROTATE", "TOKEN_REVOKE"],
+  TOKEN: [
+    "TOKEN_CREATE",
+    "TOKEN_UPDATE",
+    "TOKEN_ROTATE",
+    "TOKEN_REVOKE",
+    "OAUTH_AUTHORIZE",
+    "OAUTH_DENY",
+    "OAUTH_REVOKE",
+    "OAUTH_REUSE"
+  ],
   AUDIT: ["AUDIT_EXPORT"]
 };
 

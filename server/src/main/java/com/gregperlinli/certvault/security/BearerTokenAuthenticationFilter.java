@@ -49,6 +49,8 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
 
     private final IApiTokenService apiTokenService;
 
+    private final com.gregperlinli.certvault.oauth.OAuthGrantService oauthGrantService;
+
     private final AuthenticationEntryPoint entryPoint;
 
     private final AccessDeniedHandler accessDeniedHandler;
@@ -56,11 +58,13 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
     public BearerTokenAuthenticationFilter(JwtDecoder jwtDecoder,
                                            AccessTokenService accessTokenService,
                                            IApiTokenService apiTokenService,
+                                           com.gregperlinli.certvault.oauth.OAuthGrantService oauthGrantService,
                                            AuthenticationEntryPoint entryPoint,
                                            AccessDeniedHandler accessDeniedHandler) {
         this.jwtDecoder = jwtDecoder;
         this.accessTokenService = accessTokenService;
         this.apiTokenService = apiTokenService;
+        this.oauthGrantService = oauthGrantService;
         this.entryPoint = entryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
     }
@@ -94,6 +98,19 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
             CertVaultPrincipal principal = authentication.getPrincipal();
             String denied = TokenPermission.deny(principal.scopes(), principal.permissions(), method,
                     request.getRequestURI().substring(request.getContextPath().length()));
+            if ( denied != null ) {
+                accessDeniedHandler.handle(request, response, new AccessDeniedException(denied));
+                return;
+            }
+        } else if ( token.startsWith(com.gregperlinli.certvault.oauth.OAuthGrantService.ACCESS_PREFIX) ) {
+            boolean mcp = com.gregperlinli.certvault.mcp.McpEndpointFilter.matches(request);
+            authentication = oauthGrantService.authenticate(token, mcp);
+            if ( authentication == null ) {
+                entryPoint.commence(request, response, new BadCredentialsException("Invalid or expired access token."));
+                return;
+            }
+            String denied = mcp ? null : TokenPermission.denyOAuth(authentication.getPrincipal().permissions(),
+                    request.getMethod(), request.getRequestURI().substring(request.getContextPath().length()));
             if ( denied != null ) {
                 accessDeniedHandler.handle(request, response, new AccessDeniedException(denied));
                 return;

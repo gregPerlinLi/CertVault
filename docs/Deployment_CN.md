@@ -235,6 +235,12 @@ make install
 | `MCP_RATE_LIMIT_PER_MINUTE / MCP_ISSUE_RATE_LIMIT_PER_MINUTE` | 每个令牌每分钟的 MCP 请求数 / 签发证书数（默认 60 / 10） | `MCP_RATE_LIMIT_PER_MINUTE=120` |
 | `MCP_PRIVKEY_LINK_TTL` | 一次性私钥链接的有效期（默认 `10m`） | `MCP_PRIVKEY_LINK_TTL=15m` |
 | `MCP_REQUEST_STATE_SECRET` | 仅 `modern`：至少 32 字节，各副本必须相同 | `MCP_REQUEST_STATE_SECRET="$(openssl rand -hex 32)"` |
+| `OAUTH_SERVER_ENABLED` | 在 `/oauth/*` 提供 OAuth 2.1 授权服务器；`SERVER_BASE_URL` 必须是不带路径的 https 地址（默认 `false`） | `OAUTH_SERVER_ENABLED=true` |
+| `OAUTH_ACCESS_TOKEN_TTL` | 访问令牌的有效期（默认 `1h`） | `OAUTH_ACCESS_TOKEN_TTL=30m` |
+| `OAUTH_REFRESH_TOKEN_TTL` | 应用超过这段时间未使用，需要重新授权（默认 `30d`） | `OAUTH_REFRESH_TOKEN_TTL=7d` |
+| `OAUTH_CIMD_ENABLED` | 接受以 https 地址标识的客户端，由服务器读取其元数据（需要访问外网）（默认 `true`） | `OAUTH_CIMD_ENABLED=false` |
+| `OAUTH_CIMD_ALLOWED_HOSTS` | 允许读取元数据的主机，逗号分隔，子域名写作 `*.example.com`；为空则允许任何公网主机 | `OAUTH_CIMD_ALLOWED_HOSTS=claude.ai,*.example.com` |
+| `OAUTH_DCR_ENABLED` | 允许客户端自行注册（Dynamic Client Registration）（默认 `true`） | `OAUTH_DCR_ENABLED=false` |
 
 ## 验证部署
 

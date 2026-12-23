@@ -171,3 +171,20 @@ spring.ai.mcp.server:
     request-state-secret: ${mcp.request-state-secret}
   streamable-http:
     mcp-endpoint: /mcp
+
+oauth-server:
+  # OAuth 2.1 authorization server for AI clients (MCP) and the CertVault CLI. Needs SERVER_BASE_URL (https, except on localhost)
+  enabled: ${OAUTH_SERVER_ENABLED:false}
+  # Public URL of this server: the issuer, and the base of the resources tokens are bound to
+  issuer: ${SERVER_BASE_URL:}
+  access-token-ttl: ${OAUTH_ACCESS_TOKEN_TTL:1h}
+  # A refresh token is replaced on every use; an application unused for this long has to be authorized again
+  refresh-token-ttl: ${OAUTH_REFRESH_TOKEN_TTL:30d}
+  cimd:
+    # Clients identified by an https URL that this server fetches (Client ID Metadata Documents); needs outbound access
+    enabled: ${OAUTH_CIMD_ENABLED:true}
+    # Comma separated host names, *.example.com for subdomains. Empty: any public host
+    allowed-hosts: ${OAUTH_CIMD_ALLOWED_HOSTS:}
+  dcr:
+    # Anonymous Dynamic Client Registration, for clients or networks where metadata documents do not work
+    enabled: ${OAUTH_DCR_ENABLED:true}

@@ -88,7 +88,7 @@ The RSA key pair is used to encrypt sensitive data (such as certificate private 
 
 > **Warning:** back up the RSA encryption private key. If it is lost or replaced, stored private keys can no longer be decrypted.
 >
-> With the Helm chart, leaving `encrypt.rsa.key.*` empty (or `changeme`) makes the chart generate the key at install time. See [Helm-managed keys](#35-helm-managed-keys).
+> With the Helm chart, leaving `encrypt.rsa.key.*` empty (or `changeme`) makes the chart generate the key at install time. See [Helm-managed keys](#36-helm-managed-keys).
 
 ### 3.3 Authentication
 
@@ -151,7 +151,22 @@ The MCP endpoint (`/mcp`) lets AI clients use CertVault with an API token that h
 
 With Helm: `mcp.enabled`, `mcp.protocol`, `mcp.rateLimitPerMinute`, `mcp.issueRateLimitPerMinute`, `mcp.privkeyLinkTtl`, `mcp.requestStateSecret` (stored in the Secret).
 
-### 3.5 Helm-managed keys
+### 3.5 OAuth server (AI clients and CLI)
+
+Lets AI clients and the CertVault CLI sign in through the browser instead of using API tokens. It is off by default. This is separate from the OIDC login, where CertVault itself is the client. See [MCP](MCP.md#sign-in-with-oauth) for the reverse proxy paths and client setup.
+
+| Parameter | Type | Required | Default | Environment Variable | Description |
+|---|---|---|---|---|---|
+| `oauth-server.enabled` | Boolean | No | `false` | `OAUTH_SERVER_ENABLED` | Serve the OAuth 2.1 authorization server at `/oauth/*`; needs an https `SERVER_BASE_URL` without a path |
+| `oauth-server.access-token-ttl` | Duration | No | `1h` | `OAUTH_ACCESS_TOKEN_TTL` | Lifetime of access tokens |
+| `oauth-server.refresh-token-ttl` | Duration | No | `30d` | `OAUTH_REFRESH_TOKEN_TTL` | An application unused for this long has to be authorized again |
+| `oauth-server.cimd.enabled` | Boolean | No | `true` | `OAUTH_CIMD_ENABLED` | Accept clients identified by an https URL, which the server fetches (needs outbound access) |
+| `oauth-server.cimd.allowed-hosts` | List | No | Empty | `OAUTH_CIMD_ALLOWED_HOSTS` | Comma separated hosts these documents may come from, `*.example.com` for subdomains; empty for any public host |
+| `oauth-server.dcr.enabled` | Boolean | No | `true` | `OAUTH_DCR_ENABLED` | Let clients register themselves (Dynamic Client Registration) |
+
+With Helm: `oauthServer.enabled`, `oauthServer.accessTokenTtl`, `oauthServer.refreshTokenTtl`, `oauthServer.cimd.enabled`, `oauthServer.cimd.allowedHosts`, `oauthServer.dcr.enabled`.
+
+### 3.6 Helm-managed keys
 
 When deploying with the Helm chart, the RSA encryption key (`encrypt.rsa.key.*`) and the JWT signing key (`auth.jwt.*`) can be left empty (or `changeme`). The chart then generates them at install time and stores them in a Secret named `<release fullname>-keys`. The Secret is annotated `helm.sh/resource-policy: keep`, so it survives `helm uninstall`, and it is reused on every upgrade.
 

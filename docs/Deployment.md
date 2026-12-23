@@ -233,6 +233,12 @@ make install
 | `MCP_RATE_LIMIT_PER_MINUTE / MCP_ISSUE_RATE_LIMIT_PER_MINUTE` | MCP requests / certificates issued per token and minute (default 60 / 10) | `MCP_RATE_LIMIT_PER_MINUTE=120` |
 | `MCP_PRIVKEY_LINK_TTL` | Lifetime of one-time private key links (default `10m`) | `MCP_PRIVKEY_LINK_TTL=15m` |
 | `MCP_REQUEST_STATE_SECRET` | `modern` only: at least 32 bytes, the same on every replica | `MCP_REQUEST_STATE_SECRET="$(openssl rand -hex 32)"` |
+| `OAUTH_SERVER_ENABLED` | Serve the OAuth 2.1 authorization server at `/oauth/*`; needs an https `SERVER_BASE_URL` without a path (default `false`) | `OAUTH_SERVER_ENABLED=true` |
+| `OAUTH_ACCESS_TOKEN_TTL` | Lifetime of access tokens (default `1h`) | `OAUTH_ACCESS_TOKEN_TTL=30m` |
+| `OAUTH_REFRESH_TOKEN_TTL` | An application unused for this long has to be authorized again (default `30d`) | `OAUTH_REFRESH_TOKEN_TTL=7d` |
+| `OAUTH_CIMD_ENABLED` | Accept clients identified by an https URL, which the server fetches (needs outbound access) (default `true`) | `OAUTH_CIMD_ENABLED=false` |
+| `OAUTH_CIMD_ALLOWED_HOSTS` | Comma separated hosts these documents may come from, `*.example.com` for subdomains; empty for any public host | `OAUTH_CIMD_ALLOWED_HOSTS=claude.ai,*.example.com` |
+| `OAUTH_DCR_ENABLED` | Let clients register themselves (Dynamic Client Registration) (default `true`) | `OAUTH_DCR_ENABLED=false` |
 
 ## Verification
 

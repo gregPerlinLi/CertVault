@@ -33,13 +33,17 @@ public class McpInfoController {
     @Resource
     PkiProperties pkiProperties;
 
+    @Resource
+    com.gregperlinli.certvault.oauth.OAuthResources oauthResources;
+
     /**
      * @param enabled           whether the MCP endpoint is served
      * @param protocol          stateless (2025 revisions) or modern (2026-07-28)
      * @param url               endpoint URL, relative when SERVER_BASE_URL is not set
      * @param privkeyLinkMinutes lifetime of one-time private key links
+     * @param oauth             whether clients can sign in with OAuth instead of an API token
      */
-    public record McpInfo(boolean enabled, String protocol, String url, long privkeyLinkMinutes) {
+    public record McpInfo(boolean enabled, String protocol, String url, long privkeyLinkMinutes, boolean oauth) {
     }
 
     @Operation(summary = "MCP Endpoint", description = "Whether AI clients can connect, and where")
@@ -50,6 +54,6 @@ public class McpInfoController {
         String base = pkiProperties.getServerBaseUrl() == null ? "" : pkiProperties.getServerBaseUrl().replaceAll("/+$", "");
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
                 new McpInfo(mcpProperties.isEnabled(), mcpProperties.getProtocol(), base + McpEndpointFilter.PATH,
-                        mcpProperties.getPrivkeyLinkTtl().toMinutes()));
+                        mcpProperties.getPrivkeyLinkTtl().toMinutes(), oauthResources.mcpAvailable()));
     }
 }

@@ -107,6 +107,25 @@ mcp:
   privkeyLinkTtl: "10m"
   requestStateSecret: ""
 
+## OAuth 2.1 authorization server: AI clients (MCP) and the CertVault CLI sign in through the browser instead of using API tokens
+## Needs server.baseUrl to be the public https address without a path, and /mcp, /oauth and /.well-known routed to the service
+## @param oauthServer.enabled Serve the authorization server at /oauth/*
+## @param oauthServer.accessTokenTtl Lifetime of access tokens
+## @param oauthServer.refreshTokenTtl An application unused for this long has to be authorized again
+## @param oauthServer.cimd.enabled Accept clients identified by an https URL, which the server fetches (needs direct outbound access to e.g. claude.ai and chatgpt.com)
+## @param oauthServer.cimd.allowedHosts Hosts these documents may be fetched from, *.example.com for subdomains ([]: any public host)
+## @param oauthServer.dcr.enabled Let clients register themselves (Dynamic Client Registration); needed without outbound access
+##
+oauthServer:
+  enabled: false
+  accessTokenTtl: "1h"
+  refreshTokenTtl: "30d"
+  cimd:
+    enabled: true
+    allowedHosts: []
+  dcr:
+    enabled: true
+
 ## Management (actuator) configuration, served on service.ports.management
 ## @param management.endpointsInclude Comma separated actuator endpoints to expose
 ## @param management.healthShowDetails Health details visibility: never, when-authorized, always

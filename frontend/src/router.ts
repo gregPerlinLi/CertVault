@@ -1,4 +1,5 @@
 import { useToast } from "primevue/usetoast";
+import type { RouteLocationNormalized } from "vue-router";
 import { createRouter, createWebHistory } from "vue-router";
 
 // Sync views
@@ -14,6 +15,17 @@ const router = createRouter({
       path: "/",
       component: () => import("@views/SignIn.vue"),
       meta: { title: "auth.signIn" }
+    },
+    {
+      // Where the OAuth server sends the browser to ask the user
+      path: "/oauth/consent",
+      component: () => import("@views/oauth/Consent.vue"),
+      meta: { title: "oauth.pageTitle" }
+    },
+    {
+      path: "/device",
+      component: () => import("@views/oauth/Device.vue"),
+      meta: { title: "oauth.device.title" }
     },
     {
       path: "/dashboard",
@@ -91,12 +103,22 @@ const router = createRouter({
 });
 
 const AFTER_SIGN_IN = "certvault-after-sign-in";
-/** Only same-app private key links are followed after signing in */
+/** Only these pages of this app are returned to after signing in: private key links and OAuth requests */
 const safeRedirect = (value: unknown) =>
-  typeof value === "string" && /^\/dashboard\/privkey\/[\w-]+$/.test(value)
+  typeof value === "string" &&
+  /^\/(dashboard\/privkey\/[\w-]+|oauth\/consent\?state=[\w-]+|device(\?user_code=[\w-]+)?)$/.test(
+    value
+  )
     ? value
     : undefined;
-/** Where to go once signed in: a pending private key link, else the dashboard */
+/** The page to come back to; of a consent page's parameters only the ticket matters */
+const returnTarget = (to: RouteLocationNormalized) =>
+  safeRedirect(
+    to.path === "/oauth/consent"
+      ? `${to.path}?state=${String(to.query.state ?? "")}`
+      : to.fullPath
+  );
+/** Where to go once signed in: the page that asked for it, else the dashboard */
 export const afterSignIn = (query?: unknown) => {
   const target =
     safeRedirect(query) ?? safeRedirect(sessionStorage.getItem(AFTER_SIGN_IN));
@@ -121,20 +143,25 @@ router.beforeEach(async (to) => {
   const user = useUserStore();
 
   // Initialize
-  // Opening a private key link signed out is expected: it just leads to the sign-in page
+  // These links are often opened signed out: it just leads to the sign-in page
   await common.initialize(
-    to.path === "/" || safeRedirect(to.path) ? undefined : toast
+    to.path === "/" || returnTarget(to) ? undefined : toast
   );
 
   // Redirect
   if (to.path === "/" && user.isSignedIn.value) {
     return afterSignIn(to.query.redirect);
   }
+  if (to.path === "/oauth/consent" && to.query.error) {
+    // An invalid request is explained without signing in
+    return;
+  }
   if (to.path !== "/" && !user.isSignedIn.value) {
-    // Come back to a private key link after signing in (kept for the OIDC round trip too)
-    if (safeRedirect(to.path)) {
-      sessionStorage.setItem(AFTER_SIGN_IN, to.path);
-      return { path: "/", query: { redirect: to.path } };
+    // Come back to it after signing in (kept for the OIDC round trip too)
+    const target = returnTarget(to);
+    if (target) {
+      sessionStorage.setItem(AFTER_SIGN_IN, target);
+      return { path: "/", query: { redirect: target } };
     }
     return "/";
   }

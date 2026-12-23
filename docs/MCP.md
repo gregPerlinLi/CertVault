@@ -4,7 +4,7 @@
 
 CertVault serves a [Model Context Protocol](https://modelcontextprotocol.io) endpoint at `/mcp`. AI clients such as OpenCode, Codex, Claude Code, Claude Desktop, Cursor and VS Code can use it to look up, issue and renew SSL certificates in plain language: "which certificates expire next month?", "issue a 90-day certificate for api.example.com".
 
-The endpoint runs inside the CertVault server, keeps no session (any replica can answer), and acts as the owner of an API token, under the same rules as the REST API.
+The endpoint runs inside the CertVault server, keeps no session (any replica can answer), and acts as the user who signed the client in, with OAuth or an API token, under the same rules as the REST API.
 
 ## Enabling it
 
@@ -25,14 +25,51 @@ Set `SERVER_BASE_URL` to the public address: the private key links handed to AI 
 
 The endpoint must be reachable at `/mcp` on the same host as the web UI. If a reverse proxy only forwards `/api`, also forward `/mcp`, without response buffering (`proxy_buffering off` in nginx), because answers may be streamed.
 
+### Sign-in with OAuth
+
+With the OAuth server on, clients open the browser for the user to sign in and choose the permissions, so no token has to be created or copied. It is off by default:
+
+| Environment variable | Default | Helm value | Description |
+|---|---|---|---|
+| `OAUTH_SERVER_ENABLED` | `false` | `oauthServer.enabled` | Serve the authorization server at `/oauth/*` |
+| `OAUTH_ACCESS_TOKEN_TTL` | `1h` | `oauthServer.accessTokenTtl` | Lifetime of access tokens |
+| `OAUTH_REFRESH_TOKEN_TTL` | `30d` | `oauthServer.refreshTokenTtl` | An application unused for this long has to be authorized again |
+| `OAUTH_CIMD_ENABLED` | `true` | `oauthServer.cimd.enabled` | Accept clients identified by an https URL (Client ID Metadata Documents) |
+| `OAUTH_CIMD_ALLOWED_HOSTS` | empty | `oauthServer.cimd.allowedHosts` | Hosts these documents may come from, `*.example.com` for subdomains. Empty: any public host |
+| `OAUTH_DCR_ENABLED` | `true` | `oauthServer.dcr.enabled` | Let clients register themselves (Dynamic Client Registration) |
+
+- `SERVER_BASE_URL` must be the public **https** address without a path (http only works on localhost); the server does not start otherwise. It is the issuer, and tokens are bound to it: changing it means authorizing every application again.
+- A reverse proxy must forward `/mcp`, `/oauth` and `/.well-known` in addition to `/api` and the web UI. If the proxy answers `/.well-known/acme-challenge` itself, forward the rest of `/.well-known`.
+- CIMD makes the server fetch a document from the client's website, e.g. `claude.ai` for Claude Code and `chatgpt.com` for Codex. The server connects directly and ignores proxy variables such as `https_proxy`. If it cannot reach these sites (no internet access, or blocked in your region), set `OAUTH_CIMD_ENABLED=false`: clients then use DCR. Otherwise signing in stops at "This request cannot be handled", and the server logs `OAuth client metadata … not usable`.
+
 ## Connecting a client
 
-In the web UI, open **Account → API & integrations → Connect AI clients**:
+The web UI shows the configuration for your server under **Account → API & integrations → Connect AI clients**.
+
+### With OAuth
+
+Add the server without any token, then sign in:
+
+| Client | Configuration | Sign in |
+|---|---|---|
+| OpenCode | `"certvault": { "type": "remote", "url": "https://certvault.example.com/mcp" }` under `mcp.servers` | `opencode mcp auth certvault`, or `/mcps` |
+| Codex | `[mcp_servers.certvault]` with `url = "https://certvault.example.com/mcp"` | `codex mcp login certvault` |
+| Claude Code | `claude mcp add --transport http certvault https://certvault.example.com/mcp` | `/mcp`, select certvault |
+| Cursor, VS Code | Only `url` (VS Code also `"type": "http"`) | When the client asks |
+| Claude Desktop | `npx -y mcp-remote https://certvault.example.com/mcp` as the command | The browser opens on start |
+
+The consent page shows the application, where the answer is sent and the permissions it asks for. Only the read permissions are selected at first; select issuing, renewing or private key links if the AI should do that. The name of an application is chosen by the application itself, so CertVault marks it as unverified. Agree only if you just started connecting.
+
+Authorized applications are listed under **API & integrations → Authorized applications**. Revoking one takes effect at once. To change its permissions, sign in again from the client.
+
+### With an API token
+
+For automation, clients without OAuth, or servers with the OAuth server off. Choose **API token** in the panel:
 
 1. **Create MCP token** creates a token named `MCP · <date>`, valid for 90 days, with the `read` scope and the `mcp` permission. The value is shown once.
 2. Choose the client. The configuration is filled in with the endpoint and the new token; copy it.
 
-To let the AI issue certificates, edit the token in the list above the panel: add the `write` scope (or only `ssl:issue`, `ssl:renew`…), and `ssl:privkey` if it may hand out private key links.
+To let the AI issue certificates, edit the token in the token list below the panel: add the `write` scope (or only `ssl:issue`, `ssl:renew`…), and `ssl:privkey` if it may hand out private key links.
 
 The configurations, with `https://certvault.example.com` as the server:
 
@@ -54,7 +91,7 @@ The configurations, with `https://certvault.example.com` as the server:
 }
 ```
 
-`"oauth": false` matters: OpenCode tries OAuth on remote servers by default, and CertVault uses API tokens.
+`"oauth": false` matters: OpenCode tries OAuth on remote servers by default; this tells it to use the token.
 
 **Codex** (`~/.codex/config.toml`, shared by the CLI, IDE extension and desktop app)
 
@@ -144,9 +181,11 @@ Private keys never pass through MCP, because the model provider would see them. 
 
 ## Security notes
 
-- The endpoint accepts API tokens with the `mcp` permission only. The `mcp` permission must be selected explicitly. Sign-in sessions are refused, as are requests carrying an `Origin` header, which blocks browser pages from driving the endpoint.
+- The endpoint accepts OAuth access tokens issued for `/mcp`, and API tokens with the `mcp` permission, which must be selected explicitly. Sign-in sessions are refused, as are requests carrying an `Origin` header, which blocks browser pages from driving the endpoint.
 - A read-only token cannot change anything. Narrow tokens down with permissions, set an expiry, and rotate or revoke a token from *Account → API & integrations* when a device is lost.
 - Changes made through MCP are audited with the client `MCP`, the token, and the client's name (the client info sent with each request in the `modern` protocol, otherwise the `User-Agent`). Superadmins can filter the audit log by client. Read-only tool calls are not audited. The Prometheus counter `certvault_mcp_calls_total{tool,outcome}` counts every call.
+- OAuth follows OAuth 2.1: PKCE is required, tokens are stored as hashes, and each refresh token works once. If a replaced one is used again, the whole authorization is revoked and audited (`OAUTH_REUSE`). Applications can only get the permissions of the tools above, never more than the account's current role allows. Changing the password does not revoke applications; deleting the user does.
+- Superadmins see and revoke the applications of every user under *Sessions & tokens*.
 - Rate limits are counted in memory on each replica. They stop a runaway agent; they are not a security boundary.
 
 ## Protocols

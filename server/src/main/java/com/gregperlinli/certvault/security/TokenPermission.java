@@ -226,6 +226,24 @@ public enum TokenPermission {
                 .noneMatch(q -> q != null && !q.explicit && q.scope == p.scope);
     }
 
+    /**
+     * Whether an OAuth application may make a request: only what the user agreed to, nothing is implied
+     *
+     * @param permissions granted permissions
+     * @return null when allowed, else the reason
+     */
+    public static String denyOAuth(Set<String> permissions, String method, String path) {
+        if ( "OPTIONS".equals(method) || !GUARDED.matches(PathContainer.parsePath(path)) ) {
+            return null;
+        }
+        TokenPermission p = match("HEAD".equals(method) ? "GET" : method, path);
+        if ( p == null ) {
+            return "This API is not available to OAuth applications.";
+        }
+        return permissions.contains(p.value) ? null
+                : "The application was not granted the " + p.value + " permission.";
+    }
+
     private static Route route(String method, String pattern) {
         return new Route(method, PathPatternParser.defaultInstance.parse(pattern));
     }

@@ -74,7 +74,7 @@ CertVault 的设计目标是：
 - 🔑 **安全增强**  
   OIDC 认证、敏感数据加密存储、细粒度 API 权限
 - 🤖 **AI 客户端（MCP）**  
-  通过 MCP 在 Claude、Cursor、VS Code 中查询、签发和续期证书，私钥不会经过 AI
+  通过 MCP 在 Claude、Cursor、VS Code 中查询、签发和续期证书，使用 OAuth 登录，私钥不会经过 AI
 
 ## 技术栈
 

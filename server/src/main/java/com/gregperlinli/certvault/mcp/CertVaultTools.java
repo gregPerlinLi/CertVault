@@ -431,7 +431,7 @@ public class CertVaultTools {
         Map<String, Object> out = certSummary(findCert(p, uuid));
         out.put("pem", pem(certificateService.getCertificateCertChain(uuid, p.username(), false)));
         String keyText;
-        if ( TokenPermission.allows(p.scopes(), p.permissions(), TokenPermission.SSL_PRIVKEY) ) {
+        if ( p.allows(TokenPermission.SSL_PRIVKEY) ) {
             PrivkeyTicketService.Link link = privkeyLink(p, uuid);
             out.put("privateKey", McpJson.obj().put("url", link.url()).put("expiresAt", link.expiresAt())
                     .put("note", "Give this link to the user: it opens CertVault, where they download the key once, "
