@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { MessageKey } from "@/composables/i18n";
+import { countCrossRequests } from "@api/admin/cert/cross";
 
 // Emits
 const emit = defineEmits<{ navigate: [] }>();
@@ -16,11 +17,25 @@ interface NavItem {
   to: string;
   label: MessageKey;
   icon: string;
+  /** Things waiting for the user */
+  badge?: number;
 }
 interface NavGroup {
   label: MessageKey;
   items: NavItem[];
 }
+
+/* Cross-signing requests waiting for this user, checked again on every page */
+const waiting = ref(0);
+watch(
+  () => route.path,
+  async () => {
+    if (isAdmin.value || isSuperadmin.value) {
+      waiting.value = await countCrossRequests().catch(() => waiting.value);
+    }
+  },
+  { immediate: true }
+);
 
 /* Computed */
 const groups = computed<NavGroup[]>(() => {
@@ -52,6 +67,12 @@ const groups = computed<NavGroup[]>(() => {
       items: [
         { to: "/dashboard/users", label: "nav.users", icon: "pi-users" },
         { to: "/dashboard/binding", label: "nav.binding", icon: "pi-link" },
+        {
+          to: "/dashboard/cross-signing",
+          label: "nav.cross",
+          icon: "pi-arrow-right-arrow-left",
+          badge: waiting.value
+        },
         ...(isSuperadmin.value
           ? [
               {
@@ -140,6 +161,12 @@ useResizeObserver(listEl, syncPill);
           @click="emit('navigate')">
           <i class="pi text-[0.95rem]" :class="item.icon"></i>
           <span>{{ t(item.label) }}</span>
+          <Transition name="fade">
+            <span v-if="item.badge" class="ml-auto nav-badge num">
+              {{ item.badge }}
+              <span class="sr-only">{{ t("cross.waiting") }}</span>
+            </span>
+          </Transition>
         </RouterLink>
       </div>
     </div>
@@ -161,6 +188,16 @@ useResizeObserver(listEl, syncPill);
 </template>
 
 <style scoped>
+.nav-badge {
+  min-width: 1.25rem;
+  padding: 0 0.375rem;
+  border-radius: 999px;
+  font-size: 0.6875rem;
+  line-height: 1.25rem;
+  text-align: center;
+  color: var(--accent);
+  background: var(--accent-soft);
+}
 .nav-link {
   position: relative;
   z-index: 1;

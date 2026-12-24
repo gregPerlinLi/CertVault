@@ -1,8 +1,13 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertInfoDTO } from "@api/types";
+import type { CaInfoDTO, CertInfoDTO, ChainDTO } from "@api/types";
 import { getCaPrivKey } from "@api/admin/cert/ca";
-import { getCaCert } from "@api/user/cert/ca";
-import { getSslCert, getSslPrivKey, getSslProfile } from "@api/user/cert/ssl";
+import { getCaCert, getCaChains } from "@api/user/cert/ca";
+import {
+  getSslCert,
+  getSslChains,
+  getSslPrivKey,
+  getSslProfile
+} from "@api/user/cert/ssl";
 import { convertPemToDer, convertPemToPfx } from "@api/user/cert";
 import { b64ToU8Arr, saveFile } from "@utils/index";
 
@@ -16,7 +21,7 @@ const { variant, data } = defineProps<{
 }>();
 
 /* Services */
-const { t } = useI18n();
+const { t, fmtDate } = useI18n();
 const { success, info, error, remove } = useNotify();
 
 /* Stores */
@@ -32,6 +37,10 @@ const busy = reactive({
 });
 const password = ref("");
 const keyFormat = ref<"pem" | "pfx" | "mobileconfig">("pem");
+/** More than one when a CA in the chain is cross-signed */
+const chains = ref<ChainDTO[]>([]);
+const anchor = ref<string>();
+const anchorId = useId();
 const profileChain = ref(true);
 const chainId = useId();
 const pfxPassword = ref("");
@@ -39,6 +48,9 @@ const pfxCompatible = ref(false);
 const compatId = useId();
 
 /* Computed */
+const selectedChain = computed(() =>
+  chains.value.find((c) => c.anchor === anchor.value)
+);
 const canClose = computed(
   () =>
     !busy.exportCert &&
@@ -130,7 +142,8 @@ const exportCert = async (
     const cert = await getCertFn.value({
       uuid: data!.uuid,
       isChain,
-      needRootCa
+      needRootCa,
+      anchor: isChain ? anchor.value : undefined
     });
     const pem = new TextDecoder().decode(b64ToU8Arr(cert));
     const file = new Blob([pem], { type: "application/x-pem-file" });
@@ -222,8 +235,28 @@ const onSubmit = async () => {
   busy.exportPrivKey = false;
 };
 
+/** Offer the roots a chain can end at; without a choice nothing is shown */
+const loadChains = async () => {
+  chains.value = [];
+  anchor.value = undefined;
+  const uuid = data?.uuid;
+  if (!uuid) {
+    return;
+  }
+  const list = await (variant === "ca" ? getCaChains : getSslChains)({
+    uuid
+  }).catch(() => []);
+  if (visible.value && data?.uuid === uuid) {
+    chains.value = list;
+    anchor.value = list.find((c) => c.usual)?.anchor;
+  }
+};
+
 /* Watch */
 watch(visible, () => {
+  if (visible.value) {
+    loadChains();
+  }
   if (!visible.value) {
     busy.exportCert = false;
     busy.exportChain = false;
@@ -257,6 +290,40 @@ watch(visible, () => {
           </h3>
           <p class="text-ink-muted text-xs">{{ t("exportDlg.certHint") }}</p>
         </div>
+        <Collapse class="-mt-3" :open="chains.length > 1">
+          <div class="pt-3">
+            <Field
+              :for="anchorId"
+              :hint="
+                t('exportDlg.anchorHint', {
+                  path: selectedChain?.cas.join(' → ') ?? ''
+                })
+              "
+              :label="t('exportDlg.anchor')">
+              <Select
+                v-model="anchor"
+                class="w-full"
+                option-label="anchorName"
+                option-value="anchor"
+                :input-id="anchorId"
+                :options="chains">
+                <template #option="{ option }">
+                  <span class="flex flex-col min-w-0">
+                    <span class="truncate">{{ option.anchorName }}</span>
+                    <span class="text-ink-faint text-xs">
+                      {{
+                        option.usual
+                          ? t("exportDlg.anchorUsual")
+                          : t("exportDlg.anchorCross")
+                      }}
+                      · {{ fmtDate(option.notAfter) }}
+                    </span>
+                  </span>
+                </template>
+              </Select>
+            </Field>
+          </div>
+        </Collapse>
         <div class="gap-2 grid grid-cols-2 sm:grid-cols-4">
           <button
             v-for="o in options"

@@ -1,5 +1,6 @@
 import type {
   BaseParams,
+  ChainDTO,
   CertFilterParams,
   CertInfoDTO,
   CertOrderBy,
@@ -24,6 +25,8 @@ export interface GetSslCertParams extends BaseParams {
   uuid: string;
   isChain?: boolean;
   needRootCa?: boolean;
+  /** Root the chain ends at (UUID), default: the usual one */
+  anchor?: string;
 }
 export const getSslCert = (params: GetSslCertParams) =>
   callRestfulApi<string>({
@@ -147,5 +150,14 @@ export const getSslProfile = (params: GetSslProfileParams) =>
     baseUrl: "/api/v1/user/cert/ssl/{uuid}/mobileconfig",
     pathNames: params,
     payload: { ...params, uuid: undefined, abort: undefined },
+    abort: params.abort
+  });
+
+/** Chains that can be exported, one per root */
+export const getSslChains = (params: BaseParams & { uuid: string }) =>
+  callRestfulApi<ChainDTO[]>({
+    method: "GET",
+    baseUrl: "/api/v1/user/cert/ssl/{uuid}/chains",
+    pathNames: { uuid: params.uuid },
     abort: params.abort
   });
