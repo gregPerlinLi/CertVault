@@ -1,14 +1,30 @@
 <script setup lang="ts">
 import type { CertChainDTO, CertChainItem } from "@api/types";
 
-const { result: analysis } = defineProps<{ result: CertChainDTO }>();
+const { result: analysis, stored = false } = defineProps<{
+  result: CertChainDTO;
+  /** A certificate of this platform: its CAs belong to it and are not shown as completed */
+  stored?: boolean;
+}>();
 
 /* Services */
 const { t, fmtDateTime } = useI18n();
 
 /* Cross-signed CAs have several chains, shown one at a time */
 const pathIdx = ref(0);
-const paths = computed(() => [analysis, ...(analysis.alternatives ?? [])]);
+const paths = computed(() => {
+  const all = [analysis, ...(analysis.alternatives ?? [])];
+  return stored
+    ? all.map((p) => ({
+        ...p,
+        chain: p.chain.map((c) =>
+          c.source === "PLATFORM"
+            ? { ...c, source: "PLATFORM_MATCH" as const }
+            : c
+        )
+      }))
+    : all;
+});
 const result = computed(() => paths.value[pathIdx.value] ?? analysis);
 watch(
   () => analysis,
@@ -354,6 +370,7 @@ const status = computed(() => {
           {{ commonName(current) }}
         </h3>
         <p
+          v-if="!stored"
           class="text-ink-faint text-xs"
           :class="current.platformCa ? 'mb-2' : 'mb-4'">
           {{ where(current) }}
