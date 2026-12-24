@@ -117,6 +117,9 @@ const foreignCas = computed(() => {
   return [...found.values()];
 });
 
+const disc = (r: number) =>
+  `M${-r},0 A${r},${r} 0 1,0 ${r},0 A${r},${r} 0 1,0 ${-r},0 Z`;
+
 const stars = computed(() => {
   const now = Date.now();
   const byId = new Map<string, Star>();
@@ -382,10 +385,27 @@ const open = (s: Star) => {
               viewBox="0 0 6 6">
               <path class="cross-head" d="M0,0.5 L5.5,3 L0,5.5 Z" />
             </marker>
+            <!-- Hollow stars are see-through: keep lines out of them -->
+            <mask
+              id="sky-lines"
+              height="100%"
+              maskUnits="userSpaceOnUse"
+              width="100%"
+              x="0"
+              y="0">
+              <rect fill="white" height="100%" width="100%" />
+              <template v-for="s in stars.all" :key="s.id">
+                <path
+                  v-if="s.foreign !== undefined"
+                  fill="black"
+                  :d="s.kind === 'issuer' ? diamond(s.r) : disc(s.r)"
+                  :transform="`translate(${s.x} ${s.y})`" />
+              </template>
+            </mask>
           </defs>
 
           <!-- Trust links -->
-          <g fill="none" stroke-linecap="round">
+          <g fill="none" mask="url(#sky-lines)" stroke-linecap="round">
             <path
               v-for="l in links"
               :key="l.id"
@@ -395,7 +415,11 @@ const open = (s: Star) => {
           </g>
 
           <Transition name="fade">
-            <g v-if="showCross" fill="none" stroke-linecap="round">
+            <g
+              v-if="showCross"
+              fill="none"
+              mask="url(#sky-lines)"
+              stroke-linecap="round">
               <path
                 v-for="l in crossLinks"
                 :key="l.id"
@@ -672,7 +696,7 @@ const open = (s: Star) => {
 }
 .star[data-foreign] .core,
 .foreign-key {
-  fill: var(--well);
+  fill: transparent;
   stroke: var(--star-live);
   stroke-width: 1.75;
 }
@@ -725,6 +749,12 @@ const open = (s: Star) => {
 .star:hover .core,
 .star:focus-visible .core {
   transform: scale(1.6);
+}
+/* Stays the size of its cut-out in the lines */
+.star[data-foreign]:hover .core,
+.star[data-foreign]:focus-visible .core {
+  stroke-width: 2.75;
+  transform: none;
 }
 .star:focus-visible .hit {
   stroke: var(--accent);
