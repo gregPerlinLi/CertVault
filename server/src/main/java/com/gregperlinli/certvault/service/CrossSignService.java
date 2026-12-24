@@ -482,7 +482,9 @@ public class CrossSignService {
     /** Revoke one cross certificate; the CA itself keeps working */
     public CertInfo revoke(String username, String caUuid, String certUuid, int reason) {
         CaCertificate c = cross(username, caUuid, certUuid);
-        if ( !REASONS.contains(reason) ) {
+        // A root cannot be revoked as a whole, so a leaked key is reported on each of its cross certificates
+        boolean leaked = reason == RevocationService.KEY_COMPROMISE || reason == RevocationService.CA_COMPROMISE;
+        if ( !REASONS.contains(reason) && !(leaked && ca(caUuid).getParentCa() == null) ) {
             throw invalid("If the key of the CA is compromised, revoke the CA itself.");
         }
         if ( certificates.revocation(c) != null ) {
