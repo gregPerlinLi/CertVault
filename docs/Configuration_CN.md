@@ -99,9 +99,9 @@ API 令牌的权限分两级：
 |-------|-------------|
 | `read` | `profile:read`、`ssl:read`、`ca:read`、`audit:read`、`mcp` |
 | `write` | `ssl:issue`、`ssl:renew`、`ssl:comment`、`ssl:revoke`、`ssl:delete`、`ssl:privkey`、`tools` |
-| `admin` | `ca:view`、`ca:manage`、`ca:revoke`、`ca:privkey`、`binding`（管理员）；`users:manage`、`sessions:manage`、`audit:all`（超级管理员） |
+| `admin` | `ca:view`、`ca:manage`、`ca:revoke`、`ca:privkey`、`ca:cross`、`binding`（管理员）；`users:manage`、`sessions:manage`、`audit:all`（超级管理员） |
 
-导出私钥（`ssl:privkey`、`ca:privkey`）和 `mcp`（连接 AI 客户端，见 [MCP](MCP_CN.md)）不包含在任何“全部”中，必须单独勾选；它们只增加权限，不会收窄令牌。令牌被收窄后，未被任何权限覆盖的接口一律拒绝。被拒绝的请求返回 403，并注明缺少的权限。`GET /api/v1/user/token/permissions` 可列出全部权限。3.5.0 之前创建的令牌没有细粒度权限，行为不变；但导出私钥需要新建带 `ssl:privkey` 或 `ca:privkey` 的令牌。
+导出私钥（`ssl:privkey`、`ca:privkey`）、交叉签发（`ca:cross`）和 `mcp`（连接 AI 客户端，见 [MCP](MCP_CN.md)）不包含在任何“全部”中，必须单独勾选；它们只增加权限，不会收窄令牌。令牌被收窄后，未被任何权限覆盖的接口一律拒绝。被拒绝的请求返回 403，并注明缺少的权限。`GET /api/v1/user/token/permissions` 可列出全部权限。3.5.0 之前创建的令牌没有细粒度权限，行为不变；但导出私钥需要新建带 `ssl:privkey` 或 `ca:privkey` 的令牌。
 
 令牌创建后仍可在“账户 → API 与集成”或通过 API 修改（均需交互式登录，不能使用 API 令牌）：
 
