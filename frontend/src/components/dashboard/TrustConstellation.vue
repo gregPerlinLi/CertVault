@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertInfoDTO } from "@api/types";
+import type { CaInfoDTO, CertInfoDTO, CrossLinkDTO } from "@api/types";
 import type { CertPhase } from "@utils/cert";
 import { EXPIRING_DAYS, certPhase, daysLeft, lifeLeft } from "@utils/cert";
 
@@ -8,6 +8,7 @@ const props = defineProps<{
   cas: CaInfoDTO[];
   certs: CertInfoDTO[];
   truncated?: number | null;
+  cross?: CrossLinkDTO[];
 }>();
 
 // Emits
@@ -198,6 +199,43 @@ const links = computed(() => {
   return ret;
 });
 
+/* Cross-signing: a dashed arrow from the signing CA to the one it vouches for. Bent to one side of its direction,
+   so mutual ones stay apart */
+const showCross = ref(true);
+const crossLinks = computed(() => {
+  const { byId } = stars.value;
+  const now = Date.now();
+  return (props.cross ?? []).flatMap((c) => {
+    const from = byId.get(c.issuer.uuid);
+    const to = byId.get(c.subject.uuid);
+    if (!from || !to || new Date(c.certificate.notAfter).getTime() < now) {
+      return [];
+    }
+    const dx = to.x - from.x;
+    const dy = to.y - from.y;
+    const len = Math.hypot(dx, dy) || 1;
+    const bend = Math.min(46, 14 + len * 0.18);
+    const cx = (from.x + to.x) / 2 - (dy / len) * bend;
+    const cy = (from.y + to.y) / 2 + (dx / len) * bend;
+    // Stop at the edge of the star, where the arrow head is
+    const gap = to.r + (to.kind === "root" ? 8 : 5);
+    const end = Math.hypot(to.x - cx, to.y - cy) || 1;
+    const x = to.x - ((to.x - cx) / end) * gap;
+    const y = to.y - ((to.y - cy) / end) * gap;
+    return [
+      {
+        id: c.certificate.uuid,
+        ends: [from.id, to.id],
+        d: `M${from.x},${from.y} Q${cx},${cy} ${x},${y}`
+      }
+    ];
+  });
+});
+const crossSigners = (s: Star) =>
+  (props.cross ?? [])
+    .filter((c) => c.subject.uuid === s.id)
+    .map((c) => t("cross.kinds.CROSS", { name: c.issuer.comment }));
+
 const counts = computed(() => {
   const c = { live: 0, expiring: 0, expired: 0, other: 0 };
   for (const s of stars.value.all) {
@@ -221,7 +259,13 @@ const phaseLabel = (s: Star) =>
   })[s.phase];
 const kindLabel = (s: Star) => t(`dashboard.sky.kind.${s.kind}`);
 const ariaFor = (s: Star) =>
-  `${s.label} · ${kindLabel(s)} · ${phaseLabel(s)} · ${t("dashboard.sky.remaining", { n: Math.max(0, s.days) })}`;
+  [
+    s.label,
+    kindLabel(s),
+    phaseLabel(s),
+    t("dashboard.sky.remaining", { n: Math.max(0, s.days) }),
+    ...crossSigners(s)
+  ].join(" · ");
 const kinds = ["root", "mid", "issuer", "leaf"] as const;
 const open = (s: Star) =>
   emit("open", s.kind === "leaf" ? "ssl" : "ca", s.data);
@@ -278,6 +322,16 @@ const open = (s: Star) =>
                 stop-color="var(--star-warn)"
                 stop-opacity="0" />
             </radialGradient>
+            <marker
+              id="cross-arrow"
+              markerHeight="6"
+              markerWidth="6"
+              orient="auto-start-reverse"
+              refX="5"
+              refY="3"
+              viewBox="0 0 6 6">
+              <path class="cross-head" d="M0,0.5 L5.5,3 L0,5.5 Z" />
+            </marker>
           </defs>
 
           <!-- Trust links -->
@@ -289,6 +343,20 @@ const open = (s: Star) =>
               :class="{ 'link-dim': l.dim, 'link-hot': focused?.id === l.id }"
               :d="l.d" />
           </g>
+
+          <Transition name="fade">
+            <g v-if="showCross" fill="none" stroke-linecap="round">
+              <path
+                v-for="l in crossLinks"
+                :key="l.id"
+                class="cross-link link-in"
+                :class="{
+                  'cross-hot': focused && l.ends.includes(focused.id)
+                }"
+                :d="l.d"
+                marker-end="url(#cross-arrow)" />
+            </g>
+          </Transition>
 
           <!-- Stars -->
           <g
@@ -403,6 +471,19 @@ const open = (s: Star) =>
         </svg>
         {{ t(`dashboard.sky.kind.${k}`) }}
       </li>
+      <li v-if="crossLinks.length > 0">
+        <button
+          class="cross-toggle"
+          type="button"
+          :aria-pressed="showCross"
+          @click="showCross = !showCross">
+          <svg aria-hidden="true" class="glyph-wide" viewBox="0 -4 20 8">
+            <path class="cross-link" d="M0,0 H13" fill="none" />
+            <path class="cross-head" d="M13,-3 L19,0 L13,3 Z" />
+          </svg>
+          {{ t("nav.cross") }}
+        </button>
+      </li>
     </ul>
   </div>
 </template>
@@ -436,6 +517,49 @@ const open = (s: Star) =>
 .link-hot {
   stroke: var(--accent);
   stroke-width: 1.75;
+}
+
+.cross-link {
+  stroke: var(--accent);
+  stroke-width: 1.25;
+  stroke-dasharray: 5 4;
+  opacity: 0.75;
+  transition:
+    opacity var(--dur-fast) ease,
+    stroke-width var(--dur-fast) ease;
+}
+.cross-hot {
+  stroke-width: 2;
+  opacity: 1;
+}
+.cross-head {
+  fill: var(--accent);
+}
+.cross-toggle {
+  display: inline-flex;
+  gap: 0.375rem;
+  align-items: center;
+  padding: 0.25rem 0.5rem;
+  margin: -0.25rem 0;
+  border-radius: 999px;
+  cursor: pointer;
+  transition:
+    opacity var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+.cross-toggle:hover {
+  background: var(--accent-soft);
+}
+.cross-toggle[aria-pressed="false"] {
+  text-decoration: line-through;
+  opacity: 0.6;
+}
+.cross-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.glyph-wide {
+  width: 1.25rem;
+  height: 0.5rem;
 }
 
 .star {

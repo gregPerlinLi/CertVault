@@ -132,6 +132,7 @@ const zh: typeof en = {
     cancelHeader: "取消申请",
     cancelMessage: "取消这个交叉签发申请？需要时可以重新提交。",
     cancelled: "申请已取消",
+    certificate: "交叉证书",
     certificates: "证书",
     sections: { own: "此 CA 的证书", signed: "为其他 CA 签发的交叉证书" },
     kinds: {
@@ -1228,6 +1229,9 @@ const zh: typeof en = {
       noPair: "没有匹配的证书"
     },
     chain: {
+      paths: "可用的证书链",
+      pathsHint:
+        "这张证书可以通过 {n} 个根证书验证，因为其中有 CA 经过交叉签发。选择一个根查看对应的证书链。",
       statusTrusted: "受信任的证书链：签名逐级验证通过，根证书在系统信任库中",
       trusted: "系统信任",
       addedFromStore: "来自系统信任库",

@@ -57,6 +57,13 @@ public class CrossSignController {
         return ok(service.candidates(SecurityUtils.currentUsername(), keyword, page, limit));
     }
 
+    @Operation(summary = "List Cross-signings", description = "Published cross certificates involving a CA of the current "
+            + "user, those expired within 30 days included; superadmins see all")
+    @GetMapping("/cross")
+    public ResultVO<java.util.List<Link>> links() {
+        return ok(service.links(SecurityUtils.currentUsername()));
+    }
+
     @Operation(summary = "Preview Cross-signing", description = "Checks whether the issuer can sign the subject, without signing")
     @PostMapping("/cross/preview")
     public ResultVO<Preview> preview(@RequestBody SignBody body) throws Exception {

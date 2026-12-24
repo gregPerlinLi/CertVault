@@ -45,3 +45,17 @@ export const isCa = (c: CaInfoDTO | CertInfoDTO): c is CaInfoDTO =>
 /** i18n key of an RFC 5280 CRLReason code */
 export const revocationReasonKey = (code?: number | null): MessageKey =>
   `revoke.reasons.r${(code ?? 0) as RevocationReason}`;
+
+/** Something with an expiry date on the dashboard; cross certificates carry the name and dates only */
+export type RunwayItem =
+  | { variant: "ca"; data: CaInfoDTO }
+  | { variant: "ssl"; data: CertInfoDTO }
+  | {
+      variant: "cross";
+      data: {
+        uuid: string;
+        comment: string;
+        notBefore: string;
+        notAfter: string;
+      };
+    };

@@ -463,7 +463,10 @@ public class CertAnalyzer {
                 continue;
             }
             Integer nameMatch = null;
-            for (int j = 0; j < n; j++) {
+            // Of several certificates of the same CA, one that is valid now
+            List<Integer> order = new ArrayList<>(java.util.stream.IntStream.range(0, n).boxed().toList());
+            order.sort(java.util.Comparator.comparing(j -> !certs.get(j).isValidOn(new Date())));
+            for (int j : order) {
                 if ( j == i || !certs.get(j).getSubject().equals(cert.getIssuer()) ) {
                     continue;
                 }
@@ -552,9 +555,11 @@ public class CertAnalyzer {
             }
             rootTrusted = true;
         }
+        Set<X509CertificateHolder> used = new HashSet<>();
+        List<CertChainDTO> alternatives = alternatives(certs, inputIndexes, path.getFirst(), top, platform, used);
         List<CertChainDTO.ChainCert> unrelated = new ArrayList<>();
         for (int i = 0; i < n; i++) {
-            if ( !path.contains(i) ) {
+            if ( !path.contains(i) && !used.contains(certs.get(i)) ) {
                 unrelated.add(chainCert(certs.get(i), inputIndexes.get(i), selfSigned[i], signatureValid[i]));
             }
         }
@@ -566,7 +571,90 @@ public class CertAnalyzer {
         } else {
             status = "COMPLETE";
         }
-        return new CertChainDTO(status, rootTrusted, rootPlatform, duplicates, chain, unrelated);
+        return new CertChainDTO(status, rootTrusted, rootPlatform, duplicates, chain, unrelated, alternatives);
+    }
+
+    private static final int MAX_ALTERNATIVES = 5;
+    private static final int MAX_ALTERNATIVE_DEPTH = 8;
+
+    /**
+     * One certificate on an alternative chain
+     *
+     * @param input position in the input, null when completed
+     * @param match set for platform CAs
+     */
+    private record Link(X509CertificateHolder cert, Integer input, PlatformCaLookup.Match match) {
+    }
+
+    /**
+     * Complete chains from the leaf to roots other than the one already found, one per root, shortest first
+     *
+     * @param used receives the certificates on these chains
+     */
+    private static List<CertChainDTO> alternatives(List<X509CertificateHolder> certs, List<Integer> inputIndexes, int leaf,
+                                                   X509CertificateHolder foundTop, PlatformCaLookup platform,
+                                                   Set<X509CertificateHolder> used) throws Exception {
+        List<List<Link>> complete = new ArrayList<>();
+        java.util.ArrayDeque<List<Link>> queue = new java.util.ArrayDeque<>();
+        queue.add(List.of(new Link(certs.get(leaf), inputIndexes.get(leaf), platform.identify(certs.get(leaf)))));
+        Set<Object> roots = new HashSet<>(Set.of(foundTop.getSubjectPublicKeyInfo()));
+        for (int steps = 0; !queue.isEmpty() && steps < 200 && complete.size() < MAX_ALTERNATIVES; steps++) {
+            List<Link> path = queue.poll();
+            X509CertificateHolder last = path.getLast().cert();
+            if ( last.getSubject().equals(last.getIssuer()) ) {
+                if ( path.size() > 1 && verifySignature(last, last) && roots.add(last.getSubjectPublicKeyInfo()) ) {
+                    complete.add(path);
+                }
+                continue;
+            }
+            if ( path.size() >= MAX_ALTERNATIVE_DEPTH ) {
+                continue;
+            }
+            java.util.Map<X509CertificateHolder, Link> issuers = new java.util.LinkedHashMap<>();
+            for (int i = 0; i < certs.size(); i++) {
+                X509CertificateHolder c = certs.get(i);
+                if ( c.getSubject().equals(last.getIssuer()) && verifySignature(last, c) ) {
+                    issuers.put(c, new Link(c, inputIndexes.get(i), platform.identify(c)));
+                }
+            }
+            platform.findIssuers(last).forEach(m -> issuers.putIfAbsent(m.cert(), new Link(m.cert(), null, m)));
+            X509CertificateHolder stored = TrustStore.findIssuer(last);
+            if ( stored != null ) {
+                issuers.putIfAbsent(stored, new Link(stored, null, null));
+            }
+            for (Link l : issuers.values()) {
+                // The same CA twice is a loop of mutual cross-signing
+                boolean loop = path.stream().anyMatch(p -> p.cert().getSubjectPublicKeyInfo()
+                        .equals(l.cert().getSubjectPublicKeyInfo()));
+                if ( !loop && l.cert().isValidOn(new Date()) ) {
+                    List<Link> next = new ArrayList<>(path);
+                    next.add(l);
+                    queue.add(next);
+                }
+            }
+        }
+        List<CertChainDTO> out = new ArrayList<>();
+        for (List<Link> path : complete) {
+            List<CertChainDTO.ChainCert> chain = new ArrayList<>();
+            for (Link l : path) {
+                boolean trusted = TrustStore.contains(l.cert());
+                CertChainDTO.ChainCert c = chainCert(l.cert(), l.input(),
+                        l.cert().getSubject().equals(l.cert().getIssuer()), true);
+                if ( l.match() != null ) {
+                    c.setPlatformCa(l.match().info());
+                    c.setSource(l.input() == null ? "PLATFORM" : "PLATFORM_MATCH");
+                } else if ( l.input() == null ) {
+                    c.setSource("TRUST_STORE");
+                } else if ( trusted ) {
+                    c.setSource("TRUST_STORE_MATCH");
+                }
+                chain.add(c);
+                used.add(l.cert());
+            }
+            out.add(new CertChainDTO("COMPLETE", TrustStore.contains(path.getLast().cert()),
+                    path.getLast().match() != null, 0, chain, List.of()));
+        }
+        return out;
     }
 
     private static final int MAX_CHAIN_LENGTH = 20;

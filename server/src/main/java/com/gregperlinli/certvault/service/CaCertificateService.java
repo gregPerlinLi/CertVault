@@ -134,6 +134,18 @@ public class CaCertificateService {
                 .eq("kind", CROSS).orderByDesc("not_after"));
     }
 
+    /** Published, unrevoked cross certificates that are valid now */
+    public List<CaCertificate> publishedCross() {
+        return publishedCross(LocalDateTime.now());
+    }
+
+    /** Published, unrevoked cross certificates ending after a time */
+    public List<CaCertificate> publishedCross(LocalDateTime endingAfter) {
+        return certificateMapper.selectList(new QueryWrapper<CaCertificate>().eq("kind", CROSS).eq("published", true)
+                        .gt("not_after", endingAfter).orderByAsc("not_after"))
+                .stream().filter(c -> revocation(c) == null).toList();
+    }
+
     /** Usable cross certificates between two CAs */
     public List<CaCertificate> activeCross(String caUuid, String issuerUuid) {
         return certificateMapper.selectList(new QueryWrapper<CaCertificate>().eq("ca_uuid", caUuid)
