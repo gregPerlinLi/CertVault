@@ -219,6 +219,7 @@ There are three levels:
 
 - `.rise` fades an island in and lifts it on mount. Stagger it with `style="--i: n"` (55ms per step).
 - Only `transform` and `opacity` are animated, with one exception: `Collapse` (`components/ui/Collapse.vue`, class `.disclosure`; never name a class `.collapse`, Tailwind uses it for `visibility: collapse`) animates the height of a disclosure through a `0fr → 1fr` grid row. Use it for anything that expands or collapses (options under a card, advanced settings, a field that appears for one choice) instead of `v-if`. Keep the spacing inside the collapsing content, so nothing jumps.
+- Line drawings and the outline of a selected row (`.perm-outline` in `ApiTokenFormDlg.vue`) animate `stroke-dashoffset` on an SVG shape. Selection and keyboard focus are separate: the focus ring only shows on `:focus-visible`.
 - Under `prefers-reduced-motion: reduce`, all animation and transition durations collapse to ~1ms.
 
 ### Loading screen

@@ -31,6 +31,9 @@ const { open, id } = defineProps<{ open: boolean; id?: string }>();
 .disclosure-inner {
   min-height: 0;
   overflow: hidden;
+  /* Room for focus rings of full-width content, which the clipping would cut off at the sides */
+  margin-inline: -4px;
+  padding-inline: 4px;
 }
 .disclosure-content {
   opacity: 0;
