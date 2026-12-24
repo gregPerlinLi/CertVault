@@ -226,6 +226,7 @@ make install
 | `PKI_CRL_VALIDITY` | Validity of each CRL (default `7d`) | `PKI_CRL_VALIDITY=7d` |
 | `PKI_PROFILE_IDENTIFIER` | Reverse-DNS prefix of Apple configuration profiles (default: reversed host of `SERVER_BASE_URL`) | `PKI_PROFILE_IDENTIFIER=cn.edu.gdut.nic.certvault` |
 | `PKI_POLICY_OIDS / PKI_CPS_URL` | Certificate policies and CPS URL of SSL certificates | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
+| `AUTH_SESSION_RETENTION_DAYS` | Days to keep records of ended login sessions, 0 keeps them forever (default 90) | `AUTH_SESSION_RETENTION_DAYS=180` |
 | `AUDIT_RETENTION_DAYS` | Days to keep audit entries, 0 keeps them forever (default 180) | `AUDIT_RETENTION_DAYS=365` |
 | `AUDIT_STDOUT` | Print audit entries to stdout as JSON lines (default true) | `AUDIT_STDOUT=false` |
 | `MCP_ENABLED` | Serve the MCP endpoint `/mcp` for AI clients (default false, see [MCP](MCP.md)) | `MCP_ENABLED=true` |

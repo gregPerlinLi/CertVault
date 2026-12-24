@@ -121,6 +121,7 @@ API 令牌的权限分两级：
 | `auth.refresh-token.cookie-name`      | 字符串  | 否        | `CV_REFRESH` | `AUTH_REFRESH_COOKIE_NAME`      | 刷新令牌 Cookie 名称                                       |
 | `auth.refresh-token.cookie-secure`    | 布尔   | 否        | `true`       | `AUTH_REFRESH_COOKIE_SECURE`    | 仅通过 HTTPS 发送 Cookie，使用纯 HTTP 访问时需设为 `false`            |
 | `auth.refresh-token.cookie-same-site` | 字符串  | 否        | `Strict`     | `AUTH_REFRESH_COOKIE_SAME_SITE` | Cookie 的 SameSite 属性                                  |
+| `auth.session.retention-days`         | 整数   | 否        | `90`         | `AUTH_SESSION_RETENTION_DAYS`   | 已结束的登录会话保留天数，从登录时间算起；`0` 为永久保留。正在使用的会话不会删除 |
 | `auth.oauth-success-redirect`         | URI  | 否        | `/`          | `AUTH_OAUTH_SUCCESS_REDIRECT`   | OIDC 登录完成后跳转的地址                                      |
 | `auth.cors.allowed-origins`           | 列表   | 否        | 空            | `AUTH_CORS_ALLOWED_ORIGINS`     | 允许跨域调用 API 的来源，逗号分隔；为空则不启用 CORS                       |
 

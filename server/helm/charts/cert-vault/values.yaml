@@ -233,6 +233,7 @@ encrypt:
 ## @param auth.refreshToken.cookieSecure Only send the refresh token cookie over HTTPS
 ## @param auth.refreshToken.cookieName Name of the refresh token cookie
 ## @param auth.refreshToken.cookieSameSite SameSite attribute of the refresh token cookie (Strict, Lax, None)
+## @param auth.session.retentionDays Days to keep records of ended login sessions, counted from sign-in (0 keeps them forever)
 ## @param auth.cors.allowedOrigins Comma separated allowed CORS origins (empty to disable CORS)
 ## @param auth.oauthSuccessRedirect Where the browser goes after a successful OIDC login
 ##
@@ -251,6 +252,8 @@ auth:
     cookieSecure: true
     cookieName: "CV_REFRESH"
     cookieSameSite: "Strict"
+  session:
+    retentionDays: 90
   cors:
     allowedOrigins: ""
   oauthSuccessRedirect: "/"

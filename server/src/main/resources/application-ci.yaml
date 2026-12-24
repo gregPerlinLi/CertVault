@@ -109,6 +109,9 @@ auth:
     cookie-name: ${AUTH_REFRESH_COOKIE_NAME:CV_REFRESH}
     cookie-secure: ${AUTH_REFRESH_COOKIE_SECURE:false}
     cookie-same-site: ${AUTH_REFRESH_COOKIE_SAME_SITE:Strict}
+  session:
+    # Days to keep records of ended sessions (login history), 0 keeps them forever
+    retention-days: ${AUTH_SESSION_RETENTION_DAYS:90}
   oauth-success-redirect: ${AUTH_OAUTH_SUCCESS_REDIRECT:/}
   cors:
     # Comma separated origin patterns, e.g. https://certvault.example.com. Leave empty to disable CORS.

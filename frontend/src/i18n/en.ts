@@ -1338,7 +1338,7 @@ const en = {
   sessionsAdmin: {
     sessionsTitle: "Sign-in records",
     sessionsDesc:
-      "Sign-ins of every user. End a single session, or sign a user out everywhere.",
+      "Sign-ins of every user. End a single session, or sign a user out everywhere. Ended sessions are deleted after the number of days set on the server.",
     tokensTitle: "API tokens",
     tokensDesc:
       "Tokens of every user. Revoke a token to cut off its access at once.",

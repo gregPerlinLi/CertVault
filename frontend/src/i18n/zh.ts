@@ -1293,7 +1293,7 @@ const zh: typeof en = {
   sessionsAdmin: {
     sessionsTitle: "登录记录",
     sessionsDesc:
-      "所有用户的登录记录。可结束单个会话，或强制登出用户的全部会话。",
+      "所有用户的登录记录。可结束单个会话，或强制登出用户的全部会话。已结束的会话按服务器设置的天数自动清理。",
     tokensTitle: "API 令牌",
     tokensDesc: "所有用户的令牌。吊销后立即失效。",
     user: "用户",

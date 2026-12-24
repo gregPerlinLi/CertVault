@@ -269,6 +269,12 @@ spec:
             {{- end }}
             - name: AUTH_REFRESH_COOKIE_SECURE
               value: {{ .refreshToken.cookieSecure | toString | quote }}
+            {{- with .session }}
+            {{- if not (kindIs "invalid" .retentionDays) }}
+            - name: AUTH_SESSION_RETENTION_DAYS
+              value: {{ .retentionDays | toString | quote }}
+            {{- end }}
+            {{- end }}
             {{- with .cors.allowedOrigins }}
             - name: AUTH_CORS_ALLOWED_ORIGINS
               value: {{ . | quote }}
