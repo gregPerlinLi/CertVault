@@ -104,8 +104,8 @@ public class CrossSignService {
     }
 
     /** A CA in lists, readable by admins who do not own it */
-    public record CaRef(String uuid, String comment, String owner, String algorithm, LocalDateTime notAfter,
-                        boolean mine) {
+    public record CaRef(String uuid, String comment, String owner, String algorithm, LocalDateTime notBefore,
+                        LocalDateTime notAfter, boolean root, boolean allowSubCa, boolean available, boolean mine) {
     }
 
     /**
@@ -604,7 +604,8 @@ public class CrossSignService {
 
     private static CaRef ref(Ca ca, User user, Map<Integer, String> names) {
         return ca == null ? null : new CaRef(ca.getUuid(), ca.getComment(), names.get(ca.getOwner()), ca.getAlgorithm(),
-                ca.getNotAfter(), owns(user, ca));
+                ca.getNotBefore(), ca.getNotAfter(), ca.getParentCa() == null, Boolean.TRUE.equals(ca.getAllowSubCa()),
+                Boolean.TRUE.equals(ca.getAvailable()), owns(user, ca));
     }
 
     private static String cut(String s) {

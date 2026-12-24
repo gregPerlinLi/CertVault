@@ -252,6 +252,8 @@ const en = {
       truncated: "Showing the first {n} of each kind",
       remaining: "{n} days left",
       openHint: "Select a star to see its details",
+      foreign: "CA of another admin",
+      ownedBy: "Owned by {name}",
       shapes: "Legend",
       kind: {
         root: "Root CA",

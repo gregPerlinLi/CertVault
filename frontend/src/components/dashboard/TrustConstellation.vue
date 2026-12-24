@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertInfoDTO, CrossLinkDTO } from "@api/types";
+import type {
+  CaInfoDTO,
+  CaRefDTO,
+  CertInfoDTO,
+  CrossLinkDTO
+} from "@api/types";
 import type { CertPhase } from "@utils/cert";
 import { EXPIRING_DAYS, certPhase, daysLeft, lifeLeft } from "@utils/cert";
 
@@ -35,7 +40,9 @@ interface Star {
   urgency: number;
   label: string;
   days: number;
-  data: CaInfoDTO | CertInfoDTO;
+  data: CaInfoDTO | CertInfoDTO | CaRefDTO;
+  /** Owner of a CA that is only here because it is cross-signed with one of the user's */
+  foreign?: string;
 }
 
 /* Layout: roots on the left on wide screens, on top on phones */
@@ -90,16 +97,42 @@ const diamond = (r: number) => {
   return `M0,${-d} L${d},0 L0,${d} L${-d},0 Z`;
 };
 
+/* Cross-signings still in use, and the CAs they involve that are not in the user's list */
+const activeCross = computed(() => {
+  const now = Date.now();
+  return (props.cross ?? []).filter(
+    (c) => new Date(c.certificate.notAfter).getTime() >= now
+  );
+});
+const foreignCas = computed(() => {
+  const own = new Set(props.cas.map((c) => c.uuid));
+  const found = new Map<string, CaRefDTO>();
+  for (const c of activeCross.value) {
+    for (const ca of [c.issuer, c.subject]) {
+      if (!own.has(ca.uuid)) {
+        found.set(ca.uuid, ca);
+      }
+    }
+  }
+  return [...found.values()];
+});
+
 const stars = computed(() => {
   const now = Date.now();
   const byId = new Map<string, Star>();
 
-  const roots = props.cas.filter((c) => c.parentCa === null);
-  const mids = props.cas.filter((c) => c.parentCa !== null);
+  const roots = [
+    ...props.cas.filter((c) => c.parentCa === null),
+    ...foreignCas.value.filter((c) => c.root)
+  ];
+  const mids = [
+    ...props.cas.filter((c) => c.parentCa !== null),
+    ...foreignCas.value.filter((c) => !c.root)
+  ];
   const parents = new Set(props.cas.map((c) => c.parentCa));
 
   const mkCa = (
-    c: CaInfoDTO,
+    c: CaInfoDTO | CaRefDTO,
     kind: Star["kind"],
     along: number,
     across: number
@@ -117,7 +150,8 @@ const stars = computed(() => {
       urgency: urgencyOf(phase, days),
       label: c.comment,
       days,
-      data: c
+      data: c,
+      foreign: "parentCa" in c ? undefined : c.owner
     };
     byId.set(c.uuid, star);
     return star;
@@ -132,11 +166,13 @@ const stars = computed(() => {
   const midStars = mids
     .map((c, i) => ({
       c,
-      across: byId.get(c.parentCa!)?.across ?? spread(mids.length, i)
+      across:
+        ("parentCa" in c ? byId.get(c.parentCa!)?.across : undefined) ??
+        spread(mids.length, i)
     }))
     .sort((a, b) => a.across - b.across)
     .map(({ c }, i) =>
-      parents.has(c.uuid)
+      parents.has(c.uuid) || (!("parentCa" in c) && c.allowSubCa)
         ? mkCa(c, "mid", 215 + hash(c.uuid) * 55, spread(mids.length, i))
         : mkCa(c, "issuer", 300 + hash(c.uuid) * 50, spread(mids.length, i))
     );
@@ -171,7 +207,8 @@ const stars = computed(() => {
     } satisfies Star;
   });
 
-  return { all: [...rootStars, ...midStars, ...leafStars], byId };
+  const all: Star[] = [...rootStars, ...midStars, ...leafStars];
+  return { all, byId };
 });
 
 const links = computed(() => {
@@ -204,11 +241,10 @@ const links = computed(() => {
 const showCross = ref(true);
 const crossLinks = computed(() => {
   const { byId } = stars.value;
-  const now = Date.now();
-  return (props.cross ?? []).flatMap((c) => {
+  return activeCross.value.flatMap((c) => {
     const from = byId.get(c.issuer.uuid);
     const to = byId.get(c.subject.uuid);
-    if (!from || !to || new Date(c.certificate.notAfter).getTime() < now) {
+    if (!from || !to) {
       return [];
     }
     const dx = to.x - from.x;
@@ -239,6 +275,7 @@ const crossSigners = (s: Star) =>
 const counts = computed(() => {
   const c = { live: 0, expiring: 0, expired: 0, other: 0 };
   for (const s of stars.value.all) {
+    if (s.foreign !== undefined) continue;
     if (s.phase === "live") c.live++;
     else if (s.phase === "expiring") c.expiring++;
     else if (s.phase === "expired") c.expired++;
@@ -262,13 +299,26 @@ const ariaFor = (s: Star) =>
   [
     s.label,
     kindLabel(s),
+    ...(s.foreign === undefined
+      ? []
+      : [t("dashboard.sky.ownedBy", { name: s.foreign })]),
     phaseLabel(s),
     t("dashboard.sky.remaining", { n: Math.max(0, s.days) }),
     ...crossSigners(s)
   ].join(" · ");
 const kinds = ["root", "mid", "issuer", "leaf"] as const;
-const open = (s: Star) =>
-  emit("open", s.kind === "leaf" ? "ssl" : "ca", s.data);
+const open = (s: Star) => {
+  if (s.foreign !== undefined) {
+    // Its details belong to its owner; the line below the map says what may be known
+    focused.value = s;
+    return;
+  }
+  emit(
+    "open",
+    s.kind === "leaf" ? "ssl" : "ca",
+    s.data as CaInfoDTO | CertInfoDTO
+  );
+};
 </script>
 
 <template>
@@ -363,11 +413,12 @@ const open = (s: Star) =>
             v-for="s in stars.all"
             :key="s.id"
             class="star"
-            role="button"
             tabindex="0"
             :aria-label="ariaFor(s)"
+            :data-foreign="s.foreign !== undefined || undefined"
             :data-kind="s.kind"
             :data-phase="s.phase"
+            :role="s.foreign === undefined ? 'button' : 'img'"
             :style="s.urgency ? { '--urgency': s.urgency } : undefined"
             :transform="`translate(${s.x} ${s.y})`"
             @blur="focused = null"
@@ -424,10 +475,14 @@ const open = (s: Star) =>
         <p
           v-if="focused"
           :key="focused.id"
-          class="min-w-0 text-ink text-sm truncate">
+          class="break-words min-w-0 sm:truncate text-ink text-sm">
           <span class="font-semibold">{{ focused.label }}</span>
           <span class="text-ink-muted">
-            · {{ kindLabel(focused) }} · {{ phaseLabel(focused) }}
+            · {{ kindLabel(focused) }}
+            <template v-if="focused.foreign !== undefined">
+              · {{ t("dashboard.sky.ownedBy", { name: focused.foreign }) }}
+            </template>
+            · {{ phaseLabel(focused) }}
             <template
               v-if="focused.phase === 'live' || focused.phase === 'expiring'">
               · {{ t("dashboard.sky.remaining", { n: focused.days }) }}
@@ -470,6 +525,12 @@ const open = (s: Star) =>
           <circle v-if="k === 'root'" class="ring" fill="none" r="6.5" />
         </svg>
         {{ t(`dashboard.sky.kind.${k}`) }}
+      </li>
+      <li v-if="foreignCas.length > 0" class="inline-flex gap-1.5 items-center">
+        <svg aria-hidden="true" class="glyph" viewBox="-8 -8 16 16">
+          <circle class="foreign-key" r="4" />
+        </svg>
+        {{ t("dashboard.sky.foreign") }}
       </li>
       <li v-if="crossLinks.length > 0">
         <button
@@ -604,6 +665,24 @@ const open = (s: Star) =>
 .star[data-kind="issuer"] .core {
   stroke: var(--well);
   stroke-width: 0.75;
+}
+/* CAs of other admins: hollow, and nothing to open */
+.star[data-foreign] {
+  cursor: default;
+}
+.star[data-foreign] .core,
+.foreign-key {
+  fill: var(--well);
+  stroke: var(--star-live);
+  stroke-width: 1.75;
+}
+.star[data-foreign][data-phase="expiring"] .core {
+  stroke: var(--star-warn);
+}
+.star[data-foreign][data-phase="expired"] .core,
+.star[data-foreign][data-phase="pending"] .core,
+.star[data-foreign][data-phase="disabled"] .core {
+  stroke: var(--star-dead);
 }
 .star .alert {
   stroke: var(--star-warn);
