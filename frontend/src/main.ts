@@ -45,3 +45,13 @@ createApp(App)
   .directive("tooltip", directiveTooltip)
   .directive("auto-height", vAutoHeight)
   .mount("#app");
+
+// The loading screen of index.html leaves once the first page can be shown, or failed to load
+pluginRouter
+  .isReady()
+  .catch(() => undefined)
+  .finally(() => {
+    const splash = document.getElementById("splash");
+    splash?.setAttribute("data-done", "");
+    setTimeout(() => splash?.remove(), 400);
+  });
