@@ -57,9 +57,7 @@ const stars = computed<Star[]>(() => {
     const wave = (pos % 2 === 0 ? -12 : 12) * (n > 2 ? 1 : 0);
     const x = vertical.value
       ? 96 + wave
-      : n === 1
-        ? width.value / 2
-        : PAD + pos * STEP;
+      : (width.value - STEP * (n - 1)) / 2 + pos * STEP;
     const y = vertical.value
       ? n === 1
         ? height.value / 2

@@ -597,6 +597,12 @@ public class CertAnalyzer {
         List<List<Link>> complete = new ArrayList<>();
         java.util.ArrayDeque<List<Link>> queue = new java.util.ArrayDeque<>();
         queue.add(List.of(new Link(certs.get(leaf), inputIndexes.get(leaf), platform.identify(certs.get(leaf)))));
+        // A cross-signed CA as the first certificate: the chains start with its other certificates
+        for (PlatformCaLookup.Match m : platform.siblings(certs.get(leaf))) {
+            if ( m.cert().isValidOn(new Date()) ) {
+                queue.add(List.of(new Link(m.cert(), null, m)));
+            }
+        }
         Set<Object> roots = new HashSet<>(Set.of(foundTop.getSubjectPublicKeyInfo()));
         for (int steps = 0; !queue.isEmpty() && steps < 200 && complete.size() < MAX_ALTERNATIVES; steps++) {
             List<Link> path = queue.poll();

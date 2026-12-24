@@ -241,6 +241,7 @@ onMounted(refresh);
             <div class="flex gap-1 items-center justify-end">
               <Button
                 v-if="data.canSign"
+                class="shrink-0 whitespace-nowrap"
                 size="small"
                 :label="t('cross.actions.sign')"
                 @click="answer(data, 'sign')"></Button>

@@ -242,6 +242,12 @@ class CrossSignFlowTest {
             assertEquals(Set.of(oldRoot, newRoot), Set.of(root(result), root(other)));
             assertEquals(0, result.get("unrelated").size());
         }
+        // A cross-signed root on its own: itself, and the chain through its cross certificate
+        JsonNode alone = ok(call(post(USER + "/chain/analyze"), alice, Map.of("chain", stored(newRoot).getCert())));
+        assertEquals(1, alone.get("chain").size());
+        assertEquals(1, alone.get("alternatives").size());
+        assertEquals(2, alone.get("alternatives").get(0).get("chain").size());
+        assertEquals(oldRoot, root(alone.get("alternatives").get(0)));
         assertEquals(Set.of(newRoot, oldRoot), anchors(alice, "/ssl/" + leaf));
         assertEquals(Set.of(newRoot, oldRoot), anchors(alice, "/ca/" + oldRoot));
     }

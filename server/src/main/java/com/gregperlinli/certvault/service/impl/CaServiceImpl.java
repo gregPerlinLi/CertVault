@@ -788,6 +788,13 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             }
 
             @Override
+            public List<Match> siblings(X509CertificateHolder cert) {
+                return entries().stream().filter(e -> !e.cert().equals(cert)
+                        && e.cert().getSubject().equals(cert.getSubject())
+                        && e.cert().getSubjectPublicKeyInfo().equals(cert.getSubjectPublicKeyInfo())).map(this::match).toList();
+            }
+
+            @Override
             public Match identify(X509CertificateHolder cert) {
                 for (Entry e : entries()) {
                     if ( e.cert().equals(cert) ) {
