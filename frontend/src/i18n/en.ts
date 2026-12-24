@@ -203,6 +203,7 @@ const en = {
     status: {
       disabled: "Disabled",
       root: "Root",
+      external: "External issuer",
       leaf: "No sub-CA",
       notYet: "Not yet valid",
       expired: "Expired",
@@ -210,6 +211,8 @@ const en = {
       active: "Valid",
       expiring: "Expiring"
     },
+    renewExternal:
+      "This CA was issued outside this platform and cannot be renewed here. Ask its issuer for a new certificate, then import it again.",
     op: {
       details: "Details",
       export: "Export",
@@ -435,6 +438,7 @@ const en = {
     serial: "Serial number",
     extensions: "Extensions",
     selfSigned: "None (root)",
+    externalIssuer: "A CA outside this platform",
     failed: "Failed to load certificate details",
     loading: "Parsing certificate…"
   },

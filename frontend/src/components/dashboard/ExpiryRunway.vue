@@ -99,17 +99,17 @@ const pos = (d: number) =>
             ">
             {{ dayText(it.days) }}
           </span>
-          <Button
+          <OperationButton
             v-if="canRenew(it.variant)"
-            v-tooltip.top="t('cert.op.renew')"
-            class="h-8 shrink-0 w-8"
-            icon="pi pi-sync"
-            severity="secondary"
-            size="small"
-            variant="text"
-            rounded
-            :aria-label="`${t('cert.op.renew')}: ${it.data.comment}`"
-            @click="emit('renew', it.variant, it.data)"></Button>
+            class="shrink-0"
+            icon="pi-sync"
+            :blocked="
+              'externalIssuer' in it.data && it.data.externalIssuer
+                ? t('cert.renewExternal')
+                : undefined
+            "
+            :label="`${t('cert.op.renew')}: ${it.data.comment}`"
+            @click="emit('renew', it.variant, it.data)" />
         </li>
       </ul>
     </Transition>

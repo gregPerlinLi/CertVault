@@ -154,6 +154,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                     dto.setKeySize(ca.getKeySize());
                     dto.setParentCa(ca.getParentCa());
                     dto.setAllowSubCa(ca.getAllowSubCa());
+                    dto.setExternalIssuer(issuedElsewhere(ca));
                     dto.setComment(ca.getComment());
                     dto.setAvailable(ca.getAvailable());
                     dto.setNotBefore(ca.getNotBefore());
@@ -640,6 +641,19 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             return new ResponseCaDTO(genResponse, ca.getParentCa(), ca.getAllowSubCa());
         }
         return null;
+    }
+
+    /** Whether a CA was imported and its issuer is not on this platform */
+    private static boolean issuedElsewhere(Ca ca) {
+        if ( ca.getParentCa() != null ) {
+            return false;
+        }
+        try {
+            return !CertUtils.isSelfSigned(CertUtils.parseCertificate(ca.getCert()));
+        } catch ( Exception e ) {
+            // One unreadable certificate must not break the list
+            return false;
+        }
     }
 
     /**

@@ -161,5 +161,15 @@ class CaRulesFlowTest {
         assertFalse(stored(uuid).getAllowSubCa());
         refused(call(put(BASE + "/" + uuid), owner, Map.of("expiry", 500)), "outside this platform");
         assertEquals(ca.certBase64(), stored(uuid).getCert());
+
+        // The list tells it apart from roots, imported ones included
+        CaPathTest.External root = CaPathTest.external("Imported Root", null, null);
+        String rootUuid = uuid(call(post(BASE + "/import"), owner,
+                Map.of("privkey", root.keyBase64(), "certificate", root.certBase64(), "comment", "root")));
+        String sub = uuid(issue(rootUuid, false, 500));
+        Map<String, Boolean> external = new HashMap<>();
+        call(get(BASE + "?page=1&limit=10"), owner, Map.of()).at("/data/list")
+                .forEach(c -> external.put(c.get("uuid").asString(), c.get("externalIssuer").asBoolean()));
+        assertEquals(Map.of(uuid, true, rootUuid, false, sub, false), external);
     }
 }

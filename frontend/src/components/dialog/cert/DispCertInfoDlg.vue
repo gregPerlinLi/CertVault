@@ -53,7 +53,11 @@ const basicRows = computed(() => {
         }
       : {
           label: t("info.parentCa"),
-          value: (data as CaInfoDTO).parentCa ?? t("info.selfSigned"),
+          value:
+            (data as CaInfoDTO).parentCa ??
+            ((data as CaInfoDTO).externalIssuer
+              ? t("info.externalIssuer")
+              : t("info.selfSigned")),
           mono: (data as CaInfoDTO).parentCa !== null
         },
     { label: t("info.uuid"), value: data.uuid, mono: true },
@@ -140,7 +144,11 @@ watch(visible, (newValue) => {
             tone="danger"
             :label="t('cert.status.disabled')" />
           <StatusPill
-            v-if="caData && caData.parentCa === null"
+            v-if="caData?.externalIssuer"
+            tone="muted"
+            :label="t('cert.status.external')" />
+          <StatusPill
+            v-else-if="caData && caData.parentCa === null"
             tone="accent"
             :label="t('cert.status.root')" />
           <StatusPill

@@ -74,6 +74,8 @@ export interface CaInfoDTO {
   owner: string;
   parentCa: string | null;
   allowSubCa: boolean | null;
+  /** Imported, and its issuer is not on this platform: it cannot be renewed here */
+  externalIssuer: boolean;
   comment: string;
   available: boolean;
   notBefore: string;

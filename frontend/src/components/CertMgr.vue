@@ -120,6 +120,9 @@ const daysClass = (data: CaInfoDTO | CertInfoDTO) => {
       ? "text-warn font-semibold"
       : "text-ink-muted";
 };
+/** An imported CA whose issuer is not on this platform */
+const isExternal = (data: CaInfoDTO | CertInfoDTO) =>
+  "externalIssuer" in data && data.externalIssuer;
 const isRevoked = (data: CaInfoDTO | CertInfoDTO) => !!data.revokedAt;
 /** Revocable here: SSL certificates, and intermediate CAs (a root cannot be revoked) */
 const canRevoke = (data: CaInfoDTO | CertInfoDTO) =>
@@ -464,7 +467,11 @@ onBeforeMount(() => refresh());
               tone="danger"
               :label="t('cert.status.disabled')" />
             <StatusPill
-              v-if="variant === 'ca' && data.parentCa === null"
+              v-if="isExternal(data)"
+              tone="muted"
+              :label="t('cert.status.external')" />
+            <StatusPill
+              v-else-if="variant === 'ca' && data.parentCa === null"
               tone="accent"
               :label="t('cert.status.root')" />
             <StatusPill
@@ -549,6 +556,7 @@ onBeforeMount(() => refresh());
             <OperationButton
               v-if="canManage"
               icon="pi-sync"
+              :blocked="isExternal(data) ? t('cert.renewExternal') : undefined"
               :label="t('cert.op.renew')"
               @click="open('renewCert', data)" />
             <OperationButton
