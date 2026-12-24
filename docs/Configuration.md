@@ -103,9 +103,9 @@ API tokens have two levels of permissions:
 |-------|-------------|
 | `read` | `profile:read`, `ssl:read`, `ca:read`, `audit:read`, `mcp` |
 | `write` | `ssl:issue`, `ssl:renew`, `ssl:comment`, `ssl:revoke`, `ssl:delete`, `ssl:privkey`, `tools` |
-| `admin` | `ca:view`, `ca:manage`, `ca:revoke`, `ca:privkey`, `binding` (admins); `users:manage`, `sessions:manage`, `audit:all` (superadmins) |
+| `admin` | `ca:view`, `ca:manage`, `ca:revoke`, `ca:privkey`, `ca:cross`, `binding` (admins); `users:manage`, `sessions:manage`, `audit:all` (superadmins) |
 
-Private key exports (`ssl:privkey`, `ca:privkey`) and `mcp` (connecting AI clients, see [MCP](MCP.md)) are never included in a whole scope: they must be selected explicitly, and they only add to the token without narrowing it. Once a token is narrowed, APIs not covered by any permission are refused. A denied request returns 403 naming the missing permission. `GET /api/v1/user/token/permissions` lists the permissions. Tokens created before 3.5.0 have no permissions and keep their behaviour, except that exporting private keys now needs a new token with `ssl:privkey` or `ca:privkey`.
+Private key exports (`ssl:privkey`, `ca:privkey`), cross-signing (`ca:cross`) and `mcp` (connecting AI clients, see [MCP](MCP.md)) are never included in a whole scope: they must be selected explicitly, and they only add to the token without narrowing it. Once a token is narrowed, APIs not covered by any permission are refused. A denied request returns 403 naming the missing permission. `GET /api/v1/user/token/permissions` lists the permissions. Tokens created before 3.5.0 have no permissions and keep their behaviour, except that exporting private keys now needs a new token with `ssl:privkey` or `ca:privkey`.
 
 Tokens can be changed after they are created, from *Account → API & integrations* or the API (both need an interactive login, not an API token):
 

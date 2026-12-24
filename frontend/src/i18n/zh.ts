@@ -60,7 +60,102 @@ const zh: typeof en = {
     admin: "管理员",
     superadmin: "超级管理员"
   },
+  cross: {
+    waiting: "项待处理",
+    intro:
+      "让信任一个根证书的设备，也信任另一个 CA 签发的证书。不需要在设备上安装新的根证书，也不用重新签发证书。",
+    uses: {
+      newRoot: {
+        title: "更换根证书",
+        body: "由旧根签发新根。还没安装新根的设备，也能信任新根下的证书。"
+      },
+      intermediate: {
+        title: "保留现有证书",
+        body: "由新根签发现有的中间 CA。只安装了新根的设备，也能信任已经签发的证书。"
+      }
+    },
+    new: "交叉签发",
+    dlgTitle: "交叉签发",
+    dlgSubtitle: "一个 CA 为另一个 CA 担保",
+    issuer: "设备已经信任的 CA",
+    issuerHint: "由它签发交叉证书。",
+    subject: "希望设备也信任的 CA",
+    subjectHint: "它的名称和密钥保持不变，已签发的证书不受影响。",
+    swap: "交换",
+    expiry: "有效期",
+    mine: "我的 CA",
+    effect: "信任“{issuer}”的设备，将同时信任“{subject}”签发的证书。",
+    until: "有效期至 {date}，不超过两个 CA 自身的到期时间",
+    affected: "涉及它下面的 {cas} 个 CA，以及它直接签发的 {certs} 张有效证书",
+    replaces:
+      "两者之间已有交叉证书，新证书会取代它；已部署的旧链到期前仍可使用",
+    apple:
+      "其中有 Ed25519 的 CA，Apple 设备不支持，iPhone、iPad 和 Mac 无法使用这条链",
+    note: "申请说明",
+    approvalHint:
+      "其中一个 CA 属于 {name}，需要对方或超级管理员批准，之后由你完成签发。",
+    sign: "签发",
+    signAgain: "重新签发",
+    request: "提交申请",
+    requested: "已提交，等待 {name} 批准",
+    signed: "交叉证书已签发，导出证书链时可以选择信任的根",
+    failed: "操作失败",
+    loadFailed: "加载失败",
+    requests: "申请记录",
+    requestsDesc: "只拥有其中一个 CA 时，需要另一方批准。",
+    filterAll: "全部",
+    filterOpen: "待处理",
+    empty: "还没有交叉签发申请。",
+    signedBy: "由 {name} 签发",
+    openUntil: "{date} 前有效",
+    col: { cas: "CA", requester: "申请人", status: "状态" },
+    status: {
+      PENDING: "待批准",
+      APPROVED: "已批准，待签发",
+      REJECTED: "已拒绝",
+      CANCELLED: "已取消",
+      USED: "已签发",
+      EXPIRED: "已过期"
+    },
+    modes: {
+      approve: "批准交叉签发",
+      reject: "拒绝交叉签发",
+      sign: "完成交叉签发"
+    },
+    actions: { approve: "批准", reject: "拒绝", sign: "签发" },
+    approveHint:
+      "批准后，申请人可在 7 天内按以上内容签发一次。签发前你可以撤回批准，签发后也可以吊销交叉证书。",
+    decisionNote: "说明（可选）",
+    decided: { approve: "已批准", reject: "已拒绝" },
+    withdraw: "撤回批准",
+    cancel: "取消申请",
+    cancelHeader: "取消申请",
+    cancelMessage: "取消这个交叉签发申请？需要时可以重新提交。",
+    cancelled: "申请已取消",
+    certificates: "证书",
+    sections: { own: "此 CA 的证书", signed: "为其他 CA 签发的交叉证书" },
+    kinds: {
+      SELF: "自签名根证书",
+      PARENT: "由上级 {name} 签发",
+      EXTERNAL: "由平台外的 CA 签发",
+      CROSS: "由 {name} 交叉签发"
+    },
+    signedFor: "签给 {name}",
+    unpublished: "已停止发布",
+    replaced: "历史版本",
+    download: "下载",
+    publish: "发布",
+    unpublish: "停止发布",
+    publishDone: "已发布，导出证书链时可以使用",
+    unpublishDone: "已停止发布，已部署的证书链不受影响",
+    revokeHint:
+      "只吊销这一张交叉证书，CA 仍可使用，但依赖它的设备会失去信任。吊销无法撤销。",
+    revokeDone: "交叉证书已吊销",
+    bundle: "下载 .p7c",
+    bundleHint: "上级签发证书与已发布的交叉证书（PKCS#7）"
+  },
   nav: {
+    cross: "交叉签发",
     integrations: "API 与集成",
     privkeyLink: "下载私钥",
     label: "主导航",
@@ -365,6 +460,10 @@ const zh: typeof en = {
     warn: "3DES 与 SHA-1 已过时，安全性较弱。仅在默认格式无法导入时使用，并为文件设置强密码。"
   },
   exportDlg: {
+    anchor: "设备信任的根",
+    anchorHint: "证书链：{path}",
+    anchorUsual: "默认",
+    anchorCross: "经交叉签发",
     appleProfile: "Apple 描述文件",
     profilePassword: "私钥保护密码（安装时需输入）",
     profileKeyHint:
@@ -1021,6 +1120,7 @@ const zh: typeof en = {
       ca_manage: "管理 CA",
       ca_revoke: "吊销与删除 CA",
       ca_privkey: "导出 CA 私钥",
+      ca_cross: "交叉签发 CA",
       binding: "CA 绑定",
       users_manage: "用户管理",
       sessions_manage: "会话管理",
@@ -1043,6 +1143,7 @@ const zh: typeof en = {
       ca_manage: "创建、导入、续期 CA，修改备注与启停",
       ca_revoke: "吊销中间 CA，删除 CA",
       ca_privkey: "下载 CA 私钥（仍需账户密码）",
+      ca_cross: "交叉签发 CA、处理申请、吊销交叉证书（仍需账户密码）",
       binding: "查看用户，为用户绑定或解绑 CA",
       users_manage: "创建、修改、删除用户与角色",
       sessions_manage: "查看并注销任意用户的登录会话",
@@ -1322,6 +1423,13 @@ const zh: typeof en = {
       CA_PRIVKEY_EXPORT: "导出 CA 私钥",
       CA_BIND: "为用户绑定 CA",
       CA_UNBIND: "解除用户的 CA 绑定",
+      CA_CROSS_SIGN: "交叉签发 CA",
+      CA_CROSS_REQUEST: "申请交叉签发",
+      CA_CROSS_APPROVE: "批准交叉签发",
+      CA_CROSS_REJECT: "拒绝交叉签发",
+      CA_CROSS_CANCEL: "取消交叉签发申请",
+      CA_CERT_REVOKE: "吊销交叉证书",
+      CA_CERT_PUBLISH: "更改交叉证书发布状态",
       USER_CREATE: "创建用户",
       USER_UPDATE: "修改用户",
       USER_PASSWORD_RESET: "重置用户密码",

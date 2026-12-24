@@ -58,7 +58,112 @@ const en = {
     admin: "Admin",
     superadmin: "Superadmin"
   },
+  cross: {
+    waiting: "waiting",
+    intro:
+      "Devices that trust one root also trust certificates of another CA, without installing a new root or reissuing certificates.",
+    uses: {
+      newRoot: {
+        title: "Replace a root",
+        body: "The old root signs the new one. Devices without the new root also trust certificates below it."
+      },
+      intermediate: {
+        title: "Keep existing certificates",
+        body: "The new root signs an existing intermediate CA. Devices with only the new root also trust certificates already issued."
+      }
+    },
+    new: "Cross-sign",
+    dlgTitle: "Cross-sign a CA",
+    dlgSubtitle: "One CA vouches for another",
+    issuer: "CA that devices already trust",
+    issuerHint: "It signs the cross certificate.",
+    subject: "CA that devices should trust as well",
+    subjectHint:
+      "Its name and key stay the same; certificates it issued are not affected.",
+    swap: "Swap",
+    expiry: "Validity",
+    mine: "My CA",
+    effect:
+      "Devices that trust “{issuer}” will also trust certificates issued by “{subject}”.",
+    until: "Valid until {date}, never longer than either CA",
+    affected:
+      "Covers {cas} CAs below it and {certs} valid certificates it issued itself",
+    replaces:
+      "Replaces the existing cross certificate between them; chains already deployed keep working until it expires",
+    apple:
+      "One of the CAs uses Ed25519, which Apple devices do not support: iPhone, iPad and Mac cannot use this chain",
+    note: "Note",
+    approvalHint:
+      "One of the CAs belongs to {name}. They or a superadmin must approve, then you complete the signing.",
+    sign: "Sign",
+    signAgain: "Sign again",
+    request: "Send request",
+    requested: "Sent, waiting for approval by {name}",
+    signed:
+      "Cross certificate signed. You can now choose the trusted root when exporting chains",
+    failed: "Action failed",
+    loadFailed: "Failed to load",
+    requests: "Requests",
+    requestsDesc:
+      "When only one of the CAs is yours, the other side has to approve.",
+    filterAll: "All",
+    filterOpen: "Open",
+    empty: "No cross-signing requests yet.",
+    signedBy: "Signed by {name}",
+    openUntil: "Open until {date}",
+    col: { cas: "CAs", requester: "Requested by", status: "Status" },
+    status: {
+      PENDING: "Waiting for approval",
+      APPROVED: "Approved, to be signed",
+      REJECTED: "Rejected",
+      CANCELLED: "Cancelled",
+      USED: "Signed",
+      EXPIRED: "Expired"
+    },
+    modes: {
+      approve: "Approve cross-signing",
+      reject: "Reject cross-signing",
+      sign: "Complete cross-signing"
+    },
+    actions: { approve: "Approve", reject: "Reject", sign: "Sign" },
+    approveHint:
+      "The requester can then sign exactly this, once, within 7 days. You can withdraw the approval before that, and revoke the certificate afterwards.",
+    decisionNote: "Comment (optional)",
+    decided: { approve: "Approved", reject: "Rejected" },
+    withdraw: "Withdraw approval",
+    cancel: "Cancel request",
+    cancelHeader: "Cancel request",
+    cancelMessage:
+      "Cancel this cross-signing request? You can send a new one later.",
+    cancelled: "Request cancelled",
+    certificates: "Certificates",
+    sections: {
+      own: "Certificates of this CA",
+      signed: "Cross certificates for other CAs"
+    },
+    kinds: {
+      SELF: "Self-signed root",
+      PARENT: "Issued by its parent {name}",
+      EXTERNAL: "Issued by a CA outside this platform",
+      CROSS: "Cross-signed by {name}"
+    },
+    signedFor: "For {name}",
+    unpublished: "Not published",
+    replaced: "Earlier version",
+    download: "Download",
+    publish: "Publish",
+    unpublish: "Stop publishing",
+    publishDone: "Published, exported chains can use it",
+    unpublishDone: "No longer published; deployed chains are not affected",
+    revokeHint:
+      "Revokes only this cross certificate. The CA keeps working, but devices relying on it lose trust. This cannot be undone.",
+    revokeDone: "Cross certificate revoked",
+    bundle: "Download .p7c",
+    bundleHint:
+      "Certificate from the parent and published cross certificates (PKCS#7)"
+  },
   nav: {
+    cross: "Cross-signing",
     integrations: "API & integrations",
     privkeyLink: "Download private key",
     label: "Main navigation",
@@ -366,6 +471,10 @@ const en = {
     warn: "3DES and SHA-1 are outdated and weaker. Use this only when the default PFX cannot be imported, and protect the file with a strong password."
   },
   exportDlg: {
+    anchor: "Root the devices trust",
+    anchorHint: "Chain: {path}",
+    anchorUsual: "Default",
+    anchorCross: "Through cross-signing",
     appleProfile: "Apple profile",
     profilePassword: "Private key password (asked when installing)",
     profileKeyHint:
@@ -1044,6 +1153,7 @@ const en = {
       ca_manage: "Manage CAs",
       ca_revoke: "Revoke and delete CAs",
       ca_privkey: "Export CA private keys",
+      ca_cross: "Cross-sign CAs",
       binding: "CA binding",
       users_manage: "User management",
       sessions_manage: "Session management",
@@ -1068,6 +1178,8 @@ const en = {
         "Create, import and renew CAs, edit comments, enable or disable",
       ca_revoke: "Revoke intermediate CAs, delete CAs",
       ca_privkey: "Download CA private keys (account password still required)",
+      ca_cross:
+        "Cross-sign CAs, answer requests, revoke cross certificates (account password still required)",
       binding: "List users, bind or unbind CAs",
       users_manage: "Create, modify and delete users and roles",
       sessions_manage: "View and end any user's sessions",
@@ -1358,6 +1470,13 @@ const en = {
       CA_PRIVKEY_EXPORT: "Exported CA private key",
       CA_BIND: "Bound CA to user",
       CA_UNBIND: "Unbound CA from user",
+      CA_CROSS_SIGN: "Cross-signed a CA",
+      CA_CROSS_REQUEST: "Requested cross-signing",
+      CA_CROSS_APPROVE: "Approved cross-signing",
+      CA_CROSS_REJECT: "Rejected cross-signing",
+      CA_CROSS_CANCEL: "Cancelled a cross-signing request",
+      CA_CERT_REVOKE: "Revoked a cross certificate",
+      CA_CERT_PUBLISH: "Changed publishing of a cross certificate",
       USER_CREATE: "Created user",
       USER_UPDATE: "Updated user",
       USER_PASSWORD_RESET: "Reset user password",

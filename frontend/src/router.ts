@@ -72,6 +72,11 @@ const router = createRouter({
           meta: { title: "nav.binding", minRole: UserRole.Admin }
         },
         {
+          path: "cross-signing",
+          component: () => import("@views/dashboard/CrossSigning.vue"),
+          meta: { title: "nav.cross", minRole: UserRole.Admin }
+        },
+        {
           path: "tools",
           component: () => import("@views/dashboard/Tools.vue"),
           meta: { title: "nav.tools" }

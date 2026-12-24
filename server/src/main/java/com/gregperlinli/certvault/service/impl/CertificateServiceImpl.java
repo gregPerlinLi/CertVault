@@ -14,6 +14,7 @@ import com.gregperlinli.certvault.mapper.CaMapper;
 import com.gregperlinli.certvault.mapper.CertificateMapper;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
+import com.gregperlinli.certvault.service.CaPathFinder;
 import com.gregperlinli.certvault.service.RevocationService;
 import com.gregperlinli.certvault.service.interfaces.ICertificateService;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -52,6 +53,9 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
 
     @Resource
     ICaBindingService caBindingService;
+
+    @Resource
+    CaPathFinder pathFinder;
 
     @Resource
     CaMapper caMapper;
@@ -178,7 +182,18 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
     }
 
     @Override
-    public String getCertificateCertChain(String uuid, String owner, Boolean needRootCa) {
+    public String getCertificateCertChain(String uuid, String owner, Boolean needRootCa, String anchor) throws Exception {
+        Certificate certificate = readableCertificate(uuid, owner);
+        return pathFinder.export(certificate.getCert(), certificate.getCaUuid(), needRootCa, anchor);
+    }
+
+    @Override
+    public List<ChainDTO> getCertificateChains(String uuid, String owner) throws Exception {
+        Certificate certificate = readableCertificate(uuid, owner);
+        return pathFinder.chains(certificate.getCaUuid(), certificate.getCert());
+    }
+
+    private Certificate readableCertificate(String uuid, String owner) {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
                 .eq("deleted", false);
@@ -204,61 +219,7 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                     ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The certificate is not yours."
             );
         }
-        // 收集证书链（处理二次编码）
-        List<String> certChain = new ArrayList<>();
-        // 处理当前证书
-        String certBase64 = certificate.getCert();
-        if (certBase64 != null && !certBase64.isEmpty()) {
-            try {
-                // 解码二次编码的PEM字符串（原始PEM内容）
-                String pemContent = new String(
-                        Base64.getDecoder().decode(certBase64),
-                        StandardCharsets.UTF_8
-                );
-                certChain.add(pemContent);
-            } catch (IllegalArgumentException e) {
-                throw new ParamValidateException(
-                        ResultStatusCodeConstant.FAILED.getResultCode(),
-                        "Invalid certificate format in database."
-                );
-            }
-        }
-        // 向上查找CA链
-        String currentCaUuid = certificate.getCaUuid();
-        while (currentCaUuid != null && !currentCaUuid.isEmpty()) {
-            Ca ca = caService.getOne(new QueryWrapper<Ca>()
-                    .eq("uuid", currentCaUuid)
-                    .eq("deleted", false));
-            if (ca == null) {
-                break;
-            }
-            String caCertBase64 = ca.getCert();
-            if (caCertBase64 != null && !caCertBase64.isEmpty()) {
-                try {
-                    String pemContent = new String(
-                            Base64.getDecoder().decode(caCertBase64),
-                            StandardCharsets.UTF_8
-                    );
-                    certChain.add(pemContent);
-                } catch (IllegalArgumentException e) {
-                    throw new ParamValidateException(
-                            ResultStatusCodeConstant.FAILED.getResultCode(),
-                            "Invalid CA certificate format in database."
-                    );
-                }
-            }
-            currentCaUuid = ca.getParentCa();
-        }
-        // 根据needRootCa参数决定是否移除根CA
-        if (!needRootCa && !certChain.isEmpty()) {
-            // 根CA是最后一个添加的证书，移除它
-            certChain.remove(certChain.size() - 1);
-        }
-        // 拼接证书链并Base64编码
-        String chainContent = String.join("\n", certChain);
-        return Base64.getEncoder().encodeToString(
-                chainContent.getBytes(StandardCharsets.UTF_8)
-        );
+        return certificate;
     }
 
     @Override

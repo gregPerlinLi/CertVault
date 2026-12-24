@@ -22,6 +22,7 @@ import org.bouncycastle.util.io.pem.PemObject;
 import org.bouncycastle.util.io.pem.PemReader;
 import org.bouncycastle.util.io.pem.PemWriter;
 
+import java.util.Base64;
 import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.security.PrivateKey;
@@ -256,6 +257,15 @@ public class CertUtils {
             return BasicConstraints.getInstance(ext.getParsedValue());
         }
         return null;
+    }
+
+    /**
+     * Certificates and keys as stored in the database: Base64 of PEM
+     */
+    public static String encodePem(String type, byte[] der) {
+        String body = Base64.getMimeEncoder(64, new byte[]{'\n'}).encodeToString(der);
+        return Base64.getEncoder().encodeToString(("-----BEGIN " + type + "-----\n" + body + "\n-----END " + type
+                + "-----\n").getBytes(java.nio.charset.StandardCharsets.US_ASCII));
     }
 
     /**

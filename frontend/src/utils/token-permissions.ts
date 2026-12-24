@@ -29,6 +29,7 @@ export const TOKEN_PERMISSIONS: PermissionDef[] = [
   { value: "ca:manage", scope: "admin", minRole: 2, explicit: false },
   { value: "ca:revoke", scope: "admin", minRole: 2, explicit: false },
   { value: "ca:privkey", scope: "admin", minRole: 2, explicit: true },
+  { value: "ca:cross", scope: "admin", minRole: 2, explicit: true },
   { value: "binding", scope: "admin", minRole: 2, explicit: false },
   { value: "users:manage", scope: "admin", minRole: 3, explicit: false },
   { value: "sessions:manage", scope: "admin", minRole: 3, explicit: false },
@@ -56,6 +57,7 @@ export type PermissionKey =
   | "ca_manage"
   | "ca_revoke"
   | "ca_privkey"
+  | "ca_cross"
   | "binding"
   | "users_manage"
   | "sessions_manage"

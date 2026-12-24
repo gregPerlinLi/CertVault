@@ -52,7 +52,14 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "CA_REVOKE",
     "CA_PRIVKEY_EXPORT",
     "CA_BIND",
-    "CA_UNBIND"
+    "CA_UNBIND",
+    "CA_CROSS_SIGN",
+    "CA_CROSS_REQUEST",
+    "CA_CROSS_APPROVE",
+    "CA_CROSS_REJECT",
+    "CA_CROSS_CANCEL",
+    "CA_CERT_REVOKE",
+    "CA_CERT_PUBLISH"
   ],
   USER: [
     "USER_CREATE",

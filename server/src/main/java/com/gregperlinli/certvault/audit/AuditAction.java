@@ -42,6 +42,14 @@ public enum AuditAction {
     CA_PRIVKEY_EXPORT(CA, HIGH),
     CA_BIND(CA, NORMAL),
     CA_UNBIND(CA, SENSITIVE),
+    CA_CROSS_SIGN(CA, HIGH),
+    CA_CROSS_REQUEST(CA, NORMAL),
+    CA_CROSS_APPROVE(CA, HIGH),
+    CA_CROSS_REJECT(CA, NORMAL),
+    CA_CROSS_CANCEL(CA, NORMAL),
+    /** One cross certificate, the CA itself keeps working */
+    CA_CERT_REVOKE(CA, HIGH),
+    CA_CERT_PUBLISH(CA, SENSITIVE),
 
     // Users
     USER_CREATE(USER, NORMAL),

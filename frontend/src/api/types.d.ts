@@ -225,6 +225,7 @@ export type ApiTokenPermission =
   | "ca:manage"
   | "ca:revoke"
   | "ca:privkey"
+  | "ca:cross"
   | "binding"
   | "users:manage"
   | "sessions:manage"
@@ -307,6 +308,13 @@ export type AuditAction =
   | "CA_PRIVKEY_EXPORT"
   | "CA_BIND"
   | "CA_UNBIND"
+  | "CA_CROSS_SIGN"
+  | "CA_CROSS_REQUEST"
+  | "CA_CROSS_APPROVE"
+  | "CA_CROSS_REJECT"
+  | "CA_CROSS_CANCEL"
+  | "CA_CERT_REVOKE"
+  | "CA_CERT_PUBLISH"
   | "USER_CREATE"
   | "USER_UPDATE"
   | "USER_PASSWORD_RESET"
@@ -483,4 +491,89 @@ export interface OAuthAppDTO {
   authorizedAt: string;
   lastUsedAt: string | null;
   expiresAt: string;
+}
+
+/** A CA as shown to admins who may not own it */
+export interface CaRefDTO {
+  uuid: string;
+  comment: string;
+  owner: string;
+  algorithm: string;
+  notAfter: string;
+  mine: boolean;
+}
+
+/** What a cross-signing would do */
+export interface CrossPreviewDTO {
+  subject: CaRefDTO;
+  issuer: CaRefDTO;
+  /** Owner to ask first, null when the user may sign at once */
+  approver: string | null;
+  /** Name of the root devices already have to trust */
+  issuerRoot: string;
+  notAfter: string;
+  pathLen: number;
+  subCas: number;
+  certs: number;
+  /** A valid cross certificate exists: signing replaces it */
+  renewable: boolean;
+  appleUnsupported: boolean;
+}
+
+export type CaCertKind = "SELF" | "PARENT" | "EXTERNAL" | "CROSS";
+export interface CaCertInfoDTO {
+  uuid: string;
+  caUuid: string;
+  caName: string | null;
+  issuerUuid: string | null;
+  issuerName: string | null;
+  kind: CaCertKind;
+  serial: string;
+  fingerprint: string;
+  notBefore: string;
+  notAfter: string;
+  current: boolean;
+  /** Used in exported chains (cross certificates) */
+  published: boolean;
+  revokedAt: string | null;
+  revocationReason: number | null;
+  /** Base64 of PEM */
+  cert: string;
+}
+export interface CaCertificatesDTO {
+  certificates: CaCertInfoDTO[];
+  /** Cross certificates it signed for other CAs */
+  signed: CaCertInfoDTO[];
+}
+
+export type CrossRequestStatus =
+  "PENDING" | "APPROVED" | "REJECTED" | "CANCELLED" | "USED" | "EXPIRED";
+export interface CrossRequestDTO {
+  uuid: string;
+  subject: CaRefDTO | null;
+  issuer: CaRefDTO | null;
+  expiry: number;
+  renewal: boolean;
+  note: string | null;
+  status: CrossRequestStatus;
+  requestedBy: string;
+  createdAt: string;
+  expiresAt: string;
+  decidedBy: string | null;
+  decidedAt: string | null;
+  decisionNote: string | null;
+  canDecide: boolean;
+  canSign: boolean;
+  canCancel: boolean;
+}
+
+/** A chain that can be exported, ending at one root */
+export interface ChainDTO {
+  anchor: string;
+  anchorName: string;
+  cas: string[];
+  cross: boolean;
+  /** Exported when no anchor is given */
+  usual: boolean;
+  notAfter: string;
 }

@@ -19,6 +19,9 @@ const { variant, data } = defineProps<{
   data?: CaInfoDTO | CertInfoDTO;
 }>();
 
+/* Stores */
+const { username, isAdmin, isSuperadmin } = useUserStore();
+
 /* Services */
 const { t, fmtDateTime } = useI18n();
 const { error } = useNotify();
@@ -38,6 +41,13 @@ const used = computed(() =>
 const left = computed(() => (data ? daysLeft(data) : 0));
 const caData = computed(() =>
   variant === "ca" ? (data as CaInfoDTO | undefined) : undefined
+);
+/** Owners and superadmins manage the certificates of a CA */
+const showCertificates = computed(
+  () =>
+    !!caData.value &&
+    (isSuperadmin.value ||
+      (isAdmin.value && caData.value.owner === username.value))
 );
 const basicRows = computed(() => {
   if (!data) {
@@ -204,6 +214,9 @@ watch(visible, (newValue) => {
         <TabList>
           <Tab value="0">{{ t("info.basic") }}</Tab>
           <Tab value="1">{{ t("info.detailed") }}</Tab>
+          <Tab v-if="showCertificates" value="2">{{
+            t("cross.certificates")
+          }}</Tab>
         </TabList>
         <TabPanels class="px-0! pb-0!">
           <TabPanel value="0">
@@ -261,6 +274,12 @@ watch(visible, (newValue) => {
               </div>
               <X509Details v-else key="details" :details="details" />
             </Transition>
+          </TabPanel>
+          <TabPanel v-if="caData && showCertificates" value="2">
+            <CaCertificates
+              v-if="tab === '2'"
+              :key="caData.uuid"
+              :ca="caData" />
           </TabPanel>
         </TabPanels>
       </Tabs>

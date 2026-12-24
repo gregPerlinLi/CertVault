@@ -255,11 +255,11 @@ public class AdminController {
                                           @RequestParam(value = "isChain", defaultValue = "false", required = false) Boolean isChain,
                                       @Parameter(name = "needRootCa", description = "Whether to get the root CA certificate in the chain", example = "true")
                                           @RequestParam(value = "needRootCa", defaultValue = "true", required = false) Boolean needRootCa,
-                                      HttpServletRequest request) {
+                                      HttpServletRequest request) throws Exception {
         String result = null;
         if ( isChain ) {
             result = caService.getCaCertChain(uuid,
-                    SecurityUtils.currentUsername(), needRootCa);
+                    SecurityUtils.currentUsername(), needRootCa, null);
         } else {
             result = caService.getCaCert(uuid,
                     SecurityUtils.currentUsername());

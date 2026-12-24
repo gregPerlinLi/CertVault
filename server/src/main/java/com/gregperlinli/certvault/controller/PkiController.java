@@ -17,6 +17,7 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.gregperlinli.certvault.domain.entities.CrlRow;
 import com.gregperlinli.certvault.certificate.MobileConfig;
+import com.gregperlinli.certvault.service.CaCertificateService;
 import com.gregperlinli.certvault.service.MobileConfigService;
 import com.gregperlinli.certvault.service.RevocationService;
 import org.springframework.web.context.request.WebRequest;
@@ -49,6 +50,9 @@ public class PkiController {
     RevocationService revocationService;
 
     @Resource
+    CaCertificateService caCertificateService;
+
+    @Resource
     MobileConfigService mobileConfigService;
 
     @Operation(
@@ -72,6 +76,25 @@ public class PkiController {
                 .cacheControl(CacheControl.maxAge(Duration.ofHours(1)).cachePublic())
                 .header("Content-Disposition", "inline; filename=\"" + uuid + ".crt\"")
                 .body(der);
+    }
+
+    @Operation(
+            summary = "Download certificates other CAs signed for a CA",
+            description = "Certs-only PKCS#7 (application/pkcs7-mime) with the certificate from the parent CA and the "
+                    + "published cross certificates. 404 when there are none."
+    )
+    @GetMapping(value = "/pki/ca/{uuid}.p7c")
+    public ResponseEntity<byte[]> caBundle(@Parameter(description = "CA UUID") @PathVariable String uuid)
+            throws Exception {
+        byte[] bundle = UUID.matcher(uuid).matches() ? caCertificateService.bundle(uuid) : null;
+        if ( bundle == null ) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok()
+                .contentType(MediaType.parseMediaType("application/pkcs7-mime"))
+                .cacheControl(CacheControl.maxAge(Duration.ofMinutes(10)).cachePublic())
+                .header("Content-Disposition", "inline; filename=\"" + uuid + ".p7c\"")
+                .body(bundle);
     }
 
     @Operation(

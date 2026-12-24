@@ -14,6 +14,8 @@ import com.gregperlinli.certvault.domain.exception.LoginException;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.CaMapper;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
+import com.gregperlinli.certvault.service.CaCertificateService;
+import com.gregperlinli.certvault.service.CaPathFinder;
 import com.gregperlinli.certvault.service.RevocationService;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
@@ -48,6 +50,12 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     @Resource
     @org.springframework.context.annotation.Lazy
     RevocationService revocationService;
+
+    @Resource
+    CaCertificateService caCertificateService;
+
+    @Resource
+    CaPathFinder pathFinder;
 
     @Resource
     com.gregperlinli.certvault.certificate.PkiExtensions pkiExtensions;
@@ -278,7 +286,19 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     }
 
     @Override
-    public String getCaCertChain(String uuid, String owner, Boolean needRootCa) {
+    public String getCaCertChain(String uuid, String owner, Boolean needRootCa, String anchor) throws Exception {
+        requireReadable(uuid, owner);
+        return pathFinder.export(null, uuid, needRootCa, anchor);
+    }
+
+    @Override
+    public List<ChainDTO> getCaChains(String uuid, String owner) throws Exception {
+        requireReadable(uuid, owner);
+        return pathFinder.chains(uuid, null);
+    }
+
+    /** Owner, users it is bound to while it is available, and superadmins */
+    private void requireReadable(String uuid, String owner) {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
                 .eq("deleted", false);
@@ -304,61 +324,6 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                     ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The certificate is not yours."
             );
         }
-        // 收集证书链（处理二次编码）
-        List<String> certChain = new ArrayList<>();
-        // 处理当前证书
-        String certBase64 = currentCa.getCert();
-        if (certBase64 != null && !certBase64.isEmpty()) {
-            try {
-                // 解码二次编码的PEM字符串（原始PEM内容）
-                String pemContent = new String(
-                        Base64.getDecoder().decode(certBase64),
-                        StandardCharsets.UTF_8
-                );
-                certChain.add(pemContent);
-            } catch (IllegalArgumentException e) {
-                throw new ParamValidateException(
-                        ResultStatusCodeConstant.FAILED.getResultCode(),
-                        "Invalid certificate format in database."
-                );
-            }
-        }
-        // 向上查找CA链
-        String currentCaUuid = currentCa.getParentCa();
-        while (currentCaUuid != null && !currentCaUuid.isEmpty()) {
-            Ca ca = this.getOne(new QueryWrapper<Ca>()
-                    .eq("uuid", currentCaUuid)
-                    .eq("deleted", false));
-            if (ca == null) {
-                break;
-            }
-            String caCertBase64 = ca.getCert();
-            if (caCertBase64 != null && !caCertBase64.isEmpty()) {
-                try {
-                    String pemContent = new String(
-                            Base64.getDecoder().decode(caCertBase64),
-                            StandardCharsets.UTF_8
-                    );
-                    certChain.add(pemContent);
-                } catch (IllegalArgumentException e) {
-                    throw new ParamValidateException(
-                            ResultStatusCodeConstant.FAILED.getResultCode(),
-                            "Invalid CA certificate format in database."
-                    );
-                }
-            }
-            currentCaUuid = ca.getParentCa();
-        }
-        // 根据needRootCa参数决定是否移除根CA
-        if (!needRootCa && !certChain.isEmpty()) {
-            // 根CA是最后一个添加的证书，移除它
-            certChain.remove(certChain.size() - 1);
-        }
-        // 拼接证书链并Base64编码
-        String chainContent = String.join("\n", certChain);
-        return Base64.getEncoder().encodeToString(
-                chainContent.getBytes(StandardCharsets.UTF_8)
-        );
     }
 
     @Override
@@ -504,6 +469,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         ca.setDeleted(false);
         if ( this.save(ca) ) {
             revocationService.recordSerial(RevocationService.CA, ca.getUuid(), ca.getCert());
+            caCertificateService.sync(ca);
             CaBinding caBinding = new CaBinding();
             caBinding.setUid(user.getId());
             caBinding.setCaUuid(ca.getUuid());
@@ -545,7 +511,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             if ( !ca.getAllowSubCa() ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA does not allow sub CA.");
             }
-            int levels = subCaLevels(ca);
+            int levels = pathFinder.levelsBelow(ca.getUuid());
             if ( levels == 0 ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA does not allow sub CA.");
             }
@@ -572,6 +538,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         }
         if ( result ) {
             revocationService.recordSerial(RevocationService.CA, genResponse.getUuid(), genResponse.getCert());
+            caCertificateService.sync(this.getOne(new QueryWrapper<Ca>().eq("uuid", genResponse.getUuid())));
             CaBinding caBinding = new CaBinding();
             caBinding.setCaUuid(genResponse.getUuid());
             caBinding.setUid(user.getId());
@@ -615,7 +582,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             if ( parentCa == null ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The parent CA does not exist.");
             }
-            int levels = subCaLevels(parentCa);
+            int levels = pathFinder.levelsBelow(parentCa.getUuid());
             if ( levels == 0 ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The parent CA does not allow sub CA.");
             }
@@ -637,6 +604,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         boolean result = this.update(ca, caUpdateWrapper);
         if ( result ) {
             revocationService.recordSerial(RevocationService.CA, oldCaUuid, ca.getCert());
+            caCertificateService.sync(ca);
             genResponse.setPrivkey(null);
             return new ResponseCaDTO(genResponse, ca.getParentCa(), ca.getAllowSubCa());
         }
@@ -654,22 +622,6 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             // One unreadable certificate must not break the list
             return false;
         }
-    }
-
-    /**
-     * How many levels of CAs may still be issued below a CA, given the path lengths of its whole chain
-     */
-    private int subCaLevels(Ca ca) throws Exception {
-        int levels = Integer.MAX_VALUE;
-        Set<String> seen = new HashSet<>();
-        for ( Ca c = ca; c != null && seen.add(c.getUuid()); c = c.getParentCa() == null ? null
-                : this.getOne(new QueryWrapper<Ca>().eq("uuid", c.getParentCa())) ) {
-            Integer pathLen = CertUtils.getPathLen(CertUtils.parseCertificate(c.getCert()));
-            if ( pathLen != null ) {
-                levels = Math.min(levels, pathLen - (seen.size() - 1));
-            }
-        }
-        return Math.max(levels, 0);
     }
 
     @Override
