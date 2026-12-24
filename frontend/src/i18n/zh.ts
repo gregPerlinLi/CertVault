@@ -204,6 +204,7 @@ const zh: typeof en = {
     status: {
       disabled: "已停用",
       root: "根证书",
+      external: "外部签发",
       leaf: "禁止子 CA",
       notYet: "尚未生效",
       expired: "已过期",
@@ -211,6 +212,8 @@ const zh: typeof en = {
       active: "有效",
       expiring: "即将到期"
     },
+    renewExternal:
+      "此 CA 由平台外的上级签发，无法在这里续期。请向原签发者申请新证书，再重新导入。",
     op: {
       details: "详情",
       export: "导出",
@@ -433,6 +436,7 @@ const zh: typeof en = {
     serial: "序列号",
     extensions: "扩展",
     selfSigned: "无（根证书）",
+    externalIssuer: "平台外的 CA",
     failed: "证书详情加载失败",
     loading: "正在解析证书…"
   },

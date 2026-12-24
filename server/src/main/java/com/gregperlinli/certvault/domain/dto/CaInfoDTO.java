@@ -174,4 +174,7 @@ public class CaInfoDTO {
 
     @Schema(description = "RFC 5280 CRLReason code of the revocation, null when not revoked", example = "5")
     private Integer revocationReason;
+
+    @Schema(description = "Imported CA whose issuer is not on this platform; it cannot be renewed here", example = "false")
+    private Boolean externalIssuer;
 }
