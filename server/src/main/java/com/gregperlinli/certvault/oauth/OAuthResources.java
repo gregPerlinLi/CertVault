@@ -32,9 +32,10 @@ public class OAuthResources {
             TokenPermission.TOOLS, TokenPermission.SSL_ISSUE, TokenPermission.SSL_RENEW, TokenPermission.SSL_COMMENT,
             TokenPermission.SSL_PRIVKEY);
 
-    /** Everything but CA private keys, which are left to the web UI and API tokens */
+    /** Everything but CA private keys and cross-signing, which are left to the web UI and API tokens */
     private static final List<TokenPermission> API_SCOPES = Arrays.stream(TokenPermission.values())
-            .filter(p -> p != TokenPermission.MCP && p != TokenPermission.CA_PRIVKEY).toList();
+            .filter(p -> p != TokenPermission.MCP && p != TokenPermission.CA_PRIVKEY
+                    && p != TokenPermission.CA_CROSS).toList();
 
     private final OAuthServerProperties properties;
 

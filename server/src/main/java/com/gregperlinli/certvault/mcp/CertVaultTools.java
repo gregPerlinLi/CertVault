@@ -177,7 +177,7 @@ public class CertVaultTools {
                     String uuid = a.required("uuid");
                     CertInfoDTO info = findCert(p, uuid);
                     boolean chain = a.bool("includeChain", true);
-                    String b64 = chain ? certificateService.getCertificateCertChain(uuid, p.username(), a.bool("includeRoot", false))
+                    String b64 = chain ? certificateService.getCertificateCertChain(uuid, p.username(), a.bool("includeRoot", false), null)
                             : certificateService.getCertificateCert(uuid, p.username());
                     String leaf = certificateService.getCertificateCert(uuid, p.username());
                     Map<String, Object> out = certSummary(info);
@@ -289,7 +289,7 @@ public class CertVaultTools {
                 (p, a) -> {
                     String uuid = a.required("uuid");
                     CaInfoDTO info = findCa(p, uuid);
-                    String b64 = a.bool("includeChain", false) ? caService.getCaCertChain(uuid, p.username(), true)
+                    String b64 = a.bool("includeChain", false) ? caService.getCaCertChain(uuid, p.username(), true, null)
                             : caService.getCaCert(uuid, p.username());
                     String leaf = caService.getCaCert(uuid, p.username());
                     Map<String, Object> out = caSummary(info);
@@ -429,7 +429,7 @@ public class CertVaultTools {
 
     private McpTool.Result issued(CertVaultPrincipal p, String uuid, String verb) throws Exception {
         Map<String, Object> out = certSummary(findCert(p, uuid));
-        out.put("pem", pem(certificateService.getCertificateCertChain(uuid, p.username(), false)));
+        out.put("pem", pem(certificateService.getCertificateCertChain(uuid, p.username(), false, null)));
         String keyText;
         if ( p.allows(TokenPermission.SSL_PRIVKEY) ) {
             PrivkeyTicketService.Link link = privkeyLink(p, uuid);

@@ -99,6 +99,13 @@ public class RevocationService {
         }
     }
 
+    /**
+     * Remember the serial number of a cross certificate, whose issuer is not the parent of the CA
+     */
+    public void recordCrossSerial(String issuerUuid, String caUuid, X509CertificateHolder cert) {
+        insertSerial(issuerUuid, cert, CA, caUuid);
+    }
+
     private void insertSerial(String issuerUuid, X509CertificateHolder cert, String targetType, String targetUuid) {
         CertSerial row = new CertSerial()
                 .setIssuerUuid(issuerUuid)
@@ -138,7 +145,7 @@ public class RevocationService {
         }
         try {
             X509CertificateHolder cert = CertUtils.parseCertificate(ca.getCert());
-            return cert.getSubject().equals(cert.getIssuer()) ? ca.getUuid() : null;
+            return CertUtils.isSelfSigned(cert) ? ca.getUuid() : null;
         } catch ( Exception e ) {
             return null;
         }

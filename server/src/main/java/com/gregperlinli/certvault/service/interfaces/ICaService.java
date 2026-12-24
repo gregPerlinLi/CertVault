@@ -87,9 +87,15 @@ public interface ICaService extends IService<Ca> {
      * @param uuid ca certificate uuid
      * @param owner owner of the ca certificate
      * @param needRootCa whether to include root ca
+     * @param anchor root the chain ends at, null for the default chain
      * @return ca certificate chain
      */
-    String getCaCertChain(String uuid, String owner, Boolean needRootCa);
+    String getCaCertChain(String uuid, String owner, Boolean needRootCa, String anchor) throws Exception;
+
+    /**
+     * Valid chains of a CA, one per root
+     */
+    java.util.List<com.gregperlinli.certvault.domain.dto.ChainDTO> getCaChains(String uuid, String owner) throws Exception;
 
     /**
      * Get ca private key

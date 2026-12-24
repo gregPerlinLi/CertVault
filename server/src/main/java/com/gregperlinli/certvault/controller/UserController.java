@@ -294,11 +294,13 @@ public class UserController {
                                           @RequestParam(value = "isChain", defaultValue = "false", required = false) Boolean isChain,
                                       @Parameter(name = "needRootCa", description = "Whether to get the root CA certificate in the chain", example = "true")
                                           @RequestParam(value = "needRootCa", defaultValue = "true", required = false) Boolean needRootCa,
-                                      HttpServletRequest request) {
+                                      @Parameter(name = "anchor", description = "UUID of the root the chain ends at, one of those listed by /chains (default: the usual chain)")
+                                          @RequestParam(value = "anchor", required = false) String anchor,
+                                      HttpServletRequest request) throws Exception {
         String result = null;
         if ( isChain ) {
             result = caService.getCaCertChain(uuid,
-                    SecurityUtils.currentUsername(), needRootCa);
+                    SecurityUtils.currentUsername(), needRootCa, anchor);
         } else {
             result = caService.getCaCert(uuid,
                     SecurityUtils.currentUsername());
@@ -307,6 +309,23 @@ public class UserController {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
         return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "No data");
+    }
+
+    /**
+     * List the chains that can be exported
+     */
+    @Operation(
+            summary = "List Certificate Chains",
+            description = "Valid chains, one per root. More than one when a CA in the chain is cross-signed."
+    )
+    @NotYourResourceApiResponse
+    @DoesNotExistApiResponse
+    @SuccessApiResponse
+    @GetMapping(value = "/cert/ca/{uuid}/chains")
+    public ResultVO<java.util.List<com.gregperlinli.certvault.domain.dto.ChainDTO>> getCaChains(@PathVariable("uuid") String uuid)
+            throws Exception {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
+                caService.getCaChains(uuid, SecurityUtils.currentUsername()));
     }
 
     /**
@@ -398,11 +417,13 @@ public class UserController {
                                                    @RequestParam(value = "isChain", defaultValue = "false") Boolean isChain,
                                                @Parameter(name = "needRootCa", description = "Whether to get the root CA certificate in the chain", example = "true")
                                                    @RequestParam(value = "needRootCa", defaultValue = "true", required = false) Boolean needRootCa,
-                                               HttpServletRequest request) {
+                                               @Parameter(name = "anchor", description = "UUID of the root the chain ends at, one of those listed by /chains (default: the usual chain)")
+                                                   @RequestParam(value = "anchor", required = false) String anchor,
+                                               HttpServletRequest request) throws Exception {
         String result = null;
         if ( isChain ) {
             result = certificateService.getCertificateCertChain(uuid,
-                    SecurityUtils.currentUsername(), needRootCa);
+                    SecurityUtils.currentUsername(), needRootCa, anchor);
         } else {
             result = certificateService.getCertificateCert(uuid,
                     SecurityUtils.currentUsername());
@@ -411,6 +432,23 @@ public class UserController {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
         return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "No data");
+    }
+
+    /**
+     * List the chains that can be exported
+     */
+    @Operation(
+            summary = "List Certificate Chains",
+            description = "Valid chains, one per root. More than one when a CA in the chain is cross-signed."
+    )
+    @NotYourResourceApiResponse
+    @DoesNotExistApiResponse
+    @SuccessApiResponse
+    @GetMapping(value = "/cert/ssl/{uuid}/chains")
+    public ResultVO<java.util.List<com.gregperlinli.certvault.domain.dto.ChainDTO>> getCertificateChains(@PathVariable("uuid") String uuid)
+            throws Exception {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
+                certificateService.getCertificateChains(uuid, SecurityUtils.currentUsername()));
     }
 
     /**

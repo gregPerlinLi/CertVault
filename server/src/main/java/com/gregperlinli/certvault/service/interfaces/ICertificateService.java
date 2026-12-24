@@ -43,9 +43,15 @@ public interface ICertificateService extends IService<Certificate> {
      * @param uuid  Certificate UUID
      * @param owner Owner of the Certificate
      * @param needRootCa  Whether to include the root CA certificate
+     * @param anchor root the chain ends at, null for the default chain
      * @return {@link String} BASE64 SSL Certificate Chain
      */
-    String getCertificateCertChain(String uuid, String owner, Boolean needRootCa);
+    String getCertificateCertChain(String uuid, String owner, Boolean needRootCa, String anchor) throws Exception;
+
+    /**
+     * Valid chains of a certificate, one per root
+     */
+    java.util.List<com.gregperlinli.certvault.domain.dto.ChainDTO> getCertificateChains(String uuid, String owner) throws Exception;
 
     /**
      * Get SSL Certificate Private Key
