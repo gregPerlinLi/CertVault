@@ -322,6 +322,15 @@ class CrossSignFlowTest {
         ok(call(post(url + "/sign"), alice, Map.of("password", PASSWORD)));
         refused(call(post(url + "/sign"), alice, Map.of("password", PASSWORD)), "closed");
         assertEquals(Set.of(mine, theirs), anchors(alice, "/ca/" + mine));
+        // Both sides see the other CA, enough to draw it
+        for ( String t : List.of(alice, bob) ) {
+            JsonNode link = ok(call(get(ADMIN + "/cross"), t, null)).get(0);
+            assertEquals(t.equals(alice), link.at("/subject/mine").asBoolean());
+            assertEquals(t.equals(bob), link.at("/issuer/mine").asBoolean());
+            assertTrue(link.at("/issuer/root").asBoolean());
+            assertTrue(link.at("/issuer/available").asBoolean());
+            assertFalse(link.at("/issuer/notBefore").isNull());
+        }
 
         // The signing side can end it too, and an approval can be withdrawn before it is used
         JsonNode signed = ok(call(get(ADMIN + "/ca/" + theirs + "/certificates"), bob, null)).get("signed");

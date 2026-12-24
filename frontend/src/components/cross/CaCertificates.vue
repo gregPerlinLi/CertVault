@@ -53,7 +53,11 @@ const subject = computed(() => ({
   comment: ca.comment,
   owner: ca.owner,
   algorithm: ca.algorithm,
+  notBefore: ca.notBefore,
   notAfter: ca.notAfter,
+  root: ca.parentCa === null,
+  allowSubCa: ca.allowSubCa ?? false,
+  available: ca.available,
   mine: ca.owner === username.value
 }));
 const hasBundle = computed(() =>

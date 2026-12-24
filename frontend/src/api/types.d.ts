@@ -501,7 +501,11 @@ export interface CaRefDTO {
   comment: string;
   owner: string;
   algorithm: string;
+  notBefore: string;
   notAfter: string;
+  root: boolean;
+  allowSubCa: boolean;
+  available: boolean;
   mine: boolean;
 }
 

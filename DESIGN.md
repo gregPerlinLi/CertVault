@@ -309,7 +309,7 @@ PrimeVue Toast with glass styling, via `useNotify()`: `success/info/warn/error(d
 
 ### Dashboard
 
-`TrustConstellation.vue` is an SVG sky of CAs and certificates: roots on the left, or on top below 640px. Cross-signings are dashed accent arrows from the signing CA to the one it vouches for, and can be hidden from the key. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.
+`TrustConstellation.vue` is an SVG sky of CAs and certificates: roots on the left, or on top below 640px. Cross-signings are dashed accent arrows from the signing CA to the one it vouches for, and can be hidden from the key. CAs of other admins at the far end are drawn hollow, name their owner, and open nothing. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.
 
 ## Internationalization
 

@@ -243,6 +243,8 @@ const zh: typeof en = {
       truncated: "每类仅显示前 {n} 项",
       remaining: "剩余 {n} 天",
       openHint: "点选星星查看详情",
+      foreign: "其他管理员的 CA",
+      ownedBy: "所有者 {name}",
       shapes: "图例",
       kind: {
         root: "根 CA",
