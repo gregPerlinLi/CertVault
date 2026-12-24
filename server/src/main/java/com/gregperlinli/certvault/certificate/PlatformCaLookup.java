@@ -39,6 +39,13 @@ public interface PlatformCaLookup {
     }
 
     /**
+     * Other platform certificates with the same name and key: cross certificates of the CA, or its usual one
+     */
+    default java.util.List<Match> siblings(X509CertificateHolder cert) {
+        return java.util.List.of();
+    }
+
+    /**
      * The platform CA that is exactly this certificate
      *
      * @param cert certificate supplied by the user

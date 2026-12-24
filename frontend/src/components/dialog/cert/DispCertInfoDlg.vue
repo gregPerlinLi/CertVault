@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertDetailDTO, CertInfoDTO } from "@api/types";
-import { analyzeCert } from "@api/user/cert";
+import type { CaInfoDTO, CertChainDTO, CertInfoDTO } from "@api/types";
+import { analyzeCertChain } from "@api/user/cert";
 import { getCaCert } from "@api/user/cert/ca";
 import { getSslCert } from "@api/user/cert/ssl";
 import {
@@ -29,7 +29,8 @@ const { isActive, getSignal, reset, cancel } = useAsyncGuard();
 
 /* Reactive */
 const tab = ref("0");
-const details = ref<CertDetailDTO>();
+/** The certificate with the CAs above it, completed by the server */
+const details = ref<CertChainDTO>();
 const canRetry = ref(false);
 
 /* Computed */
@@ -107,8 +108,8 @@ const fetchDetails = async () => {
       return;
     }
 
-    const result = await analyzeCert({
-      cert: cert,
+    const result = await analyzeCertChain({
+      chain: cert,
       abort: { signal: getSignal() }
     });
     if (!isActive.value) {
@@ -141,7 +142,7 @@ watch(visible, (newValue) => {
 <template>
   <GlassDialog
     v-model:visible="visible"
-    width="40rem"
+    width="54rem"
     :icon="variant === 'ca' ? 'pi-building-columns' : 'pi-verified'"
     :subtitle="variant === 'ca' ? t('info.titleCa') : t('info.titleSsl')"
     :title="data?.comment ?? ''">
@@ -210,7 +211,7 @@ watch(visible, (newValue) => {
         </div>
       </div>
 
-      <Tabs v-model:value="tab">
+      <Tabs v-model:value="tab" lazy>
         <TabList>
           <Tab value="0">{{ t("info.basic") }}</Tab>
           <Tab value="1">{{ t("info.detailed") }}</Tab>
@@ -272,7 +273,7 @@ watch(visible, (newValue) => {
                   <Skeleton height="2.25rem" width="85%" />
                 </div>
               </div>
-              <X509Details v-else key="details" :details="details" />
+              <CertChainView v-else key="details" :result="details" />
             </Transition>
           </TabPanel>
           <TabPanel v-if="caData && showCertificates" value="2">

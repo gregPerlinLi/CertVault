@@ -81,7 +81,7 @@ const role = (c: CertChainItem, chainIdx: number | null) => {
   if (c.selfSigned) {
     return t("tools.chain.root");
   }
-  if (chainIdx === 0 && !(c.ca && result.value.chain.length === 1)) {
+  if (!c.ca) {
     return t("tools.chain.leaf");
   }
   return t("tools.chain.intermediate");
