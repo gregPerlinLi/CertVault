@@ -1,9 +1,4 @@
 <script setup lang="ts">
-import { useCommonStore } from "@stores/common";
-
-/* Stores */
-const { initialized } = useCommonStore();
-
 /* Services */
 const { t } = useI18n();
 </script>
@@ -55,30 +50,4 @@ const { t } = useI18n();
       summary: { class: 'leading-snug' },
       detail: { class: 'leading-snug' }
     }" />
-
-  <!-- Initialization loader -->
-  <Transition name="fade">
-    <div
-      v-if="!initialized"
-      class="fixed flex inset-0 items-center justify-center z-[1000]"
-      style="background: var(--sky-base)">
-      <img
-        class="h-12 loader-pulse w-12"
-        alt=""
-        draggable="false"
-        src="/favicon.svg" />
-    </div>
-  </Transition>
 </template>
-
-<style scoped>
-@keyframes pulse-soft {
-  50% {
-    opacity: 0.45;
-    transform: scale(0.94);
-  }
-}
-.loader-pulse {
-  animation: pulse-soft 1.4s var(--ease-out) infinite;
-}
-</style>

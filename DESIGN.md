@@ -221,6 +221,10 @@ There are three levels:
 - Only `transform` and `opacity` are animated, with one exception: `Collapse` (`components/ui/Collapse.vue`, class `.disclosure`; never name a class `.collapse`, Tailwind uses it for `visibility: collapse`) animates the height of a disclosure through a `0fr → 1fr` grid row. Use it for anything that expands or collapses (options under a card, advanced settings, a field that appears for one choice) instead of `v-if`. Keep the spacing inside the collapsing content, so nothing jumps.
 - Under `prefers-reduced-motion: reduce`, all animation and transition durations collapse to ~1ms.
 
+### Loading screen
+
+`#splash` in `index.html`, with inline styles so it shows before the scripts: the shield settles, its badge pops in, a star orbits it and light passes over it. `main.ts` removes it when the first page is ready; it never holds a page back to finish an animation.
+
 ### Every new feature moves
 
 A new module, dialog or view is not done until its states change smoothly. Check each of these:
