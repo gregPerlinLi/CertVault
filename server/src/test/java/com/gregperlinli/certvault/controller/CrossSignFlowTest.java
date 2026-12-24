@@ -227,8 +227,28 @@ class CrossSignFlowTest {
 
         // Mutual cross-signing does not loop
         ok(call(post(ADMIN + "/cross"), alice, spec(oldRoot, newRoot)));
+        assertEquals(2, ok(call(get(ADMIN + "/cross"), alice, null)).size());
+        assertEquals(0, ok(call(get(ADMIN + "/cross"), carol, null)).size());
+
+        // The chain tool shows both ways, whether or not the cross certificate was supplied
+        for ( String anchor : List.of(oldRoot, newRoot) ) {
+            String sent = ok(call(get(USER + "/ssl/" + leaf + "/cer?isChain=true&needRootCa=false&anchor=" + anchor), alice, null)).asString();
+            JsonNode result = ok(call(post(USER + "/chain/analyze"), alice, Map.of("chain", sent)));
+            assertEquals("COMPLETE", result.get("status").asString());
+            assertEquals(1, result.get("alternatives").size());
+            JsonNode other = result.get("alternatives").get(0);
+            assertEquals("COMPLETE", other.get("status").asString());
+            assertTrue(other.get("rootPlatform").asBoolean());
+            assertEquals(Set.of(oldRoot, newRoot), Set.of(root(result), root(other)));
+            assertEquals(0, result.get("unrelated").size());
+        }
         assertEquals(Set.of(newRoot, oldRoot), anchors(alice, "/ssl/" + leaf));
         assertEquals(Set.of(newRoot, oldRoot), anchors(alice, "/ca/" + oldRoot));
+    }
+
+    private static String root(JsonNode chain) {
+        JsonNode certs = chain.get("chain");
+        return certs.get(certs.size() - 1).at("/platformCa/uuid").asString();
     }
 
     @Test

@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertInfoDTO, LoginRecordDTO } from "@api/types";
+import type {
+  CaInfoDTO,
+  CertInfoDTO,
+  CrossLinkDTO,
+  LoginRecordDTO
+} from "@api/types";
+import { getCrossLinks } from "@api/admin/cert/cross";
 import type { MessageKey } from "@/composables/i18n";
 import { countAllUsrs, countRequestedCaCerts } from "@/api/admin/stats";
 import { getAllCaInfo } from "@/api/admin/cert/ca";
@@ -9,6 +15,7 @@ import { getAllBindedCaInfo } from "@/api/user/cert/ca";
 import { getAllSslCertInfo } from "@/api/user/cert/ssl";
 import { getUsrLoginRecs } from "@/api/user/user";
 import { parseIpRegion } from "@/utils";
+import type { RunwayItem } from "@utils/cert";
 import { RouterLink } from "vue-router";
 
 /* Constants */
@@ -36,6 +43,9 @@ const count = reactive({
 });
 const cas = ref<CaInfoDTO[]>([]);
 const certs = ref<CertInfoDTO[]>([]);
+const cross = ref<CrossLinkDTO[]>([]);
+/** Cross-signing to renew */
+const crossTarget = ref<CrossLinkDTO>();
 const caTotal = ref(0);
 const certTotal = ref(0);
 const sessions = ref<LoginRecordDTO[]>([]);
@@ -47,7 +57,8 @@ const dialog = reactive({
   renew: false,
   reqSsl: false,
   reqCa: false,
-  importCa: false
+  importCa: false,
+  cross: false
 });
 
 /* Computed */
@@ -97,9 +108,18 @@ const tiles = computed(() => {
   }
   return ret;
 });
-const runwayItems = computed(() => [
+const runwayItems = computed<RunwayItem[]>(() => [
   ...cas.value.map((data) => ({ variant: "ca" as const, data })),
-  ...certs.value.map((data) => ({ variant: "ssl" as const, data }))
+  ...certs.value.map((data) => ({ variant: "ssl" as const, data })),
+  ...cross.value.map(({ certificate: c, subject, issuer }) => ({
+    variant: "cross" as const,
+    data: {
+      uuid: c.uuid,
+      comment: `${issuer.comment} → ${subject.comment}`,
+      notBefore: c.notBefore,
+      notAfter: c.notAfter
+    }
+  }))
 ]);
 const truncated = computed(() =>
   caTotal.value > SAMPLE || certTotal.value > SAMPLE ? SAMPLE : null
@@ -158,7 +178,7 @@ const actions = computed(() => {
 });
 
 /* Actions */
-const canRenew = (variant: "ca" | "ssl") =>
+const canRenew = (variant: RunwayItem["variant"]) =>
   variant === "ssl" || isPrivileged.value;
 const openInfo = (variant: "ca" | "ssl", data: CaInfoDTO | CertInfoDTO) => {
   dialog.variant = variant;
@@ -169,6 +189,31 @@ const openRenew = (variant: "ca" | "ssl", data: CaInfoDTO | CertInfoDTO) => {
   dialog.variant = variant;
   dialog.target = data;
   dialog.renew = true;
+};
+const openRunway = (item: RunwayItem) => {
+  if (item.variant !== "cross") {
+    openInfo(item.variant, item.data);
+    return;
+  }
+  const link = cross.value.find((c) => c.certificate.uuid === item.data.uuid);
+  const ca = cas.value.find(
+    (c) => c.uuid === link?.subject.uuid || c.uuid === link?.issuer.uuid
+  );
+  if (ca) {
+    openInfo("ca", ca);
+  } else {
+    router.push("/dashboard/cross-signing");
+  }
+};
+const renewRunway = (item: RunwayItem) => {
+  if (item.variant !== "cross") {
+    openRenew(item.variant, item.data);
+    return;
+  }
+  crossTarget.value = cross.value.find(
+    (c) => c.certificate.uuid === item.data.uuid
+  );
+  dialog.cross = true;
 };
 
 const refresh = async () => {
@@ -206,7 +251,8 @@ const refresh = async () => {
   if (isPrivileged.value) {
     jobs.push(
       countAllUsrs({ abort }).then((v) => (count.allUsr = v)),
-      countRequestedCaCerts({ abort }).then((v) => (count.reqCa = v))
+      countRequestedCaCerts({ abort }).then((v) => (count.reqCa = v)),
+      getCrossLinks({ abort }).then((v) => (cross.value = v))
     );
   }
   if (isSuperadmin.value) {
@@ -308,6 +354,7 @@ onBeforeMount(() => refresh());
             v-else
             :cas="cas"
             :certs="certs"
+            :cross="cross"
             :truncated="truncated"
             @open="openInfo" />
         </Transition>
@@ -331,8 +378,8 @@ onBeforeMount(() => refresh());
             v-else
             :can-renew="canRenew"
             :items="runwayItems"
-            @open="openInfo"
-            @renew="openRenew" />
+            @open="openRunway"
+            @renew="renewRunway" />
         </Transition>
       </Island>
     </div>
@@ -436,6 +483,12 @@ onBeforeMount(() => refresh());
       v-if="isPrivileged"
       v-model:visible="dialog.reqCa"
       variant="ca"
+      @success="refresh" />
+    <CrossSignDlg
+      v-if="isPrivileged"
+      v-model:visible="dialog.cross"
+      :issuer="crossTarget?.issuer"
+      :subject="crossTarget?.subject"
       @success="refresh" />
     <ImCaDlg
       v-if="isPrivileged"

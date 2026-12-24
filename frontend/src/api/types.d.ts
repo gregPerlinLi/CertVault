@@ -399,6 +399,8 @@ export interface CertChainDTO {
   /** Leaf first, root last */
   chain: CertChainItem[];
   unrelated: CertChainItem[];
+  /** Further complete chains, each ending at another root (cross-signing) */
+  alternatives: CertChainDTO[];
 }
 
 export interface Pkcs12DTO {
@@ -576,4 +578,11 @@ export interface ChainDTO {
   /** Exported when no anchor is given */
   usual: boolean;
   notAfter: string;
+}
+
+/** A cross-signing in use */
+export interface CrossLinkDTO {
+  certificate: CaCertInfoDTO;
+  subject: CaRefDTO;
+  issuer: CaRefDTO;
 }

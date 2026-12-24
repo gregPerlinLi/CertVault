@@ -1,17 +1,17 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertInfoDTO } from "@api/types";
+import type { RunwayItem } from "@utils/cert";
 import { certPhase, daysLeft } from "@utils/cert";
 
 // Properties
 const props = defineProps<{
-  items: { variant: "ca" | "ssl"; data: CaInfoDTO | CertInfoDTO }[];
-  canRenew: (variant: "ca" | "ssl") => boolean;
+  items: RunwayItem[];
+  canRenew: (variant: RunwayItem["variant"]) => boolean;
 }>();
 
 // Emits
 const emit = defineEmits<{
-  renew: [variant: "ca" | "ssl", data: CaInfoDTO | CertInfoDTO];
-  open: [variant: "ca" | "ssl", data: CaInfoDTO | CertInfoDTO];
+  renew: [item: RunwayItem];
+  open: [item: RunwayItem];
 }>();
 
 /* Services */
@@ -79,12 +79,19 @@ const pos = (d: number) =>
           <button
             class="flex flex-col grow items-start min-w-0 text-left"
             type="button"
-            @click="emit('open', it.variant, it.data)">
+            @click="emit('open', it)">
             <span class="font-medium max-w-full text-ink text-sm truncate">
               {{ it.data.comment }}
             </span>
             <span class="num text-ink-faint text-xs">
-              {{ it.variant === "ca" ? t("cert.ca") : t("cert.ssl") }} ·
+              {{
+                it.variant === "ca"
+                  ? t("cert.ca")
+                  : it.variant === "cross"
+                    ? t("cross.certificate")
+                    : t("cert.ssl")
+              }}
+              ·
               {{ fmtDate(it.data.notAfter) }}
             </span>
           </button>
@@ -109,7 +116,7 @@ const pos = (d: number) =>
                 : undefined
             "
             :label="`${t('cert.op.renew')}: ${it.data.comment}`"
-            @click="emit('renew', it.variant, it.data)" />
+            @click="emit('renew', it)" />
         </li>
       </ul>
     </Transition>

@@ -27,6 +27,8 @@ Do not put several chains into one file: OpenSSL and GnuTLS may then fail, depen
 
 `/pki/ca/{uuid}.p7c` serves the certificates other CAs signed for a CA (PKCS#7). Its address is not written into issued certificates.
 
+The **Trust constellation** on the dashboard shows cross-signings as dashed arrows, and the expiry runway lists cross certificates about to expire. The chain analysis under **Tools** shows every root a certificate validates to.
+
 ## Ending it
 
 In the details of the CA, tab **Certificates**:

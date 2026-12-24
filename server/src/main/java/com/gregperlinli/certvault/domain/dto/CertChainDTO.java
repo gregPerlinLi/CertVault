@@ -46,6 +46,15 @@ public class CertChainDTO {
             requiredMode = Schema.RequiredMode.REQUIRED)
     private List<ChainCert> unrelated;
 
+    @Schema(description = "Further complete chains of the same certificate, each ending at another root, when a CA is "
+            + "cross-signed. Their own alternatives and unrelated certificates are empty.")
+    private List<CertChainDTO> alternatives = List.of();
+
+    public CertChainDTO(String status, Boolean rootTrusted, Boolean rootPlatform, Integer duplicates,
+                        List<ChainCert> chain, List<ChainCert> unrelated) {
+        this(status, rootTrusted, rootPlatform, duplicates, chain, unrelated, List.of());
+    }
+
     @AllArgsConstructor
     @NoArgsConstructor
     @Data

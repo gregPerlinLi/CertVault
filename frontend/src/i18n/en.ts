@@ -136,6 +136,7 @@ const en = {
     cancelMessage:
       "Cancel this cross-signing request? You can send a new one later.",
     cancelled: "Request cancelled",
+    certificate: "Cross certificate",
     certificates: "Certificates",
     sections: {
       own: "Certificates of this CA",
@@ -1268,6 +1269,9 @@ const en = {
       noPair: "No matching certificate"
     },
     chain: {
+      paths: "Available chains",
+      pathsHint:
+        "A CA is cross-signed, so this certificate validates up to {n} roots. Choose a root to see its chain.",
       statusTrusted:
         "Trusted chain: every signature verifies up to a root in the system trust store",
       trusted: "System trusted",

@@ -3,6 +3,7 @@ import type {
   CaCertificatesDTO,
   CaCertInfoDTO,
   CaRefDTO,
+  CrossLinkDTO,
   CrossPreviewDTO,
   CrossRequestDTO,
   PageVO,
@@ -28,6 +29,14 @@ export const getCrossCandidates = (
     method: "GET",
     baseUrl: `${BASE}/cross/candidate`,
     searchParams: { ...params, abort: undefined },
+    abort: params.abort
+  });
+
+/** Cross-signings in use that involve the user's CAs */
+export const getCrossLinks = (params: BaseParams = {}) =>
+  callRestfulApi<CrossLinkDTO[]>({
+    method: "GET",
+    baseUrl: `${BASE}/cross`,
     abort: params.abort
   });
 

@@ -7,9 +7,11 @@ import { previewCross, requestCross, signCross } from "@api/admin/cert/cross";
 const visible = defineModel<boolean>("visible");
 
 // Properties
-const { subject: initial } = defineProps<{
+const { subject: initial, issuer: initialIssuer } = defineProps<{
   /** Preselected CA to be signed */
   subject?: CaRefDTO;
+  /** Preselected signing CA, to renew a cross certificate */
+  issuer?: CaRefDTO;
 }>();
 
 // Emits
@@ -109,7 +111,7 @@ watchDebounced(spec, check, { debounce: 300 });
 watch(visible, (open) => {
   if (open) {
     subject.value = initial ?? null;
-    issuer.value = null;
+    issuer.value = initialIssuer ?? null;
     expiry.value = 1095;
     note.value = "";
     password.value = "";

@@ -472,6 +472,34 @@ public class CrossSignService {
                 signed.stream().map(c -> info(c, names)).toList());
     }
 
+    /** A cross-signing in use */
+    public record Link(CertInfo certificate, CaRef subject, CaRef issuer) {
+    }
+
+    /** Cross-signings in use (or expired within 30 days) that involve a CA of the caller; superadmins see all */
+    public List<Link> links(String username) {
+        User user = user(username);
+        List<CaCertificate> rows = certificates.publishedCross(LocalDateTime.now().minusDays(30));
+        Set<String> uuids = new HashSet<>();
+        rows.forEach(c -> uuids.addAll(List.of(c.getCaUuid(), c.getIssuerUuid())));
+        if ( uuids.isEmpty() ) {
+            return List.of();
+        }
+        Map<String, Ca> cas = caMapper.selectList(new QueryWrapper<Ca>().in("uuid", uuids).eq("deleted", false)).stream()
+                .collect(Collectors.toMap(Ca::getUuid, c -> c));
+        Map<Integer, String> names = names(List.copyOf(cas.values()));
+        return rows.stream().filter(c -> {
+            Ca subject = cas.get(c.getCaUuid());
+            Ca issuer = cas.get(c.getIssuerUuid());
+            return subject != null && issuer != null && (superadmin(user) || owns(user, subject) || owns(user, issuer));
+        }).map(c -> {
+            Ca subject = cas.get(c.getCaUuid());
+            Ca issuer = cas.get(c.getIssuerUuid());
+            return new Link(info(c, Map.of(subject.getUuid(), subject.getComment(), issuer.getUuid(), issuer.getComment())),
+                    ref(subject, user, names), ref(issuer, user, names));
+        }).toList();
+    }
+
     /** Use a cross certificate in exported chains, or stop using it */
     public CertInfo publish(String username, String caUuid, String certUuid, boolean published) {
         CaCertificate c = cross(username, caUuid, certUuid);

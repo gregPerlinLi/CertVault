@@ -749,6 +749,18 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                         log.warn("Skipping CA {} with an unreadable certificate", ca.getUuid());
                     }
                 }
+                // After the usual certificates, which are preferred
+                Map<String, Entry> byUuid = entries.stream().collect(Collectors.toMap(e -> e.ca().getUuid(), e -> e));
+                for (CaCertificate c : caCertificateService.publishedCross()) {
+                    Entry e = byUuid.get(c.getCaUuid());
+                    try {
+                        if ( e != null ) {
+                            entries.add(new Entry(CertUtils.parseCertificate(c.getCert()), e.ca(), e.accessible()));
+                        }
+                    } catch (Exception ex) {
+                        log.warn("Skipping an unreadable cross certificate of CA {}", c.getCaUuid());
+                    }
+                }
                 return entries;
             }
 
@@ -767,6 +779,12 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                     }
                 }
                 return null;
+            }
+
+            @Override
+            public List<Match> findIssuers(X509CertificateHolder cert) {
+                return entries().stream().filter(e -> e.cert().getSubject().equals(cert.getIssuer())
+                        && CertAnalyzer.verifySignature(cert, e.cert())).map(this::match).toList();
             }
 
             @Override

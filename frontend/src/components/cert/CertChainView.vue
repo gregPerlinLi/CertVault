@@ -1,14 +1,23 @@
 <script setup lang="ts">
 import type { CertChainDTO, CertChainItem } from "@api/types";
 
-const { result } = defineProps<{ result: CertChainDTO }>();
+const { result: analysis } = defineProps<{ result: CertChainDTO }>();
 
 /* Services */
 const { t, fmtDateTime } = useI18n();
 
+/* Cross-signed CAs have several chains, shown one at a time */
+const pathIdx = ref(0);
+const paths = computed(() => [analysis, ...(analysis.alternatives ?? [])]);
+const result = computed(() => paths.value[pathIdx.value] ?? analysis);
+watch(
+  () => analysis,
+  () => (pathIdx.value = 0)
+);
+
 /* Reactive */
 // Root first, like a browser's certificate hierarchy
-const hierarchy = computed(() => [...result.chain].reverse());
+const hierarchy = computed(() => [...result.value.chain].reverse());
 const selected = ref(0);
 /** Direction of the last move, for the details transition: 1 toward the root, -1 toward the leaf */
 const direction = ref(1);
@@ -41,22 +50,18 @@ const placeThumb = () => {
 watch(selected, () => nextTick(placeThumb), { flush: "post" });
 onMounted(() => nextTick(placeThumb));
 useResizeObserver(treeRef, placeThumb);
-watch(
-  () => result,
-  () => (selected.value = 0),
-  { immediate: true }
-);
+watch(result, () => (selected.value = 0), { immediate: true });
 const current = computed<CertChainItem | undefined>(
   () =>
-    result.chain[selected.value] ??
-    result.unrelated[selected.value - result.chain.length]
+    result.value.chain[selected.value] ??
+    result.value.unrelated[selected.value - result.value.chain.length]
 );
 
 const addedFromStore = computed(
-  () => result.chain.filter((c) => c.source === "TRUST_STORE").length
+  () => result.value.chain.filter((c) => c.source === "TRUST_STORE").length
 );
 const addedFromPlatform = computed(
-  () => result.chain.filter((c) => c.source === "PLATFORM").length
+  () => result.value.chain.filter((c) => c.source === "PLATFORM").length
 );
 
 /* Helpers */
@@ -76,7 +81,7 @@ const role = (c: CertChainItem, chainIdx: number | null) => {
   if (c.selfSigned) {
     return t("tools.chain.root");
   }
-  if (chainIdx === 0 && !(c.ca && result.chain.length === 1)) {
+  if (chainIdx === 0 && !(c.ca && result.value.chain.length === 1)) {
     return t("tools.chain.leaf");
   }
   return t("tools.chain.intermediate");
@@ -124,23 +129,32 @@ const originPills = (c: CertChainItem) => {
     pills.push({ tone: "success", label: t("tools.chain.addedFromStore") });
   } else if (
     c.source === "TRUST_STORE_MATCH" ||
-    (c.selfSigned && result.rootTrusted && c === result.chain.at(-1))
+    (c.selfSigned &&
+      result.value.rootTrusted &&
+      c === result.value.chain.at(-1))
   ) {
     pills.push({ tone: "success", label: t("tools.chain.trusted") });
   }
   return pills;
 };
 
+const pathOptions = computed(() =>
+  paths.value.map((p, value) => ({
+    value,
+    label: commonName(p.chain[p.chain.length - 1])
+  }))
+);
+
 const status = computed(() => {
-  switch (result.status) {
+  switch (result.value.status) {
     case "COMPLETE":
-      return result.rootTrusted
+      return result.value.rootTrusted
         ? {
             tone: "success" as const,
             icon: "pi-verified",
             label: t("tools.chain.statusTrusted")
           }
-        : result.rootPlatform
+        : result.value.rootPlatform
           ? {
               tone: "success" as const,
               icon: "pi-verified",
@@ -199,6 +213,22 @@ const status = computed(() => {
         </template>
       </p>
     </div>
+
+    <!-- One chain per root -->
+    <section v-if="paths.length > 1" :aria-label="t('tools.chain.paths')">
+      <h3 class="x-heading">{{ t("tools.chain.paths") }}</h3>
+      <p class="mb-2 text-ink-muted text-xs">
+        {{ t("tools.chain.pathsHint", { n: paths.length }) }}
+      </p>
+      <SlideSelect
+        v-model="pathIdx"
+        option-label="label"
+        option-value="value"
+        size="small"
+        :allow-empty="false"
+        :aria-label="t('tools.chain.paths')"
+        :options="pathOptions" />
+    </section>
 
     <!-- Trust star map -->
     <section :aria-label="t('dashboard.sky.title')">

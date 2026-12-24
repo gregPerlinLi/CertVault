@@ -28,6 +28,17 @@ public interface PlatformCaLookup {
     Match findIssuer(X509CertificateHolder cert);
 
     /**
+     * Every platform certificate whose key verifies the signature: a cross-signed CA has several
+     *
+     * @param cert certificate to find the issuers of
+     * @return issuers, may be empty
+     */
+    default java.util.List<Match> findIssuers(X509CertificateHolder cert) {
+        Match m = findIssuer(cert);
+        return m == null ? java.util.List.of() : java.util.List.of(m);
+    }
+
+    /**
      * The platform CA that is exactly this certificate
      *
      * @param cert certificate supplied by the user
