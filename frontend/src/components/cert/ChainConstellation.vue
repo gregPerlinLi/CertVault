@@ -425,6 +425,11 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
   stroke-dasharray: 1 3.5;
   stroke-width: 1.75;
 }
+/* Completed links light up like the others */
+.link-platform.link-hot {
+  stroke-opacity: 1;
+  stroke-width: 2.5;
+}
 .link-broken {
   stroke: var(--danger);
   stroke-dasharray: 2 4;

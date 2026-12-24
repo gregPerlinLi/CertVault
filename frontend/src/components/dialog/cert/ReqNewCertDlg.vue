@@ -339,7 +339,7 @@ watch(algorithm, (newValue) => {
               <div
                 v-for="(row, i) in sans"
                 :key="row.id"
-                class="flex gap-2 items-start">
+                class="flex gap-2 items-center">
                 <Select
                   v-model="row.type"
                   class="shrink-0 w-32 sm:w-44"
@@ -350,7 +350,7 @@ watch(algorithm, (newValue) => {
                   @change="sanInvalid.delete(row.id)"></Select>
                 <InputText
                   v-model="row.value"
-                  class="font-code grow min-w-0 text-sm"
+                  class="font-code grow leading-6 min-w-0 text-sm"
                   :aria-label="t('request.sanValue')"
                   :invalid="sanInvalid.has(row.id)"
                   :placeholder="t(`request.sanEg.${row.type}`)"

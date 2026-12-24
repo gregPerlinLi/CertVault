@@ -273,7 +273,7 @@ watch(visible, (newValue) => {
                   <Skeleton height="2.25rem" width="85%" />
                 </div>
               </div>
-              <CertChainView v-else key="details" :result="details" />
+              <CertChainView v-else key="details" :result="details" stored />
             </Transition>
           </TabPanel>
           <TabPanel v-if="caData && showCertificates" value="2">
