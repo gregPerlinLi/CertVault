@@ -25,6 +25,8 @@ public class AuthProperties {
 
     private RefreshToken refreshToken = new RefreshToken();
 
+    private Session session = new Session();
+
     private Cors cors = new Cors();
 
     /**
@@ -82,6 +84,19 @@ public class AuthProperties {
          * still yields an access token; after it, reuse revokes the whole session
          */
         private Duration reuseGrace = Duration.ofSeconds(30);
+    }
+
+    @Data
+    public static class Session {
+        /**
+         * Days to keep records of ended sessions, counted from sign-in, 0 to keep forever
+         */
+        private int retentionDays = 90;
+
+        /**
+         * Cron expression of the cleanup of expired sessions
+         */
+        private String cleanupCron = "0 45 * * * *";
     }
 
     @Data

@@ -125,6 +125,7 @@ Edits and rotations are audited as `TOKEN_UPDATE` and `TOKEN_ROTATE`.
 | `auth.refresh-token.cookie-name`       | String   | No       | `CV_REFRESH` | `AUTH_REFRESH_COOKIE_NAME`       | Refresh token cookie name                                                                     |
 | `auth.refresh-token.cookie-secure`     | Boolean  | No       | `true`       | `AUTH_REFRESH_COOKIE_SECURE`     | Only send the cookie over HTTPS. Set to `false` when serving over plain HTTP                  |
 | `auth.refresh-token.cookie-same-site`  | String   | No       | `Strict`     | `AUTH_REFRESH_COOKIE_SAME_SITE`  | SameSite attribute of the cookie                                                              |
+| `auth.session.retention-days`          | Integer  | No       | `90`         | `AUTH_SESSION_RETENTION_DAYS`    | Days to keep records of ended login sessions, counted from sign-in. `0` keeps them forever. Active sessions are never deleted |
 | `auth.oauth-success-redirect`          | URI      | No       | `/`          | `AUTH_OAUTH_SUCCESS_REDIRECT`    | Where the browser is sent after an OIDC login                                                 |
 | `auth.cors.allowed-origins`            | List     | No       | Empty        | `AUTH_CORS_ALLOWED_ORIGINS`      | Comma separated origins allowed to call the API cross-origin. Empty disables CORS             |
 

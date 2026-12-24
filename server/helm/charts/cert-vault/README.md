@@ -76,6 +76,7 @@ The following table lists the configurable parameters of the CertVault chart and
 | `encrypt.rsa.key`                           | RSA encryption configuration                                          | See `values.yaml`          |
 | `auth.jwt` | Access token signing key, lifetime and issuer | See `values.yaml` |
 | `auth.refreshToken` | Refresh token lifetime and cookie (`cookieSecure`, `cookieName`, `cookieSameSite`) | See `values.yaml` |
+| `auth.session.retentionDays` | Days to keep records of ended login sessions, `0` keeps them forever | `90` |
 | `auth.cors.allowedOrigins` | Comma separated allowed CORS origins, empty disables CORS | `""` |
 | `auth.oauthSuccessRedirect` | Where the browser goes after a successful OIDC login | `/` |
 | `apiDocs.enabled`                           | Enable Swagger UI                                                     | `true`                     |

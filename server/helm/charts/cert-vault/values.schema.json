@@ -588,6 +588,17 @@
             }
           }
         },
+        "session": {
+          "type": "object",
+          "properties": {
+            "retentionDays": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 90,
+              "description": "Days to keep records of ended login sessions, 0 keeps them forever"
+            }
+          }
+        },
         "cors": {
           "type": "object",
           "properties": {
