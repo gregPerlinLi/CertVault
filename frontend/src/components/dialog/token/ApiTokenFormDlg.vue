@@ -241,8 +241,14 @@ watch(visible, (open) => {
                   :key="p.value"
                   class="perm-opt"
                   :style="{ '--i': i }"
-                  :class="{ key: p.explicit }"
+                  :class="{
+                    key: p.explicit,
+                    on: form.permissions.includes(p.value)
+                  }"
                   :for="`api-token-perm-${p.value}`">
+                  <svg class="perm-outline" aria-hidden="true">
+                    <rect pathLength="1" />
+                  </svg>
                   <Checkbox
                     v-model="form.permissions"
                     :disabled="busy"
@@ -327,7 +333,7 @@ watch(visible, (open) => {
   flex-direction: column;
   gap: 0.375rem;
   margin-top: 0.625rem;
-  padding: 0.625rem 0 0.125rem 2.25rem;
+  padding: 0.625rem 0 0.25rem 2.25rem;
   border-top: 1px solid var(--hairline);
 }
 
@@ -406,6 +412,7 @@ watch(visible, (open) => {
     calc(var(--i, 0) * 25ms + 60ms), calc(var(--i, 0) * 25ms + 60ms), 0ms;
 }
 .perm-opt {
+  position: relative;
   display: flex;
   gap: 0.625rem;
   align-items: flex-start;
@@ -416,9 +423,41 @@ watch(visible, (open) => {
 .perm-opt:hover {
   background: color-mix(in srgb, var(--accent-soft), transparent 40%);
 }
-.perm-opt:focus-within {
+.perm-opt:has(input:focus-visible) {
   outline: 2px solid var(--accent);
-  outline-offset: 1px;
+  outline-offset: 2px;
+}
+/* The outline of a selected row is drawn clockwise from the checkbox corner, and runs back when cleared */
+.perm-outline {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}
+.perm-outline rect {
+  x: 0.75px;
+  y: 0.75px;
+  width: calc(100% - 1.5px);
+  height: calc(100% - 1.5px);
+  rx: 9.25px;
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 1.5px;
+  stroke-dasharray: 1 1;
+  stroke-dashoffset: 1;
+  opacity: 0;
+  /* Hidden only once it has run back, otherwise a dot stays at the start */
+  transition:
+    stroke-dashoffset var(--dur-slow) var(--ease-out),
+    opacity var(--dur-fast) ease calc(var(--dur-slow) - var(--dur-fast));
+}
+.perm-opt.on .perm-outline rect {
+  stroke-dashoffset: 0;
+  opacity: 1;
+  transition:
+    stroke-dashoffset var(--dur-slow) var(--ease-out),
+    opacity 1ms;
 }
 .perm-opt.key {
   background: color-mix(
