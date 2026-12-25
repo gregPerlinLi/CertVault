@@ -101,12 +101,12 @@ public interface ICaService extends IService<Ca> {
      * Get ca private key
      *
      * @param uuid              ca certificate uuid
-     * @param confirmPassword   confirm password
+     * @param proof             password or passkey of the user
      * @param owner             owner of the ca private key
      * @return ca private key
      * @throws Exception decryption error
      */
-    String getCaPrivKey(String uuid, String confirmPassword, String owner) throws Exception;
+    String getCaPrivKey(String uuid, com.gregperlinli.certvault.security.IdentityProof proof, String owner) throws Exception;
 
     /**
      * Update ca comment

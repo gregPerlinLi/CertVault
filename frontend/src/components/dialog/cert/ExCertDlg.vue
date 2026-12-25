@@ -1,5 +1,10 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertInfoDTO, ChainDTO } from "@api/types";
+import type {
+  CaInfoDTO,
+  CertInfoDTO,
+  ChainDTO,
+  IdentityProof
+} from "@api/types";
 import { getCaPrivKey } from "@api/admin/cert/ca";
 import { getCaCert, getCaChains } from "@api/user/cert/ca";
 import {
@@ -46,6 +51,7 @@ const chainId = useId();
 const pfxPassword = ref("");
 const pfxCompatible = ref(false);
 const compatId = useId();
+const passwordId = useId();
 
 /* Computed */
 const selectedChain = computed(() =>
@@ -120,6 +126,11 @@ const needsKeyPassword = computed(
   () => keyFormat.value === "pfx" || keyFormat.value === "mobileconfig"
 );
 
+/** The file itself needs a password first */
+const keyPasswordMissing = computed(
+  () => keyFormat.value === "mobileconfig" && pfxPassword.value.length === 0
+);
+
 /* Actions */
 const exportCert = async (
   isChain: boolean = false,
@@ -180,7 +191,9 @@ const exportDer = async () => {
   remove(msg);
   busy.exportDer = false;
 };
-const onSubmit = async () => {
+const onSubmit = async (
+  proof: IdentityProof = { password: password.value }
+) => {
   busy.exportPrivKey = true;
   const msg = info(t("exportDlg.keyProgress"));
 
@@ -188,7 +201,7 @@ const onSubmit = async () => {
     if (keyFormat.value === "mobileconfig") {
       const profile = await getSslProfile({
         uuid: data!.uuid,
-        password: password.value,
+        ...proof,
         p12Password: pfxPassword.value,
         includeChain: profileChain.value
       });
@@ -201,7 +214,7 @@ const onSubmit = async () => {
     } else if (keyFormat.value === "pfx") {
       const key = await getPrivKeyFn.value({
         uuid: data!.uuid,
-        password: password.value
+        ...proof
       });
       const cert = await getCertFn.value({ uuid: data!.uuid });
       const pfx = await convertPemToPfx({
@@ -217,7 +230,7 @@ const onSubmit = async () => {
     } else {
       const key = await getPrivKeyFn.value({
         uuid: data!.uuid,
-        password: password.value
+        ...proof
       });
       const pem = new TextDecoder().decode(b64ToU8Arr(key));
       const file = new Blob([pem], { type: "application/x-pem-file" });
@@ -378,7 +391,7 @@ watch(visible, () => {
           </h3>
           <p class="text-ink-muted text-xs">{{ t("exportDlg.keyHint") }}</p>
         </div>
-        <form class="flex flex-col gap-2" @submit.prevent="onSubmit">
+        <form class="flex flex-col gap-2" @submit.prevent="onSubmit()">
           <SlideSelect
             v-model="keyFormat"
             class="self-start"
@@ -388,16 +401,6 @@ watch(visible, () => {
             :allow-empty="false"
             :aria-label="t('exportDlg.keyFormat')"
             :options="keyFormatOptions" />
-          <Password
-            v-model="password"
-            class="grow"
-            input-class="w-full"
-            :aria-label="t('exportDlg.password')"
-            :feedback="false"
-            :input-props="{ autocomplete: 'current-password' }"
-            :placeholder="t('exportDlg.password')"
-            required
-            toggle-mask />
           <Collapse class="-mt-2" :open="needsKeyPassword">
             <div class="pt-2">
               <Password
@@ -438,16 +441,20 @@ watch(visible, () => {
               <PfxCompatSwitch v-model="pfxCompatible" :input-id="compatId" />
             </div>
           </Collapse>
+          <IdentityField
+            v-model="password"
+            class="pt-1"
+            :disabled="busy.exportPrivKey"
+            :input-id="passwordId"
+            :passkey-disabled="keyPasswordMissing"
+            @passkey="onSubmit" />
           <SwapButton
             class="self-end"
             icon="pi pi-key"
             severity="secondary"
             type="submit"
             variant="outlined"
-            :disabled="
-              password.length === 0 ||
-              (keyFormat === 'mobileconfig' && pfxPassword.length === 0)
-            "
+            :disabled="password.length === 0 || keyPasswordMissing"
             :label="
               keyFormat === 'mobileconfig'
                 ? t('exportDlg.exportProfile')

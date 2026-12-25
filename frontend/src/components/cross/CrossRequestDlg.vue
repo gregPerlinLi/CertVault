@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Answer a cross-signing request, or sign one that was approved
-import type { CrossRequestDTO } from "@api/types";
+import type { CrossRequestDTO, IdentityProof } from "@api/types";
 import { decideCrossRequest, signCrossRequest } from "@api/admin/cert/cross";
 
 /* Models */
@@ -25,14 +25,14 @@ const text = ref("");
 const busy = ref(false);
 
 /* Actions */
-const onSubmit = async () => {
+const onSubmit = async (proof: IdentityProof = { password: text.value }) => {
   if (!request) {
     return;
   }
   busy.value = true;
   try {
     if (mode === "sign") {
-      await signCrossRequest({ uuid: request.uuid, password: text.value });
+      await signCrossRequest({ uuid: request.uuid, ...proof });
       success(t("cross.signed"));
     } else {
       await decideCrossRequest({
@@ -71,7 +71,7 @@ watch(visible, (open) => {
       v-if="request"
       :id="`${uid}-form`"
       class="flex flex-col gap-4"
-      @submit.prevent="onSubmit">
+      @submit.prevent="onSubmit()">
       <CrossEffect
         :issuer="request.issuer?.comment ?? '—'"
         :subject="request.subject?.comment ?? '—'" />
@@ -98,20 +98,12 @@ watch(visible, (open) => {
       <p v-if="mode === 'approve'" class="text-ink-muted text-sm">
         {{ t("cross.approveHint") }}
       </p>
-      <Field
+      <IdentityField
         v-if="mode === 'sign'"
-        :for="`${uid}-password`"
-        :label="t('exportDlg.password')"
-        required>
-        <Password
-          v-model="text"
-          input-class="w-full"
-          :feedback="false"
-          :input-id="`${uid}-password`"
-          :input-props="{ autocomplete: 'current-password' }"
-          fluid
-          toggle-mask />
-      </Field>
+        v-model="text"
+        :disabled="busy"
+        :input-id="`${uid}-password`"
+        @passkey="onSubmit" />
       <Field v-else :for="`${uid}-note`" :label="t('cross.decisionNote')">
         <Textarea
           :id="`${uid}-note`"

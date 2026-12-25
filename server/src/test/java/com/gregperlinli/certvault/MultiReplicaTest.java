@@ -76,7 +76,7 @@ class MultiReplicaTest {
         // Alternate replicas, like a round-robin load balancer
         for (int i = 0; i < 6; i++) {
             AuditRecorder r = i % 2 == 0 ? auditRecorder : b;
-            r.loginFailed(account, "Bad credentials");
+            r.loginFailed(account, "Bad credentials", "password");
             r.flush();
         }
         b.shutdown();

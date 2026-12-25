@@ -84,16 +84,16 @@ public class MobileConfigService {
     /**
      * Profile installing an SSL certificate with its private key (PKCS#12, encrypted with {@code p12Password};
      * iOS asks for it during installation, it is never written into the profile), optionally with its CA chain.
-     * Checks the account password and ownership like a private key export.
+     * Checks the user's identity and ownership like a private key export.
      */
-    public byte[] identityProfile(String uuid, String accountPassword, String owner, String p12Password,
+    public byte[] identityProfile(String uuid, com.gregperlinli.certvault.security.IdentityProof proof, String owner, String p12Password,
                                   boolean includeChain) throws Exception {
         if ( p12Password == null || p12Password.isEmpty() ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
                     "A password protecting the private key is required.");
         }
-        // Verifies the password and that the caller may read this key
-        String key = certificateService.getCertificatePrivkey(uuid, accountPassword, owner);
+        // Verifies the identity and that the caller may read this key
+        String key = certificateService.getCertificatePrivkey(uuid, proof, owner);
         Certificate certificate = certificateMapper.selectOne(new QueryWrapper<Certificate>()
                 .select("uuid", "cert", "ca_uuid").eq("uuid", uuid).eq("deleted", false));
         X509CertificateHolder leaf = CertUtils.parseCertificate(certificate.getCert());

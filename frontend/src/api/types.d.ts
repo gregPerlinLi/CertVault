@@ -182,6 +182,23 @@ export interface UserProfileDTO {
   isPasswordInitialized: boolean;
 }
 
+export interface PasskeyDTO {
+  uuid: string;
+  name: string;
+  credentialId: string;
+  /** Where it is stored, when known */
+  provider?: string | null;
+  synced: boolean;
+  createdAt: string;
+  lastUsedAt?: string | null;
+}
+
+/** Confirms a sensitive operation: the account password, or the answer of a passkey */
+export interface IdentityProof {
+  password?: string;
+  passkey?: AuthenticationResponseJSON;
+}
+
 export interface ResponseCaDTO {
   uuid: string;
   algorithm: string;
@@ -322,6 +339,9 @@ export type AuditAction =
   | "USER_DELETE"
   | "PROFILE_UPDATE"
   | "PASSWORD_CHANGE"
+  | "PASSKEY_ADD"
+  | "PASSKEY_RENAME"
+  | "PASSKEY_REMOVE"
   | "SESSION_REVOKE"
   | "SESSION_REVOKE_ALL"
   | "TOKEN_CREATE"

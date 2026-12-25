@@ -196,6 +196,7 @@ const en = {
     userMenu: "Account menu"
   },
   auth: {
+    passkey: "Sign in with a passkey",
     title: "Sign in to CertVault",
     subtitle: "Your private certificate authority",
     username: "Username or email",
@@ -498,7 +499,7 @@ const en = {
     chainRoot: "Full chain + root",
     keySection: "Private key",
     keyHint:
-      "Confirm your account password to download the private key. PFX bundles the certificate and the key. Keep the file secret.",
+      "Confirm your identity to download the private key. PFX bundles the certificate and the key. Keep the file secret.",
     password: "Account password",
     exportKey: "Export private key",
     progress: "Exporting",
@@ -838,6 +839,8 @@ const en = {
     failed: "Failed to update roles"
   },
   resetPasswd: {
+    passkeys: "Also remove the user's passkeys",
+    passkeysHint: "For a lost device or an account that may be compromised.",
     title: "Reset password",
     subtitle: "For {name}",
     label: "New password",
@@ -878,7 +881,7 @@ const en = {
     role: "Role",
     edit: "Edit",
     passwordTitle: "Password",
-    passwordHint: "Enter your current password and a new one.",
+    passwordHint: "Enter a new password and confirm it is you.",
     passwordInitHint:
       "Your account has no password yet. Set one so you can also sign in with it.",
     passwordDone: "Password changed",
@@ -904,6 +907,45 @@ const en = {
     activityTitle: "My activity",
     activityDesc:
       "Your own actions, actions by others on your account and certificates, and failed sign-ins to your account. Others are shown by role only."
+  },
+  passkey: {
+    title: "Passkeys",
+    desc: "Sign in with your fingerprint, face, device PIN or security key, and use it instead of your password for sensitive actions such as exporting private keys. Biometric data never leaves your device.",
+    empty: "No passkeys yet.",
+    add: "Add a passkey",
+    addSubtitle: "Confirm your identity first",
+    name: "Name",
+    nameHint: "Leave empty to use the name of your password manager.",
+    namePlaceholder: "e.g. My iPhone",
+    continue: "Continue",
+    recentLogin:
+      "Your account has no password yet. You can add a passkey within 10 minutes of signing in; after that, sign in again.",
+    added: "Passkey added",
+    addFailed: "Could not add the passkey",
+    exists:
+      "This device or password manager already has a passkey for this account.",
+    cancelled: "Cancelled, no passkey was added",
+    confirm: "Confirm with a passkey",
+    failed: "Passkey verification failed",
+    noMethod:
+      "This action needs you to confirm your identity. Add a passkey on the Security page or set a password on the Profile page first.",
+    synced: "Synced",
+    device: "This device only",
+    created: "Added {date}",
+    lastUsed: "Last used {date}",
+    neverUsed: "Never used",
+    rename: "Rename",
+    renamed: "Name updated",
+    renameFailed: "Could not rename the passkey",
+    remove: "Remove passkey",
+    removeAction: "Remove",
+    removeMessage:
+      "You will no longer be able to sign in or confirm actions with “{name}”.",
+    removed: "Passkey removed",
+    removeFailed: "Could not remove the passkey",
+    loadFailed: "Could not load your passkeys",
+    unsupported: "This browser does not support passkeys.",
+    disabled: "Passkeys are not enabled on this server."
   },
   integrations: {
     tokensTitle: "API tokens",
@@ -1490,6 +1532,9 @@ const en = {
       USER_DELETE: "Deleted user",
       PROFILE_UPDATE: "Updated profile",
       PASSWORD_CHANGE: "Changed password",
+      PASSKEY_ADD: "Added a passkey",
+      PASSKEY_RENAME: "Renamed a passkey",
+      PASSKEY_REMOVE: "Removed a passkey",
       SESSION_REVOKE: "Ended session",
       SESSION_REVOKE_ALL: "Signed out everywhere",
       TOKEN_CREATE: "Created API token",

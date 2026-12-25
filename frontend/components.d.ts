@@ -8,6 +8,7 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AddPasskeyDlg: typeof import('./src/components/dialog/passkey/AddPasskeyDlg.vue')['default']
     ApiTokenFormDlg: typeof import('./src/components/dialog/token/ApiTokenFormDlg.vue')['default']
     ApiTokenTbl: typeof import('./src/components/table/ApiTokenTbl.vue')['default']
     AppHeader: typeof import('./src/components/AppHeader.vue')['default']
@@ -45,6 +46,7 @@ declare module 'vue' {
     FilterSelect: typeof import('./src/components/ui/FilterSelect.vue')['default']
     GlassDialog: typeof import('./src/components/ui/GlassDialog.vue')['default']
     IconField: typeof import('primevue/iconfield')['default']
+    IdentityField: typeof import('./src/components/ui/IdentityField.vue')['default']
     ImCaDlg: typeof import('./src/components/dialog/cert/ImCaDlg.vue')['default']
     InputIcon: typeof import('primevue/inputicon')['default']
     InputNumber: typeof import('primevue/inputnumber')['default']
@@ -61,11 +63,14 @@ declare module 'vue' {
     OnlineSessTbl: typeof import('./src/components/table/OnlineSessTbl.vue')['default']
     OperationButton: typeof import('./src/components/button/OperationButton.vue')['default']
     Paginator: typeof import('primevue/paginator')['default']
+    PasskeyIcon: typeof import('./src/components/ui/PasskeyIcon.vue')['default']
+    PasskeyList: typeof import('./src/components/passkey/PasskeyList.vue')['default']
     Password: typeof import('primevue/password')['default']
     PfxCompatSwitch: typeof import('./src/components/ui/PfxCompatSwitch.vue')['default']
     Pkcs12View: typeof import('./src/components/cert/Pkcs12View.vue')['default']
     PrivkeyDetails: typeof import('./src/components/cert/PrivkeyDetails.vue')['default']
     RadioButton: typeof import('primevue/radiobutton')['default']
+    RenamePasskeyDlg: typeof import('./src/components/dialog/passkey/RenamePasskeyDlg.vue')['default']
     RenewCertDlg: typeof import('./src/components/dialog/cert/RenewCertDlg.vue')['default']
     ReqNewCertDlg: typeof import('./src/components/dialog/cert/ReqNewCertDlg.vue')['default']
     RevokeCertDlg: typeof import('./src/components/dialog/cert/RevokeCertDlg.vue')['default']

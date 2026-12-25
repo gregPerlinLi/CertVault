@@ -10,9 +10,9 @@ import com.gregperlinli.certvault.constant.AccountTypeConstant;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.entities.*;
-import com.gregperlinli.certvault.domain.exception.LoginException;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.CaMapper;
+import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
 import com.gregperlinli.certvault.service.CaCertificateService;
 import com.gregperlinli.certvault.service.CaPathFinder;
@@ -20,7 +20,6 @@ import com.gregperlinli.certvault.service.RevocationService;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
-import com.gregperlinli.certvault.utils.AuthUtils;
 import com.gregperlinli.certvault.utils.CertUtils;
 import com.gregperlinli.certvault.utils.EncryptAndDecryptUtils;
 import com.gregperlinli.certvault.utils.QueryUtils;
@@ -46,6 +45,9 @@ import java.util.stream.Collectors;
 @Slf4j
 @Service
 public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaService {
+
+    @Resource
+    com.gregperlinli.certvault.security.IdentityVerifier identityVerifier;
 
     @Resource
     @org.springframework.context.annotation.Lazy
@@ -327,7 +329,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     }
 
     @Override
-    public String getCaPrivKey(String uuid, String confirmPassword, String owner) throws Exception {
+    public String getCaPrivKey(String uuid, IdentityProof proof, String owner) throws Exception {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
                         .eq("deleted", false);
@@ -335,9 +337,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         if ( user == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
         }
-        if ( !AuthUtils.matchesPassword(confirmPassword, user.getPassword()) ) {
-            throw new LoginException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "Password validation failed.");
-        }
+        identityVerifier.verify(user, proof);
         QueryWrapper<Ca> caQueryWrapper = new QueryWrapper<>();
         caQueryWrapper.eq("uuid", uuid)
                     .eq("deleted", false);

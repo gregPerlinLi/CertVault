@@ -112,6 +112,14 @@ auth:
   session:
     # Days to keep records of ended sessions (login history), 0 keeps them forever
     retention-days: ${AUTH_SESSION_RETENTION_DAYS:90}
+  passkey:
+    # Sign in and confirm sensitive operations with passkeys (WebAuthn). Needs https and a host name (or localhost)
+    enabled: ${AUTH_PASSKEY_ENABLED:true}
+    # Domain passkeys belong to, default: the host of SERVER_BASE_URL. Changing it makes existing passkeys unusable
+    rp-id: ${AUTH_PASSKEY_RP_ID:}
+    rp-name: ${AUTH_PASSKEY_RP_NAME:CertVault}
+    # Comma separated origins, default: SERVER_BASE_URL
+    origins: ${AUTH_PASSKEY_ORIGINS:}
   oauth-success-redirect: ${AUTH_OAUTH_SUCCESS_REDIRECT:/}
   cors:
     # Comma separated origin patterns, e.g. https://certvault.example.com. Leave empty to disable CORS.

@@ -188,6 +188,7 @@ const zh: typeof en = {
     userMenu: "账户菜单"
   },
   auth: {
+    passkey: "使用通行密钥登录",
     title: "登录 CertVault",
     subtitle: "你的私有证书颁发机构",
     username: "用户名或邮箱",
@@ -487,7 +488,7 @@ const zh: typeof en = {
     chainRoot: "完整链 + 根证书",
     keySection: "私钥",
     keyHint:
-      "输入账户密码以下载私钥。PFX 会同时包含证书和私钥。请妥善保管该文件。",
+      "确认身份后即可下载私钥。PFX 会同时包含证书和私钥。请妥善保管该文件。",
     password: "账户密码",
     exportKey: "导出私钥",
     progress: "正在导出",
@@ -822,6 +823,8 @@ const zh: typeof en = {
     failed: "更新角色失败"
   },
   resetPasswd: {
+    passkeys: "同时移除该用户的通行密钥",
+    passkeysHint: "用户丢失设备或账户可能被盗用时勾选。",
     title: "重置密码",
     subtitle: "用户：{name}",
     label: "新密码",
@@ -862,7 +865,7 @@ const zh: typeof en = {
     role: "角色",
     edit: "编辑",
     passwordTitle: "密码",
-    passwordHint: "输入当前密码和新密码。",
+    passwordHint: "输入新密码，并确认是你本人。",
     passwordInitHint: "你的账户尚未设置密码，设置后即可用密码登录。",
     passwordDone: "密码已修改",
     newPassword: "新密码",
@@ -887,6 +890,43 @@ const zh: typeof en = {
     activityTitle: "我的操作记录",
     activityDesc:
       "你自己的操作、他人对你的账户和证书的操作，以及针对你账户的登录失败。他人只显示角色。"
+  },
+  passkey: {
+    title: "通行密钥",
+    desc: "用指纹、面容、设备 PIN 或安全密钥登录，并在导出私钥等敏感操作中代替密码。生物信息不会离开你的设备。",
+    empty: "还没有通行密钥。",
+    add: "添加通行密钥",
+    addSubtitle: "需要先确认身份",
+    name: "名称",
+    nameHint: "留空则使用密码管理器的名称。",
+    namePlaceholder: "例如 我的 iPhone",
+    continue: "继续",
+    recentLogin:
+      "你的账户还没有密码，登录后 10 分钟内可以直接添加。超过时间请重新登录。",
+    added: "通行密钥已添加",
+    addFailed: "添加通行密钥失败",
+    exists: "这台设备或密码管理器中已有此账户的通行密钥。",
+    cancelled: "已取消，没有添加通行密钥",
+    confirm: "使用通行密钥确认",
+    failed: "通行密钥验证失败",
+    noMethod:
+      "此操作需要确认身份。请先在“安全”页面添加通行密钥，或在“个人资料”页面设置密码。",
+    synced: "已同步",
+    device: "仅此设备",
+    created: "添加于 {date}",
+    lastUsed: "上次使用 {date}",
+    neverUsed: "从未使用",
+    rename: "重命名",
+    renamed: "名称已更新",
+    renameFailed: "重命名失败",
+    remove: "移除通行密钥",
+    removeAction: "移除",
+    removeMessage: "移除“{name}”后，将不能再用它登录或确认操作。",
+    removed: "通行密钥已移除",
+    removeFailed: "移除失败",
+    loadFailed: "无法加载通行密钥",
+    unsupported: "当前浏览器不支持通行密钥。",
+    disabled: "此服务器未启用通行密钥。"
   },
   integrations: {
     tokensTitle: "API 令牌",
@@ -1443,6 +1483,9 @@ const zh: typeof en = {
       USER_DELETE: "删除用户",
       PROFILE_UPDATE: "修改个人资料",
       PASSWORD_CHANGE: "修改密码",
+      PASSKEY_ADD: "添加通行密钥",
+      PASSKEY_RENAME: "重命名通行密钥",
+      PASSKEY_REMOVE: "移除通行密钥",
       SESSION_REVOKE: "结束会话",
       SESSION_REVOKE_ALL: "退出所有设备",
       TOKEN_CREATE: "创建 API 令牌",

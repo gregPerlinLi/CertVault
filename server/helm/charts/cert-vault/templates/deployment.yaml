@@ -275,6 +275,24 @@ spec:
               value: {{ .retentionDays | toString | quote }}
             {{- end }}
             {{- end }}
+            {{- with .passkey }}
+            {{- if not (kindIs "invalid" .enabled) }}
+            - name: AUTH_PASSKEY_ENABLED
+              value: {{ .enabled | toString | quote }}
+            {{- end }}
+            {{- with .rpId }}
+            - name: AUTH_PASSKEY_RP_ID
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .rpName }}
+            - name: AUTH_PASSKEY_RP_NAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .origins }}
+            - name: AUTH_PASSKEY_ORIGINS
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
             {{- with .cors.allowedOrigins }}
             - name: AUTH_CORS_ALLOWED_ORIGINS
               value: {{ . | quote }}

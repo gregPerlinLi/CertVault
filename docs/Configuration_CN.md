@@ -122,6 +122,10 @@ API 令牌的权限分两级：
 | `auth.refresh-token.cookie-secure`    | 布尔   | 否        | `true`       | `AUTH_REFRESH_COOKIE_SECURE`    | 仅通过 HTTPS 发送 Cookie，使用纯 HTTP 访问时需设为 `false`            |
 | `auth.refresh-token.cookie-same-site` | 字符串  | 否        | `Strict`     | `AUTH_REFRESH_COOKIE_SAME_SITE` | Cookie 的 SameSite 属性                                  |
 | `auth.session.retention-days`         | 整数   | 否        | `90`         | `AUTH_SESSION_RETENTION_DAYS`   | 已结束的登录会话保留天数，从登录时间算起；`0` 为永久保留。正在使用的会话不会删除 |
+| `auth.passkey.enabled` | 布尔 | 否 | `true` | `AUTH_PASSKEY_ENABLED` | 允许用户用通行密钥登录和确认敏感操作，见下文 |
+| `auth.passkey.rp-id` | 字符串 | 否 | `SERVER_BASE_URL` 的域名 | `AUTH_PASSKEY_RP_ID` | 通行密钥所属的域名。更改后，已有的通行密钥全部失效 |
+| `auth.passkey.rp-name` | 字符串 | 否 | `CertVault` | `AUTH_PASSKEY_RP_NAME` | 浏览器显示的名称 |
+| `auth.passkey.origins` | 列表 | 否 | `SERVER_BASE_URL` | `AUTH_PASSKEY_ORIGINS` | 允许使用通行密钥的网站来源，逗号分隔 |
 | `auth.oauth-success-redirect`         | URI  | 否        | `/`          | `AUTH_OAUTH_SUCCESS_REDIRECT`   | OIDC 登录完成后跳转的地址                                      |
 | `auth.cors.allowed-origins`           | 列表   | 否        | 空            | `AUTH_CORS_ALLOWED_ORIGINS`     | 允许跨域调用 API 的来源，逗号分隔；为空则不启用 CORS                       |
 
@@ -132,6 +136,15 @@ API 令牌的权限分两级：
 > ```
 >
 > 只需配置私钥，公钥会由私钥推导。如仍需配置 `AUTH_JWT_PUBLIC_KEY`，可通过 `openssl rsa -in jwt.key -pubout -out jwt.pub` 导出。
+
+#### 通行密钥
+
+用户在“安全”页面添加通行密钥。它可以代替密码登录，也可以在导出私钥、交叉签发 CA 和修改密码时代替账户密码。指纹和面容只留在设备上，服务器只保存公钥。
+
+- 浏览器只允许在使用域名的 `https` 地址上使用通行密钥（开发时可用 `http://localhost`）。使用 IP 地址或 `http` 时，此功能会自动关闭，原因写在启动日志中。
+- 通行密钥绑定域名。`SERVER_BASE_URL` 换成其他域名后，用户需要重新添加，请确保他们仍能用密码或 OIDC 登录。如果以后可能使用其他子域名，请一开始就把 `AUTH_PASSKEY_RP_ID` 设为上级域名。
+- 用户丢失设备后，可用其他方式登录并移除对应的通行密钥。超级管理员重置密码时，可以同时移除该用户的全部通行密钥。
+- API 令牌和 OAuth 应用不能使用通行密钥，需要确认的操作仍使用账户密码。
 
 ### 4. MCP（AI 客户端）
 

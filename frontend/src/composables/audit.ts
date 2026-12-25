@@ -68,7 +68,10 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "USER_ROLE_CHANGE",
     "USER_DELETE",
     "PROFILE_UPDATE",
-    "PASSWORD_CHANGE"
+    "PASSWORD_CHANGE",
+    "PASSKEY_ADD",
+    "PASSKEY_RENAME",
+    "PASSKEY_REMOVE"
   ],
   SESSION: ["SESSION_REVOKE", "SESSION_REVOKE_ALL"],
   TOKEN: [

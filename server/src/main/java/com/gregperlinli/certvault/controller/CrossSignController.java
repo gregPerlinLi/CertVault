@@ -7,6 +7,7 @@ import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.PageDTO;
 import com.gregperlinli.certvault.service.CrossSignService;
 import com.gregperlinli.certvault.service.CrossSignService.*;
+import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.security.SecurityUtils;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
 import io.swagger.v3.oas.annotations.Operation;
@@ -14,6 +15,7 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.annotation.Resource;
 import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Cross-signing of CAs, and the certificates of a CA
@@ -31,7 +33,7 @@ public class CrossSignController {
     CrossSignService service;
 
     public record SignBody(String subjectUuid, String issuerUuid, Integer expiry, Boolean renewal, String password,
-                           String note) {
+                           String note, JsonNode passkey) {
         Spec spec() {
             return new Spec(subjectUuid, issuerUuid, expiry, renewal);
         }
@@ -40,7 +42,7 @@ public class CrossSignController {
     public record DecisionBody(boolean approve, String note) {
     }
 
-    public record PasswordBody(String password) {
+    public record SignApprovedBody(String password, JsonNode passkey) {
     }
 
     public record PublishBody(boolean published) {
@@ -71,12 +73,14 @@ public class CrossSignController {
     }
 
     @Operation(summary = "Cross-sign a CA", description = "The issuer signs the name and key of the subject. For the owner "
-            + "of both CAs and superadmins; needs the account password.")
+            + "of both CAs and superadmins; needs the account password or a passkey.")
     @Audited(value = AuditAction.CA_CROSS_SIGN, type = AuditTargetType.CA, target = "#body.subjectUuid",
-            detail = {"issuer=#body.issuerUuid", "serial=#result.data.serial", "notAfter=#result.data.notAfter"}, required = true)
+            detail = {"issuer=#body.issuerUuid", "serial=#result.data.serial", "notAfter=#result.data.notAfter",
+                    "confirm=T(com.gregperlinli.certvault.security.IdentityProof).method(#body.passkey)"}, required = true)
     @PostMapping("/cross")
     public ResultVO<CertInfo> sign(@RequestBody SignBody body) throws Exception {
-        return ok(service.sign(SecurityUtils.currentUsername(), body.spec(), body.password()));
+        return ok(service.sign(SecurityUtils.currentUsername(), body.spec(),
+                new IdentityProof(body.password(), body.passkey())));
     }
 
     @Operation(summary = "List Cross-signing Requests", description = "Own requests and those to answer; superadmins see all")
@@ -112,13 +116,15 @@ public class CrossSignController {
     }
 
     @Operation(summary = "Sign Approved Request", description = "Signs exactly what was approved, once. For the requester; "
-            + "needs the account password.")
+            + "needs the account password or a passkey.")
     @Audited(value = AuditAction.CA_CROSS_SIGN, type = AuditTargetType.CA, targetAfter = "#result.data.caUuid",
             detail = {"request=#uuid", "issuer=#result.data.issuerUuid", "serial=#result.data.serial",
-                    "notAfter=#result.data.notAfter"}, required = true)
+                    "notAfter=#result.data.notAfter",
+                    "confirm=T(com.gregperlinli.certvault.security.IdentityProof).method(#body.passkey)"}, required = true)
     @PostMapping("/cross/request/{uuid}/sign")
-    public ResultVO<CertInfo> signApproved(@PathVariable("uuid") String uuid, @RequestBody PasswordBody body) throws Exception {
-        return ok(service.signApproved(SecurityUtils.currentUsername(), uuid, body.password()));
+    public ResultVO<CertInfo> signApproved(@PathVariable("uuid") String uuid, @RequestBody SignApprovedBody body) throws Exception {
+        return ok(service.signApproved(SecurityUtils.currentUsername(), uuid,
+                new IdentityProof(body.password(), body.passkey())));
     }
 
     @Operation(summary = "Cancel Cross-signing Request")

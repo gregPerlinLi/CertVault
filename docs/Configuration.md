@@ -126,6 +126,10 @@ Edits and rotations are audited as `TOKEN_UPDATE` and `TOKEN_ROTATE`.
 | `auth.refresh-token.cookie-secure`     | Boolean  | No       | `true`       | `AUTH_REFRESH_COOKIE_SECURE`     | Only send the cookie over HTTPS. Set to `false` when serving over plain HTTP                  |
 | `auth.refresh-token.cookie-same-site`  | String   | No       | `Strict`     | `AUTH_REFRESH_COOKIE_SAME_SITE`  | SameSite attribute of the cookie                                                              |
 | `auth.session.retention-days`          | Integer  | No       | `90`         | `AUTH_SESSION_RETENTION_DAYS`    | Days to keep records of ended login sessions, counted from sign-in. `0` keeps them forever. Active sessions are never deleted |
+| `auth.passkey.enabled` | Boolean | No | `true` | `AUTH_PASSKEY_ENABLED` | Let users sign in and confirm sensitive operations with passkeys, see below |
+| `auth.passkey.rp-id` | String | No | Host of `SERVER_BASE_URL` | `AUTH_PASSKEY_RP_ID` | Domain passkeys belong to. Changing it makes all existing passkeys unusable |
+| `auth.passkey.rp-name` | String | No | `CertVault` | `AUTH_PASSKEY_RP_NAME` | Name shown by the browser |
+| `auth.passkey.origins` | List | No | `SERVER_BASE_URL` | `AUTH_PASSKEY_ORIGINS` | Comma separated web origins passkeys may be used on |
 | `auth.oauth-success-redirect`          | URI      | No       | `/`          | `AUTH_OAUTH_SUCCESS_REDIRECT`    | Where the browser is sent after an OIDC login                                                 |
 | `auth.cors.allowed-origins`            | List     | No       | Empty        | `AUTH_CORS_ALLOWED_ORIGINS`      | Comma separated origins allowed to call the API cross-origin. Empty disables CORS             |
 
@@ -136,6 +140,15 @@ Edits and rotations are audited as `TOKEN_UPDATE` and `TOKEN_ROTATE`.
 > ```
 >
 > Only the private key is required; the public key is derived from it. If you still want to set `AUTH_JWT_PUBLIC_KEY`, export it with `openssl rsa -in jwt.key -pubout -out jwt.pub`.
+
+#### Passkeys
+
+Users add passkeys on the **Security** page. A passkey signs them in without a password, and replaces the account password when exporting private keys, cross-signing CAs or changing the password. Fingerprints and faces stay on the device; the server only stores a public key.
+
+- Browsers only allow passkeys on `https` addresses with a host name (`http://localhost` works for development). With an IP address or plain `http`, they are turned off and the log says why.
+- Passkeys belong to a domain. If `SERVER_BASE_URL` moves to another domain, users have to add new ones, so make sure they can still sign in with a password or OIDC. To use subdomains later, set `AUTH_PASSKEY_RP_ID` to the parent domain from the start.
+- A user who lost a device can remove its passkey after signing in another way. Superadmins can remove all passkeys of a user when resetting the password.
+- API tokens and OAuth applications cannot use passkeys. Operations needing confirmation still take the account password there.
 
 ### 3.4 MCP (AI clients)
 

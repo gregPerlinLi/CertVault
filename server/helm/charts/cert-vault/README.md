@@ -77,6 +77,10 @@ The following table lists the configurable parameters of the CertVault chart and
 | `auth.jwt` | Access token signing key, lifetime and issuer | See `values.yaml` |
 | `auth.refreshToken` | Refresh token lifetime and cookie (`cookieSecure`, `cookieName`, `cookieSameSite`) | See `values.yaml` |
 | `auth.session.retentionDays` | Days to keep records of ended login sessions, `0` keeps them forever | `90` |
+| `auth.passkey.enabled` | Sign in and confirm sensitive operations with passkeys (WebAuthn); needs an https `server.baseUrl` with a host name | `true` |
+| `auth.passkey.rpId` | Domain passkeys belong to, empty for the host of `server.baseUrl`. Changing it makes existing passkeys unusable | `""` |
+| `auth.passkey.rpName` | Name shown by the browser | `CertVault` |
+| `auth.passkey.origins` | Comma separated web origins passkeys may be used on, empty for `server.baseUrl` | `""` |
 | `auth.cors.allowedOrigins` | Comma separated allowed CORS origins, empty disables CORS | `""` |
 | `auth.oauthSuccessRedirect` | Where the browser goes after a successful OIDC login | `/` |
 | `apiDocs.enabled`                           | Enable Swagger UI                                                     | `true`                     |

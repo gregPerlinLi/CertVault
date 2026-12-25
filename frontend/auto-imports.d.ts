@@ -223,6 +223,7 @@ declare global {
   const usePageMotion: typeof import('./src/composables/page-motion')['usePageMotion']
   const useParallax: typeof import('@vueuse/core')['useParallax']
   const useParentElement: typeof import('@vueuse/core')['useParentElement']
+  const usePasskeys: typeof import('./src/composables/passkey')['usePasskeys']
   const usePerformanceObserver: typeof import('@vueuse/core')['usePerformanceObserver']
   const usePermission: typeof import('@vueuse/core')['usePermission']
   const usePointer: typeof import('@vueuse/core')['usePointer']

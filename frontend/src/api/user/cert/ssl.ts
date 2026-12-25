@@ -4,6 +4,7 @@ import type {
   CertFilterParams,
   CertInfoDTO,
   CertOrderBy,
+  IdentityProof,
   PageParams,
   PageVO,
   ResponseCertDTO,
@@ -37,11 +38,10 @@ export const getSslCert = (params: GetSslCertParams) =>
     abort: params.abort
   });
 
-export interface GetSslPrivKeyParams extends BaseParams {
+export interface GetSslPrivKeyParams extends BaseParams, IdentityProof {
   uuid: string;
-  password: string;
 }
-export const getSslPrivKey = (params: GetSslCertParams) =>
+export const getSslPrivKey = (params: GetSslPrivKeyParams) =>
   callRestfulApi<string>({
     method: "POST",
     baseUrl: "/api/v1/user/cert/ssl/{uuid}/privkey",
@@ -134,10 +134,8 @@ export const revokeSslCert = (params: RevokeCertParams) =>
     abort: params.abort
   });
 
-export interface GetSslProfileParams extends BaseParams {
+export interface GetSslProfileParams extends BaseParams, IdentityProof {
   uuid: string;
-  /** Account password */
-  password: string;
   /** Protects the private key; asked for on the device */
   p12Password: string;
   /** Also install the issuing CAs */

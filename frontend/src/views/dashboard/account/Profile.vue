@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { IdentityProof } from "@api/types";
 import { updateProfile } from "@api/user/user";
 
 /* Services */
 const { t } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
+const { canConfirm, ensure } = usePasskeys();
 
 /* Stores */
 const {
@@ -34,9 +36,18 @@ const initials = computed(() =>
   (displayName.value ?? username.value ?? "?").trim().slice(0, 1).toUpperCase()
 );
 
+/** An account with only a passkey confirms its first password with it */
+const passkeyOnly = computed(
+  () => isPasswdInit.value === false && canConfirm.value
+);
+
+/* Hooks */
+onMounted(ensure);
+
 /* Action */
-const onSubmitNewPassword = async () => {
-  passwd.oldInvalid = isPasswdInit.value === true && passwd.old.length === 0;
+const onSubmitNewPassword = async (proof?: IdentityProof) => {
+  passwd.oldInvalid =
+    !proof && isPasswdInit.value === true && passwd.old.length === 0;
   passwd.newInvalid = passwd.new.length === 0;
   if (passwd.oldInvalid) {
     warn(t("profile.oldRequired"));
@@ -50,7 +61,12 @@ const onSubmitNewPassword = async () => {
   passwd.busy = true;
   const msg = info(t("profile.progress"));
   try {
-    await updateProfile({ oldPassword: passwd.old, newPassword: passwd.new });
+    await updateProfile({
+      newPassword: passwd.new,
+      ...(proof?.passkey
+        ? { passkey: proof.passkey }
+        : { oldPassword: passwd.old })
+    });
     passwd.old = "";
     passwd.new = "";
     isPasswdInit.value = true;
@@ -137,7 +153,7 @@ const onSubmitNewPassword = async () => {
           : t('profile.passwordHint')
       "
       :title="t('profile.passwordTitle')">
-      <form class="flex flex-col gap-3" @submit.prevent="onSubmitNewPassword">
+      <form class="flex flex-col gap-3" @submit.prevent="onSubmitNewPassword()">
         <!-- Lets password managers pair the credentials with this account -->
         <input
           autocomplete="username"
@@ -148,25 +164,6 @@ const onSubmitNewPassword = async () => {
           :value="username ?? ''"
           aria-hidden="true"
           readonly />
-        <Collapse class="-mt-3" :open="isPasswdInit !== false">
-          <div class="pt-3">
-            <Field
-              for="profile-old-passwd"
-              required
-              :label="t('profile.oldPassword')">
-              <Password
-                v-model="passwd.old"
-                input-class="w-full"
-                input-id="profile-old-passwd"
-                :disabled="passwd.busy"
-                :feedback="false"
-                :input-props="{ autocomplete: 'current-password' }"
-                :invalid="passwd.oldInvalid"
-                @focus="passwd.oldInvalid = false"
-                toggle-mask />
-            </Field>
-          </div>
-        </Collapse>
         <Field
           for="profile-new-passwd"
           required
@@ -181,7 +178,21 @@ const onSubmitNewPassword = async () => {
             @focus="passwd.newInvalid = false"
             toggle-mask />
         </Field>
+        <Collapse class="-mt-3" :open="isPasswdInit !== false || passkeyOnly">
+          <div class="pt-3">
+            <IdentityField
+              v-model="passwd.old"
+              input-id="profile-old-passwd"
+              :disabled="passwd.busy"
+              :invalid="passwd.oldInvalid"
+              :label="t('profile.oldPassword')"
+              :passkey-disabled="passwd.new.length === 0"
+              @focus="passwd.oldInvalid = false"
+              @passkey="onSubmitNewPassword" />
+          </div>
+        </Collapse>
         <SwapButton
+          v-if="!passkeyOnly"
           class="self-end"
           icon="pi pi-check"
           type="submit"
