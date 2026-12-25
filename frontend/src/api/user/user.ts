@@ -45,6 +45,8 @@ export interface UpdateProfileRequestParams extends BaseParams {
   email?: string;
   oldPassword?: string;
   newPassword?: string;
+  /** Instead of the old password */
+  passkey?: AuthenticationResponseJSON;
 }
 export const updateProfile = (params: UpdateProfileRequestParams = {}) =>
   callRestfulApi({

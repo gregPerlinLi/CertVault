@@ -70,7 +70,7 @@ This platform is ideal for organizations needing centralized certificate managem
 - 🔍 **Monitoring Integration**  
   Prometheus metrics for monitoring integration with Grafana
 - 🔑 **Security Enhancements**  
-  OIDC authentication, encrypted sensitive data storage, and granular API permissions
+  OIDC and passkey (WebAuthn) authentication, encrypted sensitive data storage, and granular API permissions
 - 🤖 **AI Clients (MCP)**  
   Look up, issue and renew certificates from Claude, Cursor or VS Code over MCP, signing in with OAuth; private keys never reach the AI
 
@@ -91,7 +91,7 @@ This platform is ideal for organizations needing centralized certificate managem
 ### 📦 Others
 - **Kubernetes** orchestration
 - **Prometheus** monitoring metrics
-- **Traditional/OIDC** authentication
+- **Traditional/OIDC/Passkey** authentication
 - **MySQL/PostgreSQL** database
 
 ## 🖋️ Quick Start

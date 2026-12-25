@@ -104,6 +104,7 @@ public class WebSecurityConfig {
                                 "/api/*/user/session/**", "/api/*/user/logout",
                                 // One-time private key links are for the person, never for the token that made them
                                 "/api/*/user/privkey-link/**",
+                                "/api/*/user/passkey", "/api/*/user/passkey/**",
                                 // Applications cannot authorize applications
                                 "/api/*/user/oauth/**", "/api/*/superadmin/oauth/**")
                             .hasAuthority(BearerTokenAuthenticationFilter.SESSION_AUTHORITY)

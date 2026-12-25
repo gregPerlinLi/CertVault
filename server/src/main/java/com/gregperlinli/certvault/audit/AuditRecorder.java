@@ -91,14 +91,15 @@ public class AuditRecorder {
     }
 
     /**
-     * Record a failed password login. The actor is unknown (only the account that was tried is kept);
+     * Record a failed login. The actor is unknown (only the account that was tried is kept);
      * the account owner, if any, is the subject. Repeated failures for the same account from the same IP
      * within the coalesce window are merged into one entry with a counter.
      *
      * @param account username or email that was tried
      * @param message reason
+     * @param method  password or passkey
      */
-    public void loginFailed(String account, String message) {
+    public void loginFailed(String account, String message, String method) {
         AuditEvent event;
         AuditLog entry;
         try {
@@ -108,7 +109,7 @@ public class AuditRecorder {
                     .target(AuditTargetType.USER, account, null)
                     .subject(uid)
                     .actor(new AuditEvent.Actor(null, account, null, null))
-                    .detail("method", "password");
+                    .detail("method", method);
             entry = build(event);
         } catch ( Exception e ) {
             log.error("Failed to build audit entry LOGIN_FAILED: {}", e.getMessage(), e);

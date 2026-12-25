@@ -58,6 +58,8 @@ export interface UpdateUsrInfoParams extends BaseParams {
   displayName?: string;
   email?: string;
   newPassword?: string;
+  /** Also remove every passkey of the user */
+  removePasskeys?: boolean;
 }
 export const updateUsrInfo = (params: UpdateUsrInfoParams) =>
   callRestfulApi({

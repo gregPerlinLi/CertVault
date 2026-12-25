@@ -6,7 +6,8 @@ import type {
   PageParams,
   PageVO,
   ResponseCaDTO,
-  RevocationReason
+  RevocationReason,
+  IdentityProof
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
@@ -20,9 +21,8 @@ export const getAllCaInfo = (
     abort: params.abort
   });
 
-export interface GetCaPrivKeyParams extends BaseParams {
+export interface GetCaPrivKeyParams extends BaseParams, IdentityProof {
   uuid: string;
-  password: string;
 }
 export const getCaPrivKey = (params: GetCaPrivKeyParams) =>
   callRestfulApi<string>({

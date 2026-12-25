@@ -12,6 +12,7 @@ import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.UserIdentityMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
 import com.gregperlinli.certvault.security.AuthSessionService;
+import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import com.gregperlinli.certvault.utils.*;
@@ -64,9 +65,19 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             if ( revokeApiTokens ) {
                 apiTokenService.revokeUserTokens(u.getId());
                 oauthGrantService.revokeUser(u.getId());
+                // A new account with this username gets the same row
+                passkeyService.removeAll(u.getId());
             }
         }
     }
+
+    @Resource
+    @Lazy
+    com.gregperlinli.certvault.security.PasskeyService passkeyService;
+
+    @Resource
+    @Lazy
+    com.gregperlinli.certvault.security.IdentityVerifier identityVerifier;
 
     private static final int BATCH_SIZE = 500;
 
@@ -200,7 +211,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user does not exist.");
         }
         if ( GenericUtils.ofNullable(updateUserProfileDTO.getOldPassword()) || GenericUtils.ofNullable(updateUserProfileDTO.getNewPassword()) ) {
-            if ( isSuperadmin || AuthUtils.matchesPassword(updateUserProfileDTO.getOldPassword(), user.getPassword()) || ( user.getPassword() == null || user.getPassword().isEmpty() ) ) {
+            IdentityProof proof = new IdentityProof(null, updateUserProfileDTO.getPasskey());
+            // An account that only has a passkey confirms its first password with it
+            boolean firstPassword = ( user.getPassword() == null || user.getPassword().isEmpty() )
+                    && ( passkeyService.rpId() == null || passkeyService.count(user.getId()) == 0 );
+            if ( !isSuperadmin && proof.usesPasskey() ) {
+                identityVerifier.verify(user, proof);
+                user.setPassword(AuthUtils.encryptPassword(updateUserProfileDTO.getNewPassword()));
+            } else if ( isSuperadmin || AuthUtils.matchesPassword(updateUserProfileDTO.getOldPassword(), user.getPassword()) || firstPassword ) {
                 user.setPassword(AuthUtils.encryptPassword(updateUserProfileDTO.getNewPassword()));
             } else {
                 throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The old password is incorrect.");
@@ -211,6 +229,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         }
         if ( GenericUtils.ofNullable(updateUserProfileDTO.getEmail()) ) {
             user.setEmail(updateUserProfileDTO.getEmail());
+        }
+        if ( isSuperadmin && Boolean.TRUE.equals(updateUserProfileDTO.getRemovePasskeys()) ) {
+            passkeyService.removeAll(user.getId());
         }
         user.setModifiedAt(LocalDateTime.now());
         return this.updateById(user);

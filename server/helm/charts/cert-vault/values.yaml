@@ -234,6 +234,10 @@ encrypt:
 ## @param auth.refreshToken.cookieName Name of the refresh token cookie
 ## @param auth.refreshToken.cookieSameSite SameSite attribute of the refresh token cookie (Strict, Lax, None)
 ## @param auth.session.retentionDays Days to keep records of ended login sessions, counted from sign-in (0 keeps them forever)
+## @param auth.passkey.enabled Let users sign in and confirm sensitive operations with passkeys (WebAuthn); needs server.baseUrl to be an https address with a host name
+## @param auth.passkey.rpId Domain passkeys belong to ("": the host of server.baseUrl). Changing it makes existing passkeys unusable
+## @param auth.passkey.rpName Name shown by the browser
+## @param auth.passkey.origins Comma separated web origins passkeys may be used on ("": server.baseUrl)
 ## @param auth.cors.allowedOrigins Comma separated allowed CORS origins (empty to disable CORS)
 ## @param auth.oauthSuccessRedirect Where the browser goes after a successful OIDC login
 ##
@@ -254,6 +258,11 @@ auth:
     cookieSameSite: "Strict"
   session:
     retentionDays: 90
+  passkey:
+    enabled: true
+    rpId: ""
+    rpName: "CertVault"
+    origins: ""
   cors:
     allowedOrigins: ""
   oauthSuccessRedirect: "/"

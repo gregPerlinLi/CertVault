@@ -39,6 +39,9 @@ public class SessionCleanupJob {
     RefreshTokenMapper refreshTokenMapper;
 
     @Resource
+    PasskeyService passkeyService;
+
+    @Resource
     AuthProperties authProperties;
 
     @Resource
@@ -56,6 +59,7 @@ public class SessionCleanupJob {
                 int ended = endExpired();
                 int tokens = refreshTokenMapper.delete(new QueryWrapper<RefreshToken>()
                         .lt("expires_at", LocalDateTime.now().minusDays(1)));
+                passkeyService.cleanup();
                 long records = purge();
                 if ( ended + tokens + records > 0 ) {
                     log.info("Session cleanup: {} sessions ended, {} refresh tokens and {} login records deleted",

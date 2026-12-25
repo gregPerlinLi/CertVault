@@ -229,6 +229,10 @@ make install
 | `PKI_PROFILE_IDENTIFIER` | Apple 描述文件标识前缀（默认取 `SERVER_BASE_URL` 主机名的反转） | `PKI_PROFILE_IDENTIFIER=cn.edu.gdut.nic.certvault` |
 | `PKI_POLICY_OIDS / PKI_CPS_URL` | SSL 证书的证书策略与 CPS 地址 | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
 | `AUTH_SESSION_RETENTION_DAYS` | 已结束的登录会话保留天数，0 为永久保留（默认 90） | `AUTH_SESSION_RETENTION_DAYS=180` |
+| `AUTH_PASSKEY_ENABLED` | 允许用户用通行密钥登录和确认敏感操作（默认 `true`） | `AUTH_PASSKEY_ENABLED=false` |
+| `AUTH_PASSKEY_RP_ID` | 通行密钥所属的域名。更改后，已有的通行密钥全部失效（默认 `SERVER_BASE_URL` 的域名） | `AUTH_PASSKEY_RP_ID=example.com` |
+| `AUTH_PASSKEY_RP_NAME` | 浏览器显示的名称（默认 `CertVault`） | `AUTH_PASSKEY_RP_NAME=CertVault` |
+| `AUTH_PASSKEY_ORIGINS` | 允许使用通行密钥的网站来源，逗号分隔（默认 `SERVER_BASE_URL`） | `AUTH_PASSKEY_ORIGINS=https://cv.example.com` |
 | `AUDIT_RETENTION_DAYS` | 审计日志保留天数，0 为永久保留（默认 180） | `AUDIT_RETENTION_DAYS=365` |
 | `AUDIT_STDOUT` | 同时以 JSON 行输出审计日志到标准输出（默认 true） | `AUDIT_STDOUT=false` |
 | `MCP_ENABLED` | 在 `/mcp` 为 AI 客户端提供 MCP 端点（默认 false，见 [MCP](MCP_CN.md)） | `MCP_ENABLED=true` |

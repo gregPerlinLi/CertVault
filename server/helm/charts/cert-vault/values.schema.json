@@ -599,6 +599,31 @@
             }
           }
         },
+        "passkey": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Let users sign in and confirm sensitive operations with passkeys (WebAuthn)"
+            },
+            "rpId": {
+              "type": "string",
+              "default": "",
+              "description": "Domain passkeys belong to, empty for the host of server.baseUrl"
+            },
+            "rpName": {
+              "type": "string",
+              "default": "CertVault",
+              "description": "Name shown by the browser"
+            },
+            "origins": {
+              "type": "string",
+              "default": "",
+              "description": "Comma separated web origins passkeys may be used on, empty for server.baseUrl"
+            }
+          }
+        },
         "cors": {
           "type": "object",
           "properties": {

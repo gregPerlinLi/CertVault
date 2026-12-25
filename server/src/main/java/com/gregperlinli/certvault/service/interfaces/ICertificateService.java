@@ -57,12 +57,12 @@ public interface ICertificateService extends IService<Certificate> {
      * Get SSL Certificate Private Key
      *
      * @param uuid              Certificate UUID
-     * @param confirmPassword   Confirm password
+     * @param proof             password or passkey of the user
      * @param owner             Owner of the Certificate
      * @return {@link String} BASE64 SSL Certificate Private Key
      * @throws Exception Decryption error
      */
-    String getCertificatePrivkey(String uuid, String confirmPassword, String owner) throws Exception;
+    String getCertificatePrivkey(String uuid, com.gregperlinli.certvault.security.IdentityProof proof, String owner) throws Exception;
 
     /**
      * Get the private key of an SSL certificate without the password check, for callers that verified the user

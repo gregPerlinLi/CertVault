@@ -10,6 +10,7 @@ import com.gregperlinli.certvault.certificate.CertConverter;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
+import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.security.SecurityUtils;
 import com.gregperlinli.certvault.service.interfaces.*;
 import io.swagger.v3.oas.annotations.Operation;
@@ -468,12 +469,13 @@ public class UserController {
     @DoesNotExistApiResponse
     @SuccessApiResponse
     @NoDataApiResponse
-    @Audited(value = AuditAction.SSL_PRIVKEY_EXPORT, type = AuditTargetType.SSL, target = "#uuid", required = true)
+    @Audited(value = AuditAction.SSL_PRIVKEY_EXPORT, type = AuditTargetType.SSL, target = "#uuid", required = true,
+            detail = "confirm=T(com.gregperlinli.certvault.security.IdentityProof).method(#confirmPassword.get('passkey'))")
     @PostMapping(value = "/cert/ssl/{uuid}/privkey")
     public ResultVO<String> getCertificatePrivkey(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                       @PathVariable("uuid") String uuid,
                                                   @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                                                          description = "Confirm password",
+                                                          description = "Account password, or the answer of a passkey as `passkey`",
                                                           content = @Content(
                                                                   examples = {@ExampleObject(value =
                                                                           """
@@ -487,7 +489,7 @@ public class UserController {
                                                       @RequestBody JsonNode confirmPassword,
                                                   HttpServletRequest request) throws Exception {
         String result = certificateService.getCertificatePrivkey(uuid,
-                confirmPassword.path("password").asString(),
+                IdentityProof.of(confirmPassword),
                 SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
@@ -512,12 +514,13 @@ public class UserController {
     @DoesNotExistApiResponse
     @SuccessApiResponse
     @Audited(value = AuditAction.SSL_PRIVKEY_EXPORT, type = AuditTargetType.SSL, target = "#uuid", required = true,
-            detail = {"format='mobileconfig'", "includeChain=#body.get('includeChain')"})
+            detail = {"format='mobileconfig'", "includeChain=#body.get('includeChain')",
+                    "confirm=T(com.gregperlinli.certvault.security.IdentityProof).method(#body.get('passkey'))"})
     @PostMapping(value = "/cert/ssl/{uuid}/mobileconfig")
     public ResultVO<String> getCertificateProfile(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                       @PathVariable("uuid") String uuid,
                                                   @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                                                          description = "Account password and private key protection",
+                                                          description = "Account password (or the answer of a passkey as `passkey`) and private key protection",
                                                           content = @Content(
                                                                   examples = {@ExampleObject(value =
                                                                           """
@@ -532,7 +535,7 @@ public class UserController {
                                                   )
                                                       @RequestBody JsonNode body) throws Exception {
         byte[] profile = mobileConfigService.identityProfile(uuid,
-                body.path("password").asString(),
+                IdentityProof.of(body),
                 SecurityUtils.currentUsername(),
                 body.path("p12Password").asString(),
                 body.path("includeChain").asBoolean(true));

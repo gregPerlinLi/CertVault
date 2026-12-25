@@ -1,6 +1,6 @@
 <script setup lang="ts">
 // Cross-sign two CAs, or ask the owner of the one that is not the user's
-import type { CaRefDTO, CrossPreviewDTO } from "@api/types";
+import type { CaRefDTO, CrossPreviewDTO, IdentityProof } from "@api/types";
 import { previewCross, requestCross, signCross } from "@api/admin/cert/cross";
 
 /* Models */
@@ -83,7 +83,9 @@ const check = async () => {
 const swap = () => {
   [subject.value, issuer.value] = [issuer.value, subject.value];
 };
-const onSubmit = async () => {
+const onSubmit = async (
+  proof: IdentityProof = { password: password.value }
+) => {
   if (!spec.value || !preview.value) {
     return;
   }
@@ -94,7 +96,7 @@ const onSubmit = async () => {
       await requestCross({ ...params, note: note.value || undefined });
       success(t("cross.requested", { name: preview.value.approver ?? "" }));
     } else {
-      await signCross({ ...params, password: password.value });
+      await signCross({ ...params, ...proof });
       success(t("cross.signed"));
     }
     emits("success");
@@ -132,7 +134,7 @@ watch(visible, (open) => {
     <form
       :id="`${uid}-form`"
       class="flex flex-col gap-4"
-      @submit.prevent="onSubmit">
+      @submit.prevent="onSubmit()">
       <Field
         :for="`${uid}-issuer`"
         :hint="t('cross.issuerHint')"
@@ -230,20 +232,12 @@ watch(visible, (open) => {
                 rows="2"
                 auto-resize />
             </Field>
-            <Field
+            <IdentityField
               v-else
-              :for="`${uid}-password`"
-              :label="t('exportDlg.password')"
-              required>
-              <Password
-                v-model="password"
-                input-class="w-full"
-                :feedback="false"
-                :input-id="`${uid}-password`"
-                :input-props="{ autocomplete: 'current-password' }"
-                fluid
-                toggle-mask />
-            </Field>
+              v-model="password"
+              :disabled="busy"
+              :input-id="`${uid}-password`"
+              @passkey="onSubmit" />
           </div>
         </Transition>
       </Collapse>

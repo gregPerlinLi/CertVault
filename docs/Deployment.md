@@ -227,6 +227,10 @@ make install
 | `PKI_PROFILE_IDENTIFIER` | Reverse-DNS prefix of Apple configuration profiles (default: reversed host of `SERVER_BASE_URL`) | `PKI_PROFILE_IDENTIFIER=cn.edu.gdut.nic.certvault` |
 | `PKI_POLICY_OIDS / PKI_CPS_URL` | Certificate policies and CPS URL of SSL certificates | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
 | `AUTH_SESSION_RETENTION_DAYS` | Days to keep records of ended login sessions, 0 keeps them forever (default 90) | `AUTH_SESSION_RETENTION_DAYS=180` |
+| `AUTH_PASSKEY_ENABLED` | Let users sign in and confirm sensitive operations with passkeys (default `true`) | `AUTH_PASSKEY_ENABLED=false` |
+| `AUTH_PASSKEY_RP_ID` | Domain passkeys belong to. Changing it makes all existing passkeys unusable (default: host of `SERVER_BASE_URL`) | `AUTH_PASSKEY_RP_ID=example.com` |
+| `AUTH_PASSKEY_RP_NAME` | Name shown by the browser (default `CertVault`) | `AUTH_PASSKEY_RP_NAME=CertVault` |
+| `AUTH_PASSKEY_ORIGINS` | Comma separated web origins passkeys may be used on (default `SERVER_BASE_URL`) | `AUTH_PASSKEY_ORIGINS=https://cv.example.com` |
 | `AUDIT_RETENTION_DAYS` | Days to keep audit entries, 0 keeps them forever (default 180) | `AUDIT_RETENTION_DAYS=365` |
 | `AUDIT_STDOUT` | Print audit entries to stdout as JSON lines (default true) | `AUDIT_STDOUT=false` |
 | `MCP_ENABLED` | Serve the MCP endpoint `/mcp` for AI clients (default false, see [MCP](MCP.md)) | `MCP_ENABLED=true` |

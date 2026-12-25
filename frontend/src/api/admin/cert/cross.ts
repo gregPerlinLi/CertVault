@@ -7,7 +7,8 @@ import type {
   CrossPreviewDTO,
   CrossRequestDTO,
   PageVO,
-  RevocationReason
+  RevocationReason,
+  IdentityProof
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
@@ -48,9 +49,7 @@ export const previewCross = (params: BaseParams & CrossSpec) =>
     abort: params.abort
   });
 
-export const signCross = (
-  params: BaseParams & CrossSpec & { password: string }
-) =>
+export const signCross = (params: BaseParams & CrossSpec & IdentityProof) =>
   callRestfulApi<CaCertInfoDTO>({
     method: "POST",
     baseUrl: `${BASE}/cross`,
@@ -98,13 +97,13 @@ export const decideCrossRequest = (
   });
 
 export const signCrossRequest = (
-  params: BaseParams & { uuid: string; password: string }
+  params: BaseParams & IdentityProof & { uuid: string }
 ) =>
   callRestfulApi<CaCertInfoDTO>({
     method: "POST",
     baseUrl: `${BASE}/cross/request/{uuid}/sign`,
     pathNames: { uuid: params.uuid },
-    payload: { password: params.password },
+    payload: { password: params.password, passkey: params.passkey },
     abort: params.abort
   });
 

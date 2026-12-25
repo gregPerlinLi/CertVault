@@ -15,13 +15,13 @@ import com.gregperlinli.certvault.domain.entities.CaCrossRequest;
 import com.gregperlinli.certvault.domain.entities.Certificate;
 import com.gregperlinli.certvault.domain.entities.Revocation;
 import com.gregperlinli.certvault.domain.entities.User;
-import com.gregperlinli.certvault.domain.exception.LoginException;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.CaCrossRequestMapper;
 import com.gregperlinli.certvault.mapper.CaMapper;
 import com.gregperlinli.certvault.mapper.CertificateMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
-import com.gregperlinli.certvault.utils.AuthUtils;
+import com.gregperlinli.certvault.security.IdentityProof;
+import com.gregperlinli.certvault.security.IdentityVerifier;
 import com.gregperlinli.certvault.utils.CertUtils;
 import com.gregperlinli.certvault.utils.EncryptAndDecryptUtils;
 import com.gregperlinli.certvault.utils.QueryUtils;
@@ -74,10 +74,13 @@ public class CrossSignService {
     private final CaPathFinder paths;
     private final RevocationService revocations;
     private final PkiExtensions pkiExtensions;
+    private final IdentityVerifier identityVerifier;
 
     public CrossSignService(CaMapper caMapper, UserMapper userMapper, CertificateMapper sslMapper,
                             CaCrossRequestMapper requestMapper, CaCertificateService certificates, CaPathFinder paths,
-                            RevocationService revocations, PkiExtensions pkiExtensions) {
+                            RevocationService revocations, PkiExtensions pkiExtensions,
+                            IdentityVerifier identityVerifier) {
+        this.identityVerifier = identityVerifier;
         this.caMapper = caMapper;
         this.userMapper = userMapper;
         this.sslMapper = sslMapper;
@@ -164,8 +167,8 @@ public class CrossSignService {
     }
 
     @Transactional(rollbackFor = Exception.class)
-    public CertInfo sign(String username, Spec spec, String password) throws Exception {
-        User user = authenticate(username, password);
+    public CertInfo sign(String username, Spec spec, IdentityProof proof) throws Exception {
+        User user = authenticate(username, proof);
         Plan plan = plan(spec, true);
         if ( other(user, plan.subject, plan.issuer) != null ) {
             throw forbidden("One of the CAs is not yours. Ask its owner for approval first.");
@@ -370,8 +373,8 @@ public class CrossSignService {
 
     /** Sign what was approved */
     @Transactional(rollbackFor = Exception.class)
-    public CertInfo signApproved(String username, String uuid, String password) throws Exception {
-        User user = authenticate(username, password);
+    public CertInfo signApproved(String username, String uuid, IdentityProof proof) throws Exception {
+        User user = authenticate(username, proof);
         CaCrossRequest r = open(uuid);
         if ( !Objects.equals(r.getRequestedBy(), user.getId()) ) {
             throw forbidden("The request is not yours.");
@@ -558,11 +561,9 @@ public class CrossSignService {
         return owns(user, subject) ? issuer : subject;
     }
 
-    private User authenticate(String username, String password) {
+    private User authenticate(String username, IdentityProof proof) {
         User user = user(username);
-        if ( !AuthUtils.matchesPassword(password, user.getPassword()) ) {
-            throw new LoginException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "Password validation failed.");
-        }
+        identityVerifier.verify(user, proof);
         return user;
     }
 

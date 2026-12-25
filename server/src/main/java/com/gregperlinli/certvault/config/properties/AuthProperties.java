@@ -27,6 +27,8 @@ public class AuthProperties {
 
     private Session session = new Session();
 
+    private Passkey passkey = new Passkey();
+
     private Cors cors = new Cors();
 
     /**
@@ -97,6 +99,29 @@ public class AuthProperties {
          * Cron expression of the cleanup of expired sessions
          */
         private String cleanupCron = "0 45 * * * *";
+    }
+
+    @Data
+    public static class Passkey {
+        /**
+         * Let users sign in and confirm sensitive operations with passkeys (WebAuthn)
+         */
+        private boolean enabled = true;
+
+        /**
+         * Domain passkeys belong to, default: the host of the first origin. Changing it makes all passkeys unusable.
+         */
+        private String rpId = "";
+
+        /**
+         * Name shown by the browser
+         */
+        private String rpName = "CertVault";
+
+        /**
+         * Web origins passkeys may be used on, default: SERVER_BASE_URL
+         */
+        private List<String> origins = new ArrayList<>();
     }
 
     @Data
