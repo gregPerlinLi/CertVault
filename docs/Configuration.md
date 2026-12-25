@@ -143,7 +143,7 @@ Edits and rotations are audited as `TOKEN_UPDATE` and `TOKEN_ROTATE`.
 
 #### Passkeys
 
-Users add passkeys on the **Security** page. A passkey signs them in without a password, and replaces the account password when exporting private keys, cross-signing CAs or changing the password. Fingerprints and faces stay on the device; the server only stores a public key.
+Users add passkeys on the **Profile** page. A passkey signs them in without a password, and replaces the account password when exporting private keys, cross-signing CAs or changing the password. Fingerprints and faces stay on the device; the server only stores a public key.
 
 - Browsers only allow passkeys on `https` addresses with a host name (`http://localhost` works for development). With an IP address or plain `http`, they are turned off and the log says why.
 - Passkeys belong to a domain. If `SERVER_BASE_URL` moves to another domain, users have to add new ones, so make sure they can still sign in with a password or OIDC. To use subdomains later, set `AUTH_PASSKEY_RP_ID` to the parent domain from the start.

@@ -24,14 +24,6 @@ onMounted(() => {
   <div class="flex flex-col gap-4">
     <Island
       class="rise"
-      :description="t('passkey.desc')"
-      :title="t('passkey.title')">
-      <PasskeyList />
-    </Island>
-
-    <Island
-      class="rise"
-      style="--i: 1"
       :description="t('security.onlineDesc')"
       :padded="false"
       :title="t('security.onlineTitle')">
@@ -60,7 +52,7 @@ onMounted(() => {
 
     <Island
       class="rise"
-      style="--i: 2"
+      style="--i: 1"
       :description="t('security.offlineDesc')"
       :padded="false"
       :title="t('security.offlineTitle')">
@@ -81,7 +73,7 @@ onMounted(() => {
 
     <Island
       class="rise"
-      style="--i: 3"
+      style="--i: 2"
       :description="t('security.activityDesc')"
       :padded="false"
       :title="t('security.activityTitle')">
