@@ -61,6 +61,8 @@ declare module 'vue' {
     OAuthOutcome: typeof import('./src/components/oauth/OAuthOutcome.vue')['default']
     OAuthShell: typeof import('./src/components/oauth/OAuthShell.vue')['default']
     OfflineSessTbl: typeof import('./src/components/table/OfflineSessTbl.vue')['default']
+    OidcProviderDlg: typeof import('./src/components/settings/OidcProviderDlg.vue')['default']
+    OidcProviderList: typeof import('./src/components/settings/OidcProviderList.vue')['default']
     OnlineSessTbl: typeof import('./src/components/table/OnlineSessTbl.vue')['default']
     OperationButton: typeof import('./src/components/button/OperationButton.vue')['default']
     Paginator: typeof import('primevue/paginator')['default']

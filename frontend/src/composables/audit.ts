@@ -86,7 +86,7 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "OAUTH_REUSE"
   ],
   AUDIT: ["AUDIT_EXPORT"],
-  SYSTEM: ["SETTINGS_UPDATE"]
+  SYSTEM: ["SETTINGS_UPDATE", "OIDC_PROVIDER_SAVE", "OIDC_PROVIDER_DELETE"]
 };
 
 /** Labels and tones shared by the audit views */

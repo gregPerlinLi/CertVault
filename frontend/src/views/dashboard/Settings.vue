@@ -98,6 +98,12 @@ onBeforeRouteLeave(
     </div>
     <template v-else>
       <Island
+        class="rise"
+        :description="t('oidc.desc')"
+        :title="t('oidc.title')">
+        <OidcProviderList />
+      </Island>
+      <Island
         v-for="(group, i) in GROUPS"
         :key="group"
         class="rise"

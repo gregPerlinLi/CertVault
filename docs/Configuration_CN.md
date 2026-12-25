@@ -12,7 +12,8 @@
 
 - 在网页中设置的值优先于环境变量和 Helm 配置。之后再改环境变量不会生效，除非先在该页面恢复为环境变量的值。
 - 可在网页修改：会话有效期与历史（`auth.jwt.access-token-ttl`、`auth.refresh-token.ttl`、`auth.session.retention-days`）、`auth.passkey.*`、`audit.retention-days`、`audit.stdout`、`pki.*`、MCP 的频率限制与链接有效期，以及 OAuth 的有效期、DCR 和 CIMD 设置。
-- 其余配置只在启动时读取，仍需通过环境变量修改：数据库、密钥、`SERVER_BASE_URL`、OIDC、CORS、Cookie，以及 `MCP_ENABLED` / `OAUTH_SERVER_ENABLED`。
+- 第三方登录（OIDC / OAuth2）也在该页面管理：可添加、修改、停用和删除提供商，并从签发者地址自动读取端点。修改来自环境变量或 Helm 的提供商后，以网页中的配置为准，可随时恢复。`ENABLE_OIDC=false` 只停用环境变量中的提供商。客户端密钥用 `encrypt.rsa.key` 加密保存，不会再显示。
+- 其余配置只在启动时读取，仍需通过环境变量修改：数据库、密钥、`SERVER_BASE_URL`、CORS、Cookie，以及 `MCP_ENABLED` / `OAUTH_SERVER_ENABLED`。
 - 如果某项设置导致无法登录，可从 `system_setting` 表中删除对应的行，约 10 秒内恢复为环境变量的值。
 
 ## 一、基础配置
