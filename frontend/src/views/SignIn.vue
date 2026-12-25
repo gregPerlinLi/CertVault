@@ -232,7 +232,8 @@ const trySignIn = async (ev: Event) => {
             variant="outlined"
             :disabled="busy || passkeyBusy"
             @click="oidcLogin(item.provider)">
-            <img class="h-5" alt="" :src="item.logo" />
+            <img v-if="item.logo" class="h-5" alt="" :src="item.logo" />
+            <i v-else class="pi pi-sign-in" aria-hidden="true"></i>
             <span>{{
               t("auth.continueWith", { name: item.displayName })
             }}</span>

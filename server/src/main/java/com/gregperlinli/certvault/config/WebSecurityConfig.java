@@ -1,7 +1,6 @@
 package com.gregperlinli.certvault.config;
 
 import com.gregperlinli.certvault.config.properties.AuthProperties;
-import com.gregperlinli.certvault.config.properties.OidcProperties;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
 import com.gregperlinli.certvault.security.AccessTokenService;
@@ -9,6 +8,7 @@ import com.gregperlinli.certvault.security.BearerTokenAuthenticationFilter;
 import com.gregperlinli.certvault.security.CookieAuthorizationRequestRepository;
 import com.gregperlinli.certvault.security.DefaultUserNameAttributes;
 import com.gregperlinli.certvault.security.OAuth2LoginHandlers;
+import com.gregperlinli.certvault.security.OidcProviderService;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -65,7 +65,7 @@ public class WebSecurityConfig {
                                                    AccessTokenService accessTokenService,
                                                    IApiTokenService apiTokenService,
                                                    OAuth2LoginHandlers oauth2LoginHandlers,
-                                                   OidcProperties oidcProperties,
+                                                   OidcProviderService oidcProviderService,
                                                    AuthProperties authProperties,
                                                    com.gregperlinli.certvault.config.properties.McpProperties mcpProperties,
                                                    com.gregperlinli.certvault.mcp.McpRateLimiter mcpRateLimiter,
@@ -77,7 +77,6 @@ public class WebSecurityConfig {
                 com.gregperlinli.certvault.mcp.McpEndpointFilter.matches(request)
                         ? oauthResources.mcpChallenge("invalid_token") : "Bearer");
         AccessDeniedHandler accessDeniedHandler = WebSecurityConfig::writeForbidden;
-        boolean oidcEnabled = oidcProperties.isEnabled();
 
         List<String> origins = authProperties.getCors().getAllowedOrigins();
         if ( origins == null || origins.isEmpty() ) {
@@ -97,7 +96,7 @@ public class WebSecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/pki/**").permitAll()
                         .requestMatchers("/oauth2/**", "/api/v1/auth/oauth/callback/**")
                             .access((authentication, context) ->
-                                    new org.springframework.security.authorization.AuthorizationDecision(oidcEnabled))
+                                    new org.springframework.security.authorization.AuthorizationDecision(oidcProviderService.available()))
                         // Managing credentials and sessions requires an interactive login, not an API token
                         .requestMatchers("/api/*/user/token/**", "/api/*/user/token",
                                 "/api/*/superadmin/token/**", "/api/*/superadmin/token",
@@ -106,6 +105,7 @@ public class WebSecurityConfig {
                                 "/api/*/user/privkey-link/**",
                                 "/api/*/user/passkey", "/api/*/user/passkey/**",
                                 "/api/*/superadmin/settings",
+                                "/api/*/superadmin/oidc", "/api/*/superadmin/oidc/**",
                                 // Applications cannot authorize applications
                                 "/api/*/user/oauth/**", "/api/*/superadmin/oauth/**")
                             .hasAuthority(BearerTokenAuthenticationFilter.SESSION_AUTHORITY)

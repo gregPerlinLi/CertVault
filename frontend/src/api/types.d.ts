@@ -313,6 +313,52 @@ export interface SystemSettingDTO {
   updatedAt?: string | null;
 }
 
+/** Values of a sign-in provider that can be edited */
+export interface OidcProviderDraft {
+  name: string;
+  /** https address or data URL */
+  logo: string;
+  enabled: boolean;
+  clientId: string;
+  /** Left out to keep the current one */
+  clientSecret?: string;
+  /** Comma separated */
+  scopes: string;
+  authMethod: string;
+  issuer: string;
+  authorizationUri: string;
+  tokenUri: string;
+  userInfoUri: string;
+  jwkSetUri: string;
+  userNameAttribute: string;
+}
+
+export interface OidcProviderSettingDTO extends Omit<
+  OidcProviderDraft,
+  "clientSecret"
+> {
+  id: string;
+  /** REPLACED: configured in the environment, but changed here */
+  source: "ENVIRONMENT" | "WEB" | "REPLACED";
+  hasSecret: boolean;
+  /** To be registered at the provider */
+  redirectUri: string;
+  /** Why it cannot be used although it is enabled */
+  problem?: string | null;
+  linkedUsers: number;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+}
+
+export interface OidcDiscoveryDTO {
+  issuer: string;
+  authorizationUri: string;
+  tokenUri: string;
+  userInfoUri: string;
+  jwkSetUri: string;
+  authMethod: string;
+}
+
 export type AuditCategory =
   "AUTH" | "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "AUDIT" | "SYSTEM";
 export type AuditRisk = "NORMAL" | "SENSITIVE" | "HIGH";
@@ -370,7 +416,9 @@ export type AuditAction =
   | "OAUTH_REVOKE"
   | "OAUTH_REUSE"
   | "AUDIT_EXPORT"
-  | "SETTINGS_UPDATE";
+  | "SETTINGS_UPDATE"
+  | "OIDC_PROVIDER_SAVE"
+  | "OIDC_PROVIDER_DELETE";
 
 export interface AuditLogDTO {
   uuid: string;

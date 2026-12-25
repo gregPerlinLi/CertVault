@@ -954,7 +954,7 @@ const zh: typeof en = {
     intro:
       "这里的修改保存后立即生效，不需要重启，并优先于环境变量和 Helm 配置。",
     envOnly:
-      "数据库、密钥、服务器地址、OIDC、跨域来源、登录 Cookie，以及 MCP 和 OAuth 服务的开关只在启动时读取，仍需通过环境变量或 Helm 修改。",
+      "数据库、密钥、服务器地址、跨域来源、登录 Cookie，以及 MCP 和 OAuth 服务的开关只在启动时读取，仍需通过环境变量或 Helm 修改。",
     loadFailed: "无法加载系统设置",
     unsaved: "未保存",
     setHere: "已在网页修改",
@@ -1089,6 +1089,70 @@ const zh: typeof en = {
         desc: "多个用逗号分隔，子域名写作 *.example.com；留空则允许任何公网主机。"
       }
     }
+  },
+  oidc: {
+    title: "第三方登录（OIDC / OAuth2）",
+    desc: "登录页上的第三方登录方式。保存后立即生效，不需要重启。",
+    empty: "还没有第三方登录提供商。",
+    loadFailed: "无法加载第三方登录配置",
+    on: "已启用",
+    off: "已停用",
+    broken: "不可用",
+    replaced: "已覆盖环境变量",
+    linked: "{n} 个关联账户",
+    add: "添加提供商",
+    addSubtitle: "例如 Keycloak、Authentik 或 GitHub",
+    edit: "编辑提供商",
+    envNote:
+      "它来自环境变量或 Helm。保存后将以这里的配置为准，之后可以随时恢复。",
+    secDisplay: "登录按钮",
+    secClient: "客户端",
+    secEndpoints: "端点",
+    name: "显示名称",
+    namePlaceholder: "例如 校园统一认证",
+    id: "标识",
+    idHint: "用于回调地址，添加后不能修改。",
+    idInvalid: "只能使用小写字母、数字、- 和 _，并以字母或数字开头",
+    logo: "图标",
+    logoHint: "填写 https 地址，或上传不超过 40 KB 的图片。",
+    logoUpload: "上传",
+    logoUploaded: "已上传的图片",
+    logoRemove: "移除图标",
+    logoTooLarge: "图片不能超过 40 KB",
+    redirect: "回调地址，请在提供商处登记",
+    clientId: "客户端 ID",
+    clientSecret: "客户端密钥",
+    secretKept: "保持不变",
+    secretHint: "留空则沿用现有密钥。",
+    scopes: "授权范围",
+    scopesHint: "用逗号分隔。包含 openid 时按 OIDC 登录，否则按 OAuth2。",
+    authMethod: "客户端认证方式",
+    issuer: "签发者地址",
+    issuerHint: "支持 OIDC 时，填写后可自动读取下面的端点。",
+    discover: "自动读取",
+    discovered: "已读取端点，请核对后保存",
+    discoverFailed: "读取失败",
+    authorizationUri: "授权端点",
+    tokenUri: "令牌端点",
+    userInfoUri: "用户信息端点",
+    jwkSetUri: "公钥地址（JWKS）",
+    attribute: "用户标识字段",
+    attributeHint: "一般留空即可。",
+    enabled: "启用",
+    enabledHint: "停用后，登录页不再显示此方式。",
+    trust:
+      "只添加你信任的提供商：它提供的已验证邮箱与现有账户相同时，会直接登录该账户。",
+    saved: "第三方登录配置已生效",
+    saveFailed: "未保存",
+    delete: "删除提供商",
+    deleteMessage:
+      "将不能再用它登录，{n} 个账户与它的关联也会清除。账户本身会保留，没有密码或通行密钥的用户需要由管理员重置密码。",
+    deleted: "提供商已删除",
+    deleteFailed: "操作失败",
+    restore: "恢复为环境变量的配置",
+    restoreAction: "恢复",
+    restoreMessage: "这里的修改会被丢弃，重新使用环境变量或 Helm 中的配置。",
+    restored: "已恢复为环境变量的配置"
   },
   integrations: {
     tokensTitle: "API 令牌",
@@ -1660,7 +1724,9 @@ const zh: typeof en = {
       OAUTH_REVOKE: "撤销应用授权",
       OAUTH_REUSE: "检测到 OAuth 凭据重复使用",
       AUDIT_EXPORT: "导出审计日志",
-      SETTINGS_UPDATE: "修改系统设置"
+      SETTINGS_UPDATE: "修改系统设置",
+      OIDC_PROVIDER_SAVE: "保存第三方登录提供商",
+      OIDC_PROVIDER_DELETE: "删除或恢复第三方登录提供商"
     }
   }
 };

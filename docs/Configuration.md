@@ -12,7 +12,8 @@ Superadmins can change many of these settings under **System settings**, after c
 
 - A value set in the web UI takes precedence over the environment variable and the Helm value. Changing the variable then has no effect until the setting is reset on that page.
 - Available there: session lifetimes and history (`auth.jwt.access-token-ttl`, `auth.refresh-token.ttl`, `auth.session.retention-days`), `auth.passkey.*`, `audit.retention-days`, `audit.stdout`, `pki.*`, the MCP limits and link lifetime, and the OAuth lifetimes, DCR and CIMD settings.
-- Everything else is read at startup and stays in the environment: database, keys, `SERVER_BASE_URL`, OIDC, CORS, cookies, and `MCP_ENABLED` / `OAUTH_SERVER_ENABLED`.
+- Sign-in providers (OIDC / OAuth2) are managed on the same page: add, change, disable and delete them, or read the endpoints from an issuer. Changing a provider from the environment or Helm replaces it until you go back. `ENABLE_OIDC=false` only turns off those of the environment. Client secrets are encrypted with `encrypt.rsa.key` and never shown again.
+- Everything else is read at startup and stays in the environment: database, keys, `SERVER_BASE_URL`, CORS, cookies, and `MCP_ENABLED` / `OAUTH_SERVER_ENABLED`.
 - If a setting locks everyone out, delete its row from the `system_setting` table; the environment value is back within about 10 seconds.
 
 ## 1. Basic Configuration

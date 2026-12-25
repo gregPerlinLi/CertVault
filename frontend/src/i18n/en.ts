@@ -978,7 +978,7 @@ const en = {
     intro:
       "Changes apply as soon as they are saved, without a restart, and take precedence over environment variables and Helm values.",
     envOnly:
-      "The database, keys, server address, OIDC, CORS origins, sign-in cookie, and whether MCP and the OAuth server run are only read at startup. Change them through environment variables or Helm.",
+      "The database, keys, server address, CORS origins, sign-in cookie, and whether MCP and the OAuth server run are only read at startup. Change them through environment variables or Helm.",
     loadFailed: "Could not load the system settings",
     unsaved: "Not saved",
     setHere: "Set here",
@@ -1119,6 +1119,72 @@ const en = {
         desc: "Separated by commas, *.example.com for subdomains; empty for any public host."
       }
     }
+  },
+  oidc: {
+    title: "Sign-in providers (OIDC / OAuth2)",
+    desc: "Other ways to sign in, shown on the sign-in page. Changes apply as soon as they are saved.",
+    empty: "No sign-in providers yet.",
+    loadFailed: "Could not load the sign-in providers",
+    on: "Enabled",
+    off: "Disabled",
+    broken: "Not usable",
+    replaced: "Replaces environment",
+    linked: "Linked accounts: {n}",
+    add: "Add provider",
+    addSubtitle: "E.g. Keycloak, Authentik or GitHub",
+    edit: "Edit provider",
+    envNote:
+      "This one comes from environment variables or Helm. Once saved, the values here are used instead; you can go back at any time.",
+    secDisplay: "Sign-in button",
+    secClient: "Client",
+    secEndpoints: "Endpoints",
+    name: "Display name",
+    namePlaceholder: "e.g. Campus login",
+    id: "Identifier",
+    idHint: "Part of the redirect address, cannot be changed later.",
+    idInvalid:
+      "Lower case letters, digits, - and _ only, starting with a letter or digit",
+    logo: "Logo",
+    logoHint: "An https address, or upload an image of up to 40 KB.",
+    logoUpload: "Upload",
+    logoUploaded: "Uploaded image",
+    logoRemove: "Remove logo",
+    logoTooLarge: "The image must not be larger than 40 KB",
+    redirect: "Redirect address, to be registered at the provider",
+    clientId: "Client ID",
+    clientSecret: "Client secret",
+    secretKept: "Unchanged",
+    secretHint: "Leave empty to keep the current one.",
+    scopes: "Scopes",
+    scopesHint: "Separated by commas. OIDC with openid, else plain OAuth2.",
+    authMethod: "Client authentication",
+    issuer: "Issuer",
+    issuerHint: "For OIDC providers, the endpoints below can be read from it.",
+    discover: "Read endpoints",
+    discovered: "Endpoints read. Check them, then save.",
+    discoverFailed: "Could not read the endpoints",
+    authorizationUri: "Authorization endpoint",
+    tokenUri: "Token endpoint",
+    userInfoUri: "User info endpoint",
+    jwkSetUri: "Key set address (JWKS)",
+    attribute: "User identifier field",
+    attributeHint: "Usually left empty.",
+    enabled: "Enabled",
+    enabledHint: "While disabled, the sign-in page does not offer it.",
+    trust:
+      "Only add providers you trust: a verified email address from it that matches an existing account signs in to that account.",
+    saved: "Sign-in provider applied",
+    saveFailed: "Not saved",
+    delete: "Delete provider",
+    deleteMessage:
+      "Nobody can sign in with it any more, and its links to accounts are removed ({n}). The accounts stay; users without a password or passkey need an administrator to reset their password.",
+    deleted: "Provider deleted",
+    deleteFailed: "That did not work",
+    restore: "Go back to the environment",
+    restoreAction: "Go back",
+    restoreMessage:
+      "The changes made here are dropped, and the configuration from environment variables or Helm is used again.",
+    restored: "Using the environment configuration again"
   },
   integrations: {
     tokensTitle: "API tokens",
@@ -1720,7 +1786,9 @@ const en = {
       OAUTH_REVOKE: "Revoked an application",
       OAUTH_REUSE: "OAuth credential used twice",
       AUDIT_EXPORT: "Exported audit log",
-      SETTINGS_UPDATE: "Changed system settings"
+      SETTINGS_UPDATE: "Changed system settings",
+      OIDC_PROVIDER_SAVE: "Saved a sign-in provider",
+      OIDC_PROVIDER_DELETE: "Deleted or restored a sign-in provider"
     }
   }
 };

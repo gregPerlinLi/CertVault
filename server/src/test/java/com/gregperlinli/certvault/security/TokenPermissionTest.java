@@ -27,7 +27,7 @@ class TokenPermissionTest {
 
     /** Reachable only with an interactive login, never with an API token (see WebSecurityConfig) */
     private static final List<String> SESSION_ONLY = List.of("/api/{v}/user/token", "/api/{v}/superadmin/token",
-            "/api/{v}/user/session", "/api/{v}/user/logout", "/api/{v}/user/privkey-link", "/api/{v}/user/passkey", "/api/{v}/superadmin/settings", "/api/{v}/user/oauth", "/api/{v}/superadmin/oauth");
+            "/api/{v}/user/session", "/api/{v}/user/logout", "/api/{v}/user/privkey-link", "/api/{v}/user/passkey", "/api/{v}/superadmin/settings", "/api/{v}/superadmin/oidc", "/api/{v}/user/oauth", "/api/{v}/superadmin/oauth");
 
     @Resource
     RequestMappingHandlerMapping mapping;
