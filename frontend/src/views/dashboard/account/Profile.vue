@@ -204,6 +204,15 @@ const onSubmitNewPassword = async (proof?: IdentityProof) => {
           :loading="passwd.busy" />
       </form>
     </Island>
+
+    <!-- Passkeys -->
+    <Island
+      class="rise xl:col-span-2"
+      style="--i: 2"
+      :description="t('passkey.desc')"
+      :title="t('passkey.title')">
+      <PasskeyList />
+    </Island>
   </div>
 
   <!-- Dialogs -->

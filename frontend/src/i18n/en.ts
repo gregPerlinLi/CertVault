@@ -855,23 +855,49 @@ const en = {
     offline: "Last 20 offline sessions"
   },
   binding: {
-    caLabel: "Certificate authority",
-    pick: "Choose a CA to see who can issue from it",
-    pickHint: "Bound users can request SSL certificates from the chosen CA.",
-    bind: "Bind users",
-    unbind: "Unbind",
+    caLabel: "Certificate authorities",
+    searchCa: "Search CA name or owner…",
+    noCa: "You have no CA to manage yet.",
+    noCaMatch: "No matching CA.",
+    root: "Root CA",
+    intermediate: "Intermediate CA",
+    state: { revoked: "Revoked", expired: "Expired", disabled: "Disabled" },
+    pick: "Choose a CA to manage who can issue from it",
+    hint: "Bound users can request SSL certificates from this CA.",
+    unusable:
+      "This CA cannot issue certificates right now. Its bindings are kept.",
+    back: "Back to the CA list",
     caInfo: "CA details",
+    show: "Users shown",
+    bound: "Bound",
+    unbound: "Not bound",
+    boundNow: "Bound",
+    unboundNow: "Unbound",
+    nowBound: "{name} is now bound",
+    nowUnbound: "{name} is no longer bound",
+    bind: "Bind",
+    unbind: "Unbind",
+    undo: "Undo",
+    selectPage: "Select this page",
+    clear: "Clear",
+    none: {
+      bound: "No users are bound to this CA yet.",
+      unbound: "Every user is bound."
+    },
+    noMatch: {
+      bound: "No match among the bound users.",
+      unbound: "No match among the users not bound."
+    },
+    seeUnbound: "Show {n} not bound",
+    seeBound: "Show {n} bound",
+    clearFilters: "Clear filters",
     unbindHeader: "Unbind users",
-    unbindMessage: "Remove access to this CA for {n} selected users?",
-    unbindProgress: "Unbinding",
-    unbindDone: "Users unbound",
+    unbindMessage:
+      "Unbind {n} users from “{ca}”? They can no longer request certificates from it.",
+    unbindDone: "Users unbound: {n}",
     unbindFailed: "Failed to unbind",
-    dlgTitle: "Bind users",
-    dlgSubtitle: "To {ca}",
-    bindProgress: "Binding",
-    bindDone: "Users bound",
-    bindFailed: "Failed to bind",
-    submit: "Bind {n} users"
+    bindDone: "Users bound: {n}",
+    bindFailed: "Failed to bind"
   },
   profile: {
     identity: "Identity",
@@ -928,7 +954,7 @@ const en = {
     confirm: "Confirm with a passkey",
     failed: "Passkey verification failed",
     noMethod:
-      "This action needs you to confirm your identity. Add a passkey on the Security page or set a password on the Profile page first.",
+      "This action needs you to confirm your identity. Add a passkey or set a password on the Profile page first.",
     synced: "Synced",
     device: "This device only",
     created: "Added {date}",
