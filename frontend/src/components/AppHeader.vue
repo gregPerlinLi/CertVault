@@ -14,6 +14,7 @@ const confirm = useConfirm();
 const { t, locale } = useI18n();
 const { preference, setPreference } = useTheme();
 const { success, info, error, remove } = useNotify();
+const { pinned, toggle: toggleSidebar } = useSidebar();
 
 /* Stores */
 const user = useUserStore();
@@ -30,6 +31,7 @@ const title = computed(() =>
 const initials = computed(() =>
   (displayName.value ?? username.value ?? "?").trim().slice(0, 1).toUpperCase()
 );
+const sidebarLabel = computed(() => t(pinned.value ? "nav.float" : "nav.pin"));
 const themeOrder: ThemeMode[] = ["auto", "light", "dark"];
 const themeIcon = computed(
   () =>
@@ -120,6 +122,35 @@ const menuOpen = ref(false);
       rounded
       :aria-label="t('nav.openMenu')"
       @click="$emit('openMenu')"></Button>
+    <Button
+      v-tooltip.bottom="sidebarLabel"
+      class="-ml-1.5 hidden lg:inline-flex shrink-0"
+      severity="secondary"
+      variant="text"
+      rounded
+      :aria-label="sidebarLabel"
+      @click="toggleSidebar">
+      <svg
+        class="h-5 w-5"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        stroke-linejoin="round"
+        stroke-width="1.6"
+        viewBox="0 0 24 24">
+        <rect height="16" rx="3" width="18" x="3" y="4" />
+        <path d="M9 4v16" />
+        <rect
+          class="side-fill"
+          fill="currentColor"
+          height="16"
+          stroke="none"
+          width="6"
+          x="3"
+          y="4"
+          :data-on="pinned || undefined" />
+      </svg>
+    </Button>
 
     <Transition name="fade" mode="out-in">
       <h1
@@ -175,6 +206,13 @@ const menuOpen = ref(false);
 </template>
 
 <style scoped>
+.side-fill {
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+}
+.side-fill[data-on] {
+  opacity: 0.35;
+}
 .chip-chevron {
   transition: transform var(--dur) var(--ease-out);
 }

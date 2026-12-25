@@ -180,6 +180,7 @@ Constellation stars use `--star-live`, `--star-warn`, `--star-dead`, `--star-lin
 
 ### Responsive
 
+- From `lg` up the sidebar is pinned, or floating: a 4.5rem rail of icons that opens over the page on hover and keyboard focus (`useSidebar()`, toggled in the header, remembered per browser). Its width is animated, the second exception to transform and opacity only.
 - Below `lg` the sidebar becomes a glass drawer (`.glass-drawer`).
 - Below `sm`, `GlassDialog` becomes a bottom sheet.
 - Row operations are always visible on touch (`@media (hover: hover)` gates the dimming).
