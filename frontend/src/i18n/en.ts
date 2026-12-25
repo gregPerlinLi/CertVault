@@ -179,6 +179,7 @@ const en = {
     tools: "Certificate tools",
     sessions: "Sessions & tokens",
     audit: "Audit log",
+    settings: "System settings",
     account: "My account",
     profile: "Profile",
     security: "Security",
@@ -973,6 +974,152 @@ const en = {
     unsupported: "This browser does not support passkeys.",
     disabled: "Passkeys are not enabled on this server."
   },
+  settings: {
+    intro:
+      "Changes apply as soon as they are saved, without a restart, and take precedence over environment variables and Helm values.",
+    envOnly:
+      "The database, keys, server address, OIDC, CORS origins, sign-in cookie, and whether MCP and the OAuth server run are only read at startup. Change them through environment variables or Helm.",
+    loadFailed: "Could not load the system settings",
+    unsaved: "Not saved",
+    setHere: "Set here",
+    updatedBy: "Changed by {name}, {date}",
+    useEnv: "Use the environment value: {value}",
+    fromEnv: "environment",
+    empty: "empty",
+    on: "On",
+    off: "Off",
+    becomes: "becomes",
+    unit: "Unit",
+    units: { s: "seconds", m: "minutes", h: "hours", d: "days" },
+    range: "Enter a value from {min} to {max}",
+    pending: "Unsaved changes: {n}",
+    discard: "Discard",
+    reviewSave: "Review and save",
+    review: "Save system settings",
+    rpIdWarning:
+      "Changing the passkey domain makes every passkey users have added unusable. They will have to add new ones.",
+    saved: "System settings applied",
+    saveFailed: "Not saved, nothing changed",
+    leaveTitle: "Leave this page?",
+    leaveMessage: "Changes not saved yet will be lost: {n}.",
+    stay: "Keep editing",
+    groups: {
+      session: {
+        title: "Sign-in and sessions",
+        desc: "New lifetimes apply to credentials issued from now on."
+      },
+      passkey: {
+        title: "Passkeys",
+        desc: "Sign in with a fingerprint, face or security key."
+      },
+      ai: {
+        title: "AI clients and OAuth",
+        desc: "Only has an effect while MCP or the OAuth server is enabled."
+      },
+      pki: {
+        title: "Issuing certificates",
+        desc: "Only affects certificates issued from now on."
+      },
+      audit: {
+        title: "Audit log",
+        desc: "How long activity is kept and where it is written."
+      }
+    },
+    items: {
+      auth_jwt_access_token_ttl: {
+        label: "Access token lifetime",
+        desc: "Renewed automatically by the web UI; rarely needs changing."
+      },
+      auth_refresh_token_ttl: {
+        label: "Stay signed in for",
+        desc: "Users sign in again after this long without activity."
+      },
+      auth_session_retention_days: {
+        label: "Days to keep sign-in history",
+        desc: "Counted from sign-in, 0 keeps it forever. After shortening it, older records are deleted within an hour and cannot be restored."
+      },
+      auth_passkey_enabled: {
+        label: "Enable passkeys",
+        desc: "Passkeys already added are kept while this is off, but cannot be used."
+      },
+      auth_passkey_rp_id: {
+        label: "Domain",
+        desc: "Only the domain, e.g. example.com; empty for that of the site address. Changing it makes all existing passkeys unusable."
+      },
+      auth_passkey_rp_name: {
+        label: "Display name",
+        desc: "Name of the site in the browser's prompt."
+      },
+      auth_passkey_origins: {
+        label: "Allowed site addresses",
+        desc: "Full addresses such as https://cv.example.com, separated by commas; empty for the server address."
+      },
+      audit_retention_days: {
+        label: "Days to keep the audit log",
+        desc: "0 keeps it forever. After shortening it, older entries are deleted overnight and cannot be restored."
+      },
+      audit_stdout: {
+        label: "Write to the console",
+        desc: "Also print every entry as JSON to standard output, for log collectors."
+      },
+      pki_base_url: {
+        label: "CA certificate address",
+        desc: "Written into certificates (AIA) so clients can complete the chain; empty to leave it out."
+      },
+      pki_crl_base_url: {
+        label: "Revocation list address",
+        desc: "Written into certificates as the CRL distribution point. Use a lasting http address; empty to leave it out."
+      },
+      pki_crl_validity: {
+        label: "Revocation list validity",
+        desc: "Lists are signed again when less than half remains."
+      },
+      pki_policy_oids: {
+        label: "Certificate policy OIDs",
+        desc: "Written into SSL certificates, separated by commas; empty to leave them out."
+      },
+      pki_cps_url: {
+        label: "CPS address",
+        desc: "Web address of the certification practice statement, may be empty."
+      },
+      pki_profile_identifier: {
+        label: "Apple profile identifier",
+        desc: "E.g. com.example.certvault; empty to derive it from the server address. After a change, devices treat new files as a different profile."
+      },
+      mcp_rate_limit_per_minute: {
+        label: "Requests per minute",
+        desc: "MCP requests per token on each replica, 0 for no limit."
+      },
+      mcp_issue_rate_limit_per_minute: {
+        label: "Certificates per minute",
+        desc: "Issued or renewed through MCP per token, 0 for no limit."
+      },
+      mcp_privkey_link_ttl: {
+        label: "Private key link lifetime",
+        desc: "One-time links handed out by AI clients."
+      },
+      oauth_server_access_token_ttl: {
+        label: "Application access token lifetime",
+        desc: "Renewed automatically by the application."
+      },
+      oauth_server_refresh_token_ttl: {
+        label: "Application authorization lifetime",
+        desc: "An application unused for this long has to be authorized again."
+      },
+      oauth_server_dcr_enabled: {
+        label: "Let clients register themselves (DCR)",
+        desc: "Needed when the server has no outbound access."
+      },
+      oauth_server_cimd_enabled: {
+        label: "Read client metadata documents (CIMD)",
+        desc: "The server must be able to reach the client's website directly; otherwise turn this off."
+      },
+      oauth_server_cimd_allowed_hosts: {
+        label: "Allowed metadata hosts",
+        desc: "Separated by commas, *.example.com for subdomains; empty for any public host."
+      }
+    }
+  },
   integrations: {
     tokensTitle: "API tokens",
     tokensDesc:
@@ -1504,7 +1651,8 @@ const en = {
       USER: "Users",
       SESSION: "Sessions",
       TOKEN: "API tokens",
-      AUDIT: "Audit"
+      AUDIT: "Audit",
+      SYSTEM: "System settings"
     },
     clients: {
       WEB: "Web",
@@ -1571,7 +1719,8 @@ const en = {
       OAUTH_DENY: "Denied an application",
       OAUTH_REVOKE: "Revoked an application",
       OAUTH_REUSE: "OAuth credential used twice",
-      AUDIT_EXPORT: "Exported audit log"
+      AUDIT_EXPORT: "Exported audit log",
+      SETTINGS_UPDATE: "Changed system settings"
     }
   }
 };

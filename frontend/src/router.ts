@@ -96,6 +96,11 @@ const router = createRouter({
           path: "audit",
           component: () => import("@views/dashboard/Audit.vue"),
           meta: { title: "nav.audit", minRole: UserRole.Superadmin }
+        },
+        {
+          path: "settings",
+          component: () => import("@views/dashboard/Settings.vue"),
+          meta: { title: "nav.settings", minRole: UserRole.Superadmin }
         }
       ]
     },

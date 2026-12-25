@@ -6,6 +6,15 @@
 
 本文档详细说明CertVault系统的配置参数，按照功能模块进行分类说明。
 
+## 在网页中修改配置
+
+超级管理员可以在“系统设置”页面修改其中的许多配置，保存时需用密码或通行密钥确认。修改不需要重启即可生效，其他副本约 10 秒内同步，并记入审计日志。
+
+- 在网页中设置的值优先于环境变量和 Helm 配置。之后再改环境变量不会生效，除非先在该页面恢复为环境变量的值。
+- 可在网页修改：会话有效期与历史（`auth.jwt.access-token-ttl`、`auth.refresh-token.ttl`、`auth.session.retention-days`）、`auth.passkey.*`、`audit.retention-days`、`audit.stdout`、`pki.*`、MCP 的频率限制与链接有效期，以及 OAuth 的有效期、DCR 和 CIMD 设置。
+- 其余配置只在启动时读取，仍需通过环境变量修改：数据库、密钥、`SERVER_BASE_URL`、OIDC、CORS、Cookie，以及 `MCP_ENABLED` / `OAUTH_SERVER_ENABLED`。
+- 如果某项设置导致无法登录，可从 `system_setting` 表中删除对应的行，约 10 秒内恢复为环境变量的值。
+
 ## 一、基础配置
 
 | 配置项                       | 类型  | 必填 | 示例值          | 说明              | 环境变量                     |

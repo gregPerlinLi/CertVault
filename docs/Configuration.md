@@ -6,6 +6,15 @@
 
 This document provides comprehensive documentation of CertVault system configuration parameters, organized by functional modules.
 
+## Changing settings in the web UI
+
+Superadmins can change many of these settings under **System settings**, after confirming with their password or a passkey. Changes apply without a restart, within about 10 seconds on other replicas, and are recorded in the audit log.
+
+- A value set in the web UI takes precedence over the environment variable and the Helm value. Changing the variable then has no effect until the setting is reset on that page.
+- Available there: session lifetimes and history (`auth.jwt.access-token-ttl`, `auth.refresh-token.ttl`, `auth.session.retention-days`), `auth.passkey.*`, `audit.retention-days`, `audit.stdout`, `pki.*`, the MCP limits and link lifetime, and the OAuth lifetimes, DCR and CIMD settings.
+- Everything else is read at startup and stays in the environment: database, keys, `SERVER_BASE_URL`, OIDC, CORS, cookies, and `MCP_ENABLED` / `OAUTH_SERVER_ENABLED`.
+- If a setting locks everyone out, delete its row from the `system_setting` table; the environment value is back within about 10 seconds.
+
 ## 1. Basic Configuration
 
 | Parameter                 | Type    | Required | Example Value   | Environment Variable     | Description                  |

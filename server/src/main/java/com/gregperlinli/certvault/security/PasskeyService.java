@@ -114,8 +114,8 @@ public class PasskeyService {
     byte[] cookieEncryptionKey;
 
     /** Null when passkeys are not available */
-    private String rpId;
-    private Set<Origin> origins = Set.of();
+    private volatile String rpId;
+    private volatile Set<Origin> origins = Set.of();
 
     /** What a challenge may be used for */
     private enum Purpose { LOGIN, REGISTER, CONFIRM }
@@ -137,11 +137,18 @@ public class PasskeyService {
         }
     }
 
+    /**
+     * Read the configuration, at startup and after it was changed
+     *
+     * @return why passkeys are not available although they are enabled, else null
+     */
     @PostConstruct
-    void init() {
+    public String reload() {
         AuthProperties.Passkey cfg = authProperties.getPasskey();
         if ( !cfg.isEnabled() ) {
-            return;
+            rpId = null;
+            origins = Set.of();
+            return null;
         }
         List<String> allowed = cfg.getOrigins().stream().map(String::trim).filter(o -> !o.isEmpty()).toList();
         if ( allowed.isEmpty() && pkiProperties.getServerBaseUrl() != null && !pkiProperties.getServerBaseUrl().isBlank() ) {
@@ -152,6 +159,11 @@ public class PasskeyService {
         Set<Origin> parsed = new LinkedHashSet<>();
         try {
             for ( String o : allowed ) {
+                if ( !o.matches("(?i)https?://.+") ) {
+                    problem = "auth.passkey.origins needs full addresses such as https://cv.example.com, not: " + o
+                            + " (a bare domain belongs in auth.passkey.rp-id)";
+                    break;
+                }
                 URI uri = URI.create(o);
                 String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
                 if ( id.isEmpty() ) {
@@ -173,12 +185,15 @@ public class PasskeyService {
             problem = "SERVER_BASE_URL is not set";
         }
         if ( problem != null ) {
+            rpId = null;
+            origins = Set.of();
             log.warn("Passkeys are not available: {}", problem);
-            return;
+            return problem;
         }
-        rpId = id;
         origins = Set.copyOf(parsed);
+        rpId = id;
         log.info("Passkeys are available for {} on {}", rpId, allowed);
+        return null;
     }
 
     /** Domain passkeys belong to, null when they are not available */

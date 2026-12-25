@@ -81,7 +81,10 @@ public enum AuditAction {
     OAUTH_REUSE(TOKEN, HIGH),
 
     // Audit log itself
-    AUDIT_EXPORT(AUDIT, HIGH);
+    AUDIT_EXPORT(AUDIT, HIGH),
+
+    // System settings
+    SETTINGS_UPDATE(SYSTEM, HIGH);
 
     private final AuditCategory category;
 

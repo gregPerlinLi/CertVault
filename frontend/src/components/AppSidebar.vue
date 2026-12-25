@@ -84,6 +84,11 @@ const groups = computed<NavGroup[]>(() => {
                 to: "/dashboard/audit",
                 label: "nav.audit" as MessageKey,
                 icon: "pi-history"
+              },
+              {
+                to: "/dashboard/settings",
+                label: "nav.settings" as MessageKey,
+                icon: "pi-sliders-h"
               }
             ]
           : [])

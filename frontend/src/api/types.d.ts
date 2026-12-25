@@ -296,8 +296,25 @@ export interface CreatedApiTokenDTO {
   info: ApiTokenDTO;
 }
 
+export interface SystemSettingDTO {
+  key: string;
+  group: "session" | "passkey" | "ai" | "pki" | "audit";
+  type: "BOOLEAN" | "INTEGER" | "DURATION" | "TEXT" | "LIST";
+  /** Environment variable it takes precedence over */
+  env: string;
+  value: string;
+  /** From the environment, or built in */
+  defaultValue: string;
+  overridden: boolean;
+  /** Numbers, or seconds of a duration */
+  min?: number | null;
+  max?: number | null;
+  updatedBy?: string | null;
+  updatedAt?: string | null;
+}
+
 export type AuditCategory =
-  "AUTH" | "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "AUDIT";
+  "AUTH" | "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "AUDIT" | "SYSTEM";
 export type AuditRisk = "NORMAL" | "SENSITIVE" | "HIGH";
 export type AuditClient = "WEB" | "CLI" | "API" | "MCP" | "SYSTEM";
 export type AuditTargetType =
@@ -352,7 +369,8 @@ export type AuditAction =
   | "OAUTH_DENY"
   | "OAUTH_REVOKE"
   | "OAUTH_REUSE"
-  | "AUDIT_EXPORT";
+  | "AUDIT_EXPORT"
+  | "SETTINGS_UPDATE";
 
 export interface AuditLogDTO {
   uuid: string;
