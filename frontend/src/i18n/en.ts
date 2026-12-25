@@ -186,6 +186,8 @@ const en = {
     apiDocs: "API docs",
     viewAs: "{role} view",
     openMenu: "Open navigation",
+    pin: "Pin the sidebar",
+    float: "Use a floating sidebar",
     home: "CertVault home"
   },
   header: {

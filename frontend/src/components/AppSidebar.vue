@@ -2,6 +2,10 @@
 import type { MessageKey } from "@/composables/i18n";
 import { countCrossRequests } from "@api/admin/cert/cross";
 
+// Properties
+/** Only the icons fit; the texts are faded out but keep their place, so nothing jumps */
+defineProps<{ compact?: boolean }>();
+
 // Emits
 const emit = defineEmits<{ navigate: [] }>();
 
@@ -140,7 +144,10 @@ useResizeObserver(listEl, syncPill);
 </script>
 
 <template>
-  <nav class="flex flex-col h-full" :aria-label="t('nav.label')">
+  <nav
+    class="flex flex-col h-full"
+    :aria-label="t('nav.label')"
+    :data-compact="compact || undefined">
     <div ref="list" class="relative flex flex-col gap-5">
       <!-- Sliding pill -->
       <span
@@ -154,7 +161,7 @@ useResizeObserver(listEl, syncPill);
 
       <div v-for="group in groups" :key="group.label" class="flex flex-col">
         <p
-          class="font-semibold mb-1.5 px-3 text-[0.6875rem] text-ink-faint tracking-[0.08em] uppercase">
+          class="font-semibold mb-1.5 nav-text px-3 text-[0.6875rem] text-ink-faint tracking-[0.08em] uppercase">
           {{ t(group.label) }}
         </p>
         <RouterLink
@@ -164,8 +171,8 @@ useResizeObserver(listEl, syncPill);
           :data-active="route.path === item.to"
           :to="item.to"
           @click="emit('navigate')">
-          <i class="pi text-[0.95rem]" :class="item.icon"></i>
-          <span>{{ t(item.label) }}</span>
+          <i class="pi shrink-0 text-[0.95rem]" :class="item.icon"></i>
+          <span class="nav-text">{{ t(item.label) }}</span>
           <Transition name="fade">
             <span v-if="item.badge" class="ml-auto nav-badge num">
               {{ item.badge }}
@@ -176,7 +183,8 @@ useResizeObserver(listEl, syncPill);
       </div>
     </div>
 
-    <div class="border-hairline border-t flex flex-col gap-1 mt-auto pt-4 px-3">
+    <div
+      class="border-hairline border-t flex flex-col gap-1 mt-auto nav-text pt-4 px-3">
       <p class="text-ink-faint text-xs">
         {{ t("nav.viewAs", { role: displayRole ?? "" }) }}
       </p>
@@ -193,6 +201,25 @@ useResizeObserver(listEl, syncPill);
 </template>
 
 <style scoped>
+.nav-text {
+  white-space: nowrap;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+[data-compact] .nav-text {
+  opacity: 0;
+}
+/* In the rail the count moves onto the icon */
+[data-compact] .nav-badge {
+  position: absolute;
+  top: 0;
+  left: 1.375rem;
+  min-width: 1rem;
+  padding: 0 0.25rem;
+  font-size: 0.625rem;
+  line-height: 1rem;
+  color: var(--accent-ink);
+  background: var(--accent);
+}
 .nav-badge {
   min-width: 1.25rem;
   padding: 0 0.375rem;

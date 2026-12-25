@@ -178,6 +178,8 @@ const zh: typeof en = {
     apiDocs: "API 文档",
     viewAs: "{role}视图",
     openMenu: "打开导航",
+    pin: "固定侧边栏",
+    float: "切换为浮动侧边栏",
     home: "CertVault 首页"
   },
   header: {
