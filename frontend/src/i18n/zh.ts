@@ -171,6 +171,7 @@ const zh: typeof en = {
     tools: "证书工具",
     sessions: "会话与令牌",
     audit: "审计日志",
+    settings: "系统设置",
     account: "我的账户",
     profile: "个人资料",
     security: "安全",
@@ -949,6 +950,146 @@ const zh: typeof en = {
     unsupported: "当前浏览器不支持通行密钥。",
     disabled: "此服务器未启用通行密钥。"
   },
+  settings: {
+    intro:
+      "这里的修改保存后立即生效，不需要重启，并优先于环境变量和 Helm 配置。",
+    envOnly:
+      "数据库、密钥、服务器地址、OIDC、跨域来源、登录 Cookie，以及 MCP 和 OAuth 服务的开关只在启动时读取，仍需通过环境变量或 Helm 修改。",
+    loadFailed: "无法加载系统设置",
+    unsaved: "未保存",
+    setHere: "已在网页修改",
+    updatedBy: "{name} 修改于 {date}",
+    useEnv: "恢复为环境变量的值：{value}",
+    fromEnv: "环境变量",
+    empty: "空",
+    on: "开启",
+    off: "关闭",
+    becomes: "改为",
+    unit: "单位",
+    units: { s: "秒", m: "分钟", h: "小时", d: "天" },
+    range: "请输入 {min} 到 {max} 之间的值",
+    pending: "{n} 项修改未保存",
+    discard: "放弃修改",
+    reviewSave: "检查并保存",
+    review: "保存系统设置",
+    rpIdWarning:
+      "更改通行密钥的域名后，所有用户已添加的通行密钥都将失效，需要重新添加。",
+    saved: "系统设置已生效",
+    saveFailed: "未保存，设置没有变化",
+    leaveTitle: "离开此页？",
+    leaveMessage: "有 {n} 项修改还没有保存，离开后会丢失。",
+    stay: "继续编辑",
+    groups: {
+      session: {
+        title: "登录与会话",
+        desc: "有效期的修改对之后签发的凭据生效。"
+      },
+      passkey: { title: "通行密钥", desc: "用指纹、面容或安全密钥登录。" },
+      ai: {
+        title: "AI 客户端与 OAuth",
+        desc: "仅在 MCP 或 OAuth 服务已启用时有效。"
+      },
+      pki: {
+        title: "证书签发",
+        desc: "只影响之后签发的证书，已签发的不会改变。"
+      },
+      audit: { title: "审计日志", desc: "操作记录的保留与输出。" }
+    },
+    items: {
+      auth_jwt_access_token_ttl: {
+        label: "访问令牌有效期",
+        desc: "到期后页面会自动续期，一般不需要修改。"
+      },
+      auth_refresh_token_ttl: {
+        label: "登录保持时间",
+        desc: "超过这段时间没有使用，需要重新登录。"
+      },
+      auth_session_retention_days: {
+        label: "登录历史保留天数",
+        desc: "从登录时间算起，0 为永久保留。缩短后，超期记录会在一小时内删除，无法恢复。"
+      },
+      auth_passkey_enabled: {
+        label: "启用通行密钥",
+        desc: "关闭后已添加的通行密钥会保留，但不能使用。"
+      },
+      auth_passkey_rp_id: {
+        label: "所属域名",
+        desc: "只填域名，例如 example.com；留空则使用访问地址的域名。更改后，已有的通行密钥全部失效。"
+      },
+      auth_passkey_rp_name: {
+        label: "显示名称",
+        desc: "浏览器提示中显示的网站名称。"
+      },
+      auth_passkey_origins: {
+        label: "允许的访问地址",
+        desc: "完整网址，例如 https://cv.example.com，多个用逗号分隔；留空则使用服务器地址。"
+      },
+      audit_retention_days: {
+        label: "审计日志保留天数",
+        desc: "0 为永久保留。缩短后，超期记录会在每天凌晨删除，无法恢复。"
+      },
+      audit_stdout: {
+        label: "输出到控制台",
+        desc: "同时把每条记录以 JSON 写入标准输出，供日志系统收集。"
+      },
+      pki_base_url: {
+        label: "CA 证书下载地址",
+        desc: "写入证书的 AIA 扩展，供客户端补全证书链；留空则不写入。"
+      },
+      pki_crl_base_url: {
+        label: "吊销列表地址",
+        desc: "写入证书的 CRL 分发点，应使用长期稳定的 http 地址；留空则不写入。"
+      },
+      pki_crl_validity: {
+        label: "吊销列表有效期",
+        desc: "剩余不到一半时自动重新签发。"
+      },
+      pki_policy_oids: {
+        label: "证书策略 OID",
+        desc: "写入 SSL 证书，多个用逗号分隔；留空则不写入。"
+      },
+      pki_cps_url: {
+        label: "CPS 地址",
+        desc: "证书业务规则说明的网址，可留空。"
+      },
+      pki_profile_identifier: {
+        label: "Apple 描述文件标识",
+        desc: "例如 com.example.certvault；留空则由服务器地址生成。更改后，设备会把新文件当作另一个描述文件。"
+      },
+      mcp_rate_limit_per_minute: {
+        label: "每分钟请求上限",
+        desc: "每个令牌在每个副本上的 MCP 请求数，0 为不限制。"
+      },
+      mcp_issue_rate_limit_per_minute: {
+        label: "每分钟签发上限",
+        desc: "每个令牌通过 MCP 签发或续期的证书数，0 为不限制。"
+      },
+      mcp_privkey_link_ttl: {
+        label: "私钥下载链接有效期",
+        desc: "AI 客户端给出的一次性链接。"
+      },
+      oauth_server_access_token_ttl: {
+        label: "应用访问令牌有效期",
+        desc: "到期后应用会自动续期。"
+      },
+      oauth_server_refresh_token_ttl: {
+        label: "应用授权保持时间",
+        desc: "应用超过这段时间未使用，需要重新授权。"
+      },
+      oauth_server_dcr_enabled: {
+        label: "允许客户端自行注册（DCR）",
+        desc: "服务器无法访问外网时需要开启。"
+      },
+      oauth_server_cimd_enabled: {
+        label: "读取客户端元数据文档（CIMD）",
+        desc: "需要服务器能直接访问客户端的网站，否则请关闭。"
+      },
+      oauth_server_cimd_allowed_hosts: {
+        label: "允许的元数据主机",
+        desc: "多个用逗号分隔，子域名写作 *.example.com；留空则允许任何公网主机。"
+      }
+    }
+  },
   integrations: {
     tokensTitle: "API 令牌",
     tokensDesc:
@@ -1450,7 +1591,8 @@ const zh: typeof en = {
       USER: "用户",
       SESSION: "会话",
       TOKEN: "API 令牌",
-      AUDIT: "审计"
+      AUDIT: "审计",
+      SYSTEM: "系统设置"
     },
     clients: {
       WEB: "网页",
@@ -1517,7 +1659,8 @@ const zh: typeof en = {
       OAUTH_DENY: "拒绝授权应用",
       OAUTH_REVOKE: "撤销应用授权",
       OAUTH_REUSE: "检测到 OAuth 凭据重复使用",
-      AUDIT_EXPORT: "导出审计日志"
+      AUDIT_EXPORT: "导出审计日志",
+      SETTINGS_UPDATE: "修改系统设置"
     }
   }
 };

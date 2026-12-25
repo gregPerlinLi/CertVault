@@ -21,8 +21,12 @@ export const usePasskeys = createGlobalState(() => {
   );
 
   /* Actions */
-  const loadInfo = () =>
-    (info ??= getPasskeyInfo()
+  /** Asked once, or again after the system settings changed */
+  const loadInfo = (again = false) => {
+    if (again) {
+      info = undefined;
+    }
+    return (info ??= getPasskeyInfo()
       .then((i) => {
         enabled.value = i.enabled;
         rpId.value = i.rpId;
@@ -30,6 +34,7 @@ export const usePasskeys = createGlobalState(() => {
       .catch(() => {
         info = undefined;
       }));
+  };
   const load = async () => {
     const owner = username.value;
     const list = await getPasskeys();

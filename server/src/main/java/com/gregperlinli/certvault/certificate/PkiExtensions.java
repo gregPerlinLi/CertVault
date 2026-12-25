@@ -25,14 +25,17 @@ public class PkiExtensions {
     public static final String CRL_PATH = "/pki/crl/{uuid}.crl";
 
     private final PkiProperties properties;
-    private CertExtensions.Options options = CertExtensions.Options.NONE;
+    private volatile CertExtensions.Options options = CertExtensions.Options.NONE;
 
     public PkiExtensions(PkiProperties properties) {
         this.properties = properties;
     }
 
+    /**
+     * Read the configuration, at startup and after it was changed. When it is not valid the previous options stay.
+     */
     @PostConstruct
-    void init() {
+    public void reload() {
         String base = properties.getBaseUrl();
         String caIssuers = null;
         if ( !blank(base) ) {
@@ -55,8 +58,9 @@ public class PkiExtensions {
             }
             crl = crlBase + CRL_PATH;
         }
-        options = new CertExtensions.Options(caIssuers, oids, cps, crl);
-        CertExtensions.validate(options);
+        CertExtensions.Options read = new CertExtensions.Options(caIssuers, oids, cps, crl);
+        CertExtensions.validate(read);
+        options = read;
         log.info("Certificate extensions: CA issuers {}, policies {}, CPS {}, CRL DP {}",
                 caIssuers == null ? "disabled" : caIssuers, oids.isEmpty() ? "none" : oids, cps == null ? "none" : cps,
                 crl == null ? "disabled" : crl);

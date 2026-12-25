@@ -13,7 +13,8 @@ export const auditCategories: AuditCategory[] = [
   "USER",
   "SESSION",
   "TOKEN",
-  "AUDIT"
+  "AUDIT",
+  "SYSTEM"
 ];
 
 export const auditRisks: AuditRisk[] = ["NORMAL", "SENSITIVE", "HIGH"];
@@ -84,7 +85,8 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "OAUTH_REVOKE",
     "OAUTH_REUSE"
   ],
-  AUDIT: ["AUDIT_EXPORT"]
+  AUDIT: ["AUDIT_EXPORT"],
+  SYSTEM: ["SETTINGS_UPDATE"]
 };
 
 /** Labels and tones shared by the audit views */
