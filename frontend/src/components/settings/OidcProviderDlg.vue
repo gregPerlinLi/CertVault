@@ -7,9 +7,6 @@ import type {
 } from "@api/types";
 import { discoverOidc, saveOidcProvider } from "@api/superadmin/oidc";
 
-/** Kept small: the logo is part of the sign-in page */
-const MAX_LOGO_BYTES = 40 * 1024;
-
 /* Models */
 const visible = defineModel<boolean>("visible");
 
@@ -46,7 +43,6 @@ const form = ref(empty());
 const password = ref("");
 const busy = ref(false);
 const discovering = ref(false);
-const refFile = useTemplateRef<HTMLInputElement>("file");
 
 /* Computed */
 const idProblem = computed(() =>
@@ -90,21 +86,6 @@ const discover = async () => {
     error((err as Error).message, t("oidc.discoverFailed"), 8000);
   }
   discovering.value = false;
-};
-const onFile = (ev: Event) => {
-  const input = ev.target as HTMLInputElement;
-  const file = input.files?.[0];
-  input.value = "";
-  if (!file) {
-    return;
-  }
-  if (file.size > MAX_LOGO_BYTES) {
-    warn(t("oidc.logoTooLarge"));
-    return;
-  }
-  const reader = new FileReader();
-  reader.onload = () => (form.value.logo = String(reader.result));
-  reader.readAsDataURL(file);
 };
 const copyRedirect = async () => {
   try {
@@ -206,49 +187,12 @@ watch(visible, (open) => {
           <Field
             class="sm:col-span-2"
             :for="`${uid}-logo`"
-            :hint="t('oidc.logoHint')"
+            :hint="t('logo.hint')"
             :label="t('oidc.logo')">
-            <div class="flex gap-2 items-center">
-              <span class="logo" aria-hidden="true">
-                <img v-if="form.logo" alt="" :src="form.logo" />
-                <i v-else class="pi pi-image text-ink-faint"></i>
-              </span>
-              <InputText
-                :id="`${uid}-logo`"
-                class="flex-1 min-w-0"
-                placeholder="https://"
-                :disabled="busy || form.logo.startsWith('data:')"
-                :model-value="
-                  form.logo.startsWith('data:')
-                    ? t('oidc.logoUploaded')
-                    : form.logo
-                "
-                @update:model-value="(v) => (form.logo = (v ?? '').trim())" />
-              <Button
-                v-if="form.logo"
-                class="shrink-0"
-                icon="pi pi-times"
-                severity="secondary"
-                type="button"
-                variant="text"
-                :aria-label="t('oidc.logoRemove')"
-                :disabled="busy"
-                @click="form.logo = ''"></Button>
-              <Button
-                class="shrink-0"
-                severity="secondary"
-                type="button"
-                variant="outlined"
-                :disabled="busy"
-                :label="t('oidc.logoUpload')"
-                @click="refFile?.click()"></Button>
-              <input
-                ref="file"
-                accept="image/png,image/jpeg,image/svg+xml,image/webp"
-                class="hidden"
-                type="file"
-                @change="onFile" />
-            </div>
+            <LogoField
+              v-model="form.logo"
+              :disabled="busy"
+              :input-id="`${uid}-logo`" />
           </Field>
         </div>
       </fieldset>
@@ -427,20 +371,3 @@ watch(visible, (open) => {
     </template>
   </GlassDialog>
 </template>
-
-<style scoped>
-.logo {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  width: 2.5rem;
-  height: 2.5rem;
-  border-radius: 10px;
-  border: 1px solid var(--hairline);
-  background: var(--well);
-}
-.logo img {
-  max-width: 1.5rem;
-  max-height: 1.5rem;
-}
-</style>

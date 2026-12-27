@@ -11,7 +11,7 @@ This document provides comprehensive documentation of CertVault system configura
 Superadmins can change many of these settings under **System settings**, after confirming with their password or a passkey. Changes apply without a restart, within about 10 seconds on other replicas, and are recorded in the audit log.
 
 - A value set in the web UI takes precedence over the environment variable and the Helm value. Changing the variable then has no effect until the setting is reset on that page.
-- Available there: session lifetimes and history (`auth.jwt.access-token-ttl`, `auth.refresh-token.ttl`, `auth.session.retention-days`), `auth.passkey.*`, `audit.retention-days`, `audit.stdout`, `pki.*`, the MCP limits and link lifetime, and the OAuth lifetimes, DCR and CIMD settings.
+- Available there: name and logo (`branding.*`), session lifetimes and history (`auth.jwt.access-token-ttl`, `auth.refresh-token.ttl`, `auth.session.retention-days`), `auth.passkey.*`, `audit.retention-days`, `audit.stdout`, `pki.*`, the MCP limits and link lifetime, and the OAuth lifetimes, DCR and CIMD settings.
 - Sign-in providers (OIDC / OAuth2) are managed on the same page: add, change, disable and delete them, or read the endpoints from an issuer. Changing a provider from the environment or Helm replaces it until you go back. `ENABLE_OIDC=false` only turns off those of the environment. Client secrets are encrypted with `encrypt.rsa.key` and never shown again.
 - Everything else is read at startup and stays in the environment: database, keys, `SERVER_BASE_URL`, CORS, cookies, and `MCP_ENABLED` / `OAUTH_SERVER_ENABLED`.
 - If a setting locks everyone out, delete its row from the `system_setting` table; the environment value is back within about 10 seconds.
@@ -212,7 +212,16 @@ Keep that Secret and back it up. Losing the RSA encryption key means stored priv
 | `logging.level.com.gregperlinli.certvault` | String | No       | `debug`/`info`/`warn`/`error` | `SPRING_LOGGING_LEVEL_COM_GREGPERLINLI_CERTVAULT` | Module-specific log level  |
 | `logging.level.org.springframework`        | String | No       | `debug`/`info`/`warn`/`error` | `SPRING_LOGGING_LEVEL_ORG_SPRINGFRAMEWORK`        | Spring framework log level |
 
-### 4.3 PKI Extensions and Revocation
+### 4.3 Name and Logo
+
+| Parameter | Type | Required | Default | Environment Variable | Description |
+|---|---|---|---|---|---|
+| `branding.name` | String | No | `CertVault` | `BRANDING_NAME` | Name on the sign-in page, in the sidebar and in the browser tab, up to 40 characters |
+| `branding.logo` | String | No | Empty | `BRANDING_LOGO` | An https address or a data URL (`data:image/…;base64,…`). Empty: the CertVault logo. Square images fit best |
+
+With the Helm chart these are `branding.name` and `branding.logo`. An image can be uploaded under **System settings**, up to 40 KB. The name in the browser's passkey prompts is a separate setting, `auth.passkey.rp-name`.
+
+### 4.4 PKI Extensions and Revocation
 
 | Parameter          | Type     | Required | Example Value                | Environment Variable | Description |
 |--------------------|----------|----------|------------------------------|----------------------|-------------|

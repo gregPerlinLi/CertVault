@@ -120,6 +120,24 @@
         }
       }
     },
+    "branding": {
+      "type": "object",
+      "description": "Name and logo in the web UI",
+      "properties": {
+        "name": {
+          "type": "string",
+          "default": "CertVault",
+          "maxLength": 40,
+          "description": "Name on the sign-in page, in the sidebar and in the browser tab"
+        },
+        "logo": {
+          "type": "string",
+          "default": "",
+          "pattern": "^$|^https://|^data:image/",
+          "description": "An https address or a data URL, empty for the CertVault logo"
+        }
+      }
+    },
     "pki": {
       "type": "object",
       "description": "PKI extensions in issued certificates and certificate revocation (CRL)",

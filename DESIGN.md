@@ -314,6 +314,10 @@ PrimeVue Toast with glass styling, via `useNotify()`: `success/info/warn/error(d
 
 `AppSidebar.vue` has grouped links, and a liquid pill indicator slides to the active item. `AppHeader.vue` has the route title, the theme cycle, the language toggle and a user chip with a menu.
 
+### Name and logo
+
+Both can be changed by superadmins. Never write the product name or import the logo in a page: use `AppBrand.vue` (logo and name), `AppMark.vue` (logo only) and `{app}` in messages, which `t()` fills in. Only the About dialog and the official CLI always say CertVault.
+
 ### Dashboard
 
 `TrustConstellation.vue` is an SVG sky of CAs and certificates: roots on the left, or on top below 640px. Cross-signings are dashed accent arrows from the signing CA to the one it vouches for, and can be hidden from the key. CAs of other admins at the far end are drawn hollow, name their owner, and open nothing. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.

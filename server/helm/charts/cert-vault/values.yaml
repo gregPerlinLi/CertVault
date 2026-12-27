@@ -64,6 +64,14 @@ server:
   baseUrl: "http://127.0.0.1:1888"
   forwardHeadersStrategy: "native"
 
+## Name and logo in the web UI. Superadmins can also change them under System settings.
+## @param branding.name Name on the sign-in page, in the sidebar and in the browser tab
+## @param branding.logo An https address or a data URL ("": the CertVault logo)
+##
+branding:
+  name: "CertVault"
+  logo: ""
+
 ## PKI extensions written into issued certificates, and certificate revocation (CRL)
 ## @param pki.baseUrl Base URL of the CA Issuers link (AIA) in issued certificates, e.g. http://pki.example.com. null: use server.baseUrl; "": omit AIA
 ## @param pki.policyOids Comma separated certificate policy OIDs of SSL certificates (default: CA/B Forum OV)

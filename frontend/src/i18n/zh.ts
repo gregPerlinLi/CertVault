@@ -180,7 +180,7 @@ const zh: typeof en = {
     openMenu: "打开导航",
     pin: "固定侧边栏",
     float: "切换为浮动侧边栏",
-    home: "CertVault 首页"
+    home: "{app} 首页"
   },
   header: {
     themeAuto: "主题：跟随系统",
@@ -192,7 +192,7 @@ const zh: typeof en = {
   },
   auth: {
     passkey: "使用通行密钥登录",
-    title: "登录 CertVault",
+    title: "登录 {app}",
     subtitle: "你的私有证书颁发机构",
     username: "用户名或邮箱",
     password: "密码",
@@ -204,7 +204,7 @@ const zh: typeof en = {
     continueWith: "使用 {name} 登录",
     signOut: "退出登录",
     signOutHeader: "退出登录",
-    signOutMessage: "确定要在此设备上退出 CertVault 吗？",
+    signOutMessage: "确定要在此设备上退出 {app} 吗？",
     signingOut: "正在退出",
     signedOut: "已退出登录",
     signOutFailed: "退出失败",
@@ -966,6 +966,25 @@ const zh: typeof en = {
     unsupported: "当前浏览器不支持通行密钥。",
     disabled: "此服务器未启用通行密钥。"
   },
+  logo: {
+    hint: "填写 https 地址，或上传不超过 40 KB 的图片。",
+    upload: "上传",
+    uploaded: "已上传的图片",
+    builtIn: "内置 Logo",
+    remove: "移除图片",
+    tooLarge: "图片不能超过 40 KB",
+    wrongType: "只支持 PNG、JPEG、WebP 和 SVG 图片"
+  },
+  about: {
+    title: "关于",
+    tagline: "自托管的私有证书颁发平台",
+    poweredBy: "基于 CertVault 构建",
+    version: "版本",
+    license: "许可证",
+    docs: "帮助文档",
+    source: "源代码",
+    issues: "反馈问题"
+  },
   settings: {
     intro:
       "这里的修改保存后立即生效，不需要重启，并优先于环境变量和 Helm 配置。",
@@ -996,6 +1015,10 @@ const zh: typeof en = {
     leaveMessage: "有 {n} 项修改还没有保存，离开后会丢失。",
     stay: "继续编辑",
     groups: {
+      branding: {
+        title: "平台外观",
+        desc: "显示在登录页、侧边栏和浏览器标签页，登录前也能看到。"
+      },
       session: {
         title: "登录与会话",
         desc: "有效期的修改对之后签发的凭据生效。"
@@ -1012,6 +1035,14 @@ const zh: typeof en = {
       audit: { title: "审计日志", desc: "操作记录的保留与输出。" }
     },
     items: {
+      branding_name: {
+        label: "平台名称",
+        desc: "最多 40 个字符。通行密钥提示中的名称在下方“通行密钥”中单独设置。"
+      },
+      branding_logo: {
+        label: "平台 Logo",
+        desc: "填写 https 地址，或上传不超过 40 KB 的图片，建议用方形。同时用作浏览器标签图标，移除后恢复为内置 Logo。"
+      },
       auth_jwt_access_token_ttl: {
         label: "访问令牌有效期",
         desc: "到期后页面会自动续期，一般不需要修改。"
@@ -1130,11 +1161,6 @@ const zh: typeof en = {
     idHint: "用于回调地址，添加后不能修改。",
     idInvalid: "只能使用小写字母、数字、- 和 _，并以字母或数字开头",
     logo: "图标",
-    logoHint: "填写 https 地址，或上传不超过 40 KB 的图片。",
-    logoUpload: "上传",
-    logoUploaded: "已上传的图片",
-    logoRemove: "移除图标",
-    logoTooLarge: "图片不能超过 40 KB",
     redirect: "回调地址，请在提供商处登记",
     clientId: "客户端 ID",
     clientSecret: "客户端密钥",
@@ -1178,7 +1204,7 @@ const zh: typeof en = {
   oauth: {
     pageTitle: "授权应用",
     loading: "正在读取授权请求",
-    wants: "“{name}”想要访问你的 CertVault 账户",
+    wants: "“{name}”想要访问你的 {app} 账户",
     official: "CertVault 官方",
     unverified: "未验证的应用",
     account: "当前账户",

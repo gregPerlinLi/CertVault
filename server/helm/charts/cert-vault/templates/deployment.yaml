@@ -123,6 +123,16 @@ spec:
             - name: SERVER_FORWARD_HEADERS_STRATEGY
               value: {{ . | quote }}
             {{- end }}
+            {{- with .Values.branding }}
+            {{- with .name }}
+            - name: BRANDING_NAME
+              value: {{ . | quote }}
+            {{- end }}
+            {{- with .logo }}
+            - name: BRANDING_LOGO
+              value: {{ . | quote }}
+            {{- end }}
+            {{- end }}
             {{- with .Values.pki }}
             {{- /* null keeps the default (server.baseUrl); "" disables AIA */}}
             {{- if not (kindIs "invalid" .baseUrl) }}

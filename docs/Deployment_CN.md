@@ -223,6 +223,8 @@ make install
 | `AUTH_JWT_PUBLIC_KEY`    | JWT 签名公钥（可选，未配置时由私钥推导） | `AUTH_JWT_PUBLIC_KEY="$(cat jwt.pub)"`                                      |
 | `SERVER_BASE_URL` | 用户在浏览器中访问的外部地址，必须是真实的公网地址 | `SERVER_BASE_URL=https://certvault.example.com` |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | `X-Forwarded-*` 信任策略：`native`（默认）、`framework`、`none` | `SERVER_FORWARD_HEADERS_STRATEGY=native` |
+| `BRANDING_NAME` | 网页中显示的平台名称（默认 `CertVault`） | `BRANDING_NAME=示例证书平台` |
+| `BRANDING_LOGO` | 平台 Logo：https 地址或 data URL（默认使用 CertVault 的 Logo） | `BRANDING_LOGO=https://example.com/logo.svg` |
 | `PKI_BASE_URL` | AIA 中 CA 颁发者链接的基础地址（默认取 `SERVER_BASE_URL`，留空则不写） | `PKI_BASE_URL=http://pki.example.com` |
 | `PKI_CRL_BASE_URL` | CRL 分发点基础地址（留空则不写 CDP） | `PKI_CRL_BASE_URL=http://pki.example.com` |
 | `PKI_CRL_VALIDITY` | 每份 CRL 的有效期（默认 `7d`） | `PKI_CRL_VALIDITY=7d` |

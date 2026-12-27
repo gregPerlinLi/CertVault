@@ -185,6 +185,7 @@ router.beforeEach(async (to) => {
 
 // Localized document title
 const { t, locale } = useI18n();
+const { name: appName } = useBranding();
 const currentTitleKey = ref<MessageKey | null>(null);
 router.afterEach((to) => {
   currentTitleKey.value = (to.meta.title as MessageKey | undefined) ?? null;
@@ -193,8 +194,8 @@ watchEffect(() => {
   void locale.value;
   document.title =
     currentTitleKey.value === null
-      ? "CertVault"
-      : `${t(currentTitleKey.value)} · CertVault`;
+      ? appName.value
+      : `${t(currentTitleKey.value)} · ${appName.value}`;
 });
 
 // Export router

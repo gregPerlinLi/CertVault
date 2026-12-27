@@ -5,13 +5,21 @@ import { getSystemSettings } from "@api/superadmin/settings";
 import { settingProblem } from "@utils/settings";
 import { useConfirm } from "primevue/useconfirm";
 
-const GROUPS = ["session", "passkey", "ai", "pki", "audit"] as const;
+const GROUPS = [
+  "branding",
+  "session",
+  "passkey",
+  "ai",
+  "pki",
+  "audit"
+] as const;
 
 /* Services */
 const confirm = useConfirm();
 const { t } = useI18n();
 const { error } = useNotify();
 const { loadInfo } = usePasskeys();
+const { load: loadBranding } = useBranding();
 const { isActive, getSignal } = useAsyncGuard();
 
 /* Reactive */
@@ -56,7 +64,7 @@ const load = async () => {
   loading.value = false;
 };
 const onSaved = async () => {
-  await Promise.all([load(), loadInfo(true)]);
+  await Promise.all([load(), loadInfo(true), loadBranding()]);
   drafts.value = {};
 };
 

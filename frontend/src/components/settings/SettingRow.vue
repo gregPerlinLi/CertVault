@@ -1,6 +1,7 @@
 <script setup lang="ts">
 // One system setting: what it does, the control for its type, and the way back to the environment variable
 import type { SystemSettingDTO } from "@api/types";
+import { DEFAULT_LOGO } from "@/composables/branding";
 import {
   DURATION_UNITS,
   parseDuration,
@@ -39,6 +40,16 @@ const units = computed(() =>
 );
 const problem = computed(() => settingProblem(setting, value.value, t));
 const text = computed(() => settingText(setting.key));
+const envValue = computed(() => {
+  const v = setting.defaultValue;
+  if (setting.type === "BOOLEAN") {
+    return t(v === "true" ? "settings.on" : "settings.off");
+  }
+  if (setting.type === "IMAGE" && (v === "" || v.startsWith("data:"))) {
+    return t(v === "" ? "logo.builtIn" : "logo.uploaded");
+  }
+  return v || t("settings.empty");
+});
 
 /* Actions */
 const setAmount = (n: number | null) =>
@@ -126,6 +137,14 @@ const setUnit = (unit: string) =>
             :options="units"
             @update:model-value="setUnit" />
         </template>
+        <LogoField
+          v-else-if="setting.type === 'IMAGE'"
+          :describedby="`${uid}-desc`"
+          :disabled="disabled"
+          :fallback="DEFAULT_LOGO"
+          :input-id="uid"
+          :model-value="value"
+          @update:model-value="(v) => (draft = v)" />
         <InputText
           v-else
           :id="uid"
@@ -151,16 +170,7 @@ const setUnit = (unit: string) =>
           @click="draft = null">
           <i class="pi pi-undo text-[0.625rem]" aria-hidden="true"></i>
           <span class="min-w-0 truncate">{{
-            t("settings.useEnv", {
-              value:
-                setting.type === "BOOLEAN"
-                  ? t(
-                      setting.defaultValue === "true"
-                        ? "settings.on"
-                        : "settings.off"
-                    )
-                  : setting.defaultValue || t("settings.empty")
-            })
+            t("settings.useEnv", { value: envValue })
           }}</span>
         </button>
       </Collapse>

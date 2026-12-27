@@ -46,6 +46,8 @@ The following table lists the configurable parameters of the CertVault chart and
 | `service.ports.business`                    | Business port for the application                                     | `1888`                     |
 | `server.baseUrl` | External URL users open in the browser (OIDC callbacks, default AIA base); must be the real public address | `http://127.0.0.1:1888` |
 | `server.forwardHeadersStrategy` | Trust of `X-Forwarded-*`: `native` (internal proxies), `framework` (anyone), `none` | `native` |
+| `branding.name` | Name of the installation in the web UI | `CertVault` |
+| `branding.logo` | Its logo: an https address or a data URL; `""` shows the CertVault logo | `""` |
 | `pki.baseUrl` | Base URL of the CA Issuers link (AIA); `null` uses `server.baseUrl`, `""` omits AIA | `null` |
 | `pki.policyOids` | Certificate policy OIDs of SSL certificates, comma separated | `2.23.140.1.2.2` |
 | `pki.cpsUrl` | CPS URL added as a policy qualifier | `""` |

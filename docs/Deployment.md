@@ -221,6 +221,8 @@ make install
 | `AUTH_JWT_PUBLIC_KEY`    | JWT signing public key (optional, derived from the private key) | `AUTH_JWT_PUBLIC_KEY="$(cat jwt.pub)"`                               |
 | `SERVER_BASE_URL` | External URL users open in the browser; must be the real public address | `SERVER_BASE_URL=https://certvault.example.com` |
 | `SERVER_FORWARD_HEADERS_STRATEGY` | Trust of `X-Forwarded-*`: `native` (default), `framework`, `none` | `SERVER_FORWARD_HEADERS_STRATEGY=native` |
+| `BRANDING_NAME` | Name of the installation in the web UI (default `CertVault`) | `BRANDING_NAME=Example PKI` |
+| `BRANDING_LOGO` | Its logo: an https address or a data URL (default: the CertVault logo) | `BRANDING_LOGO=https://example.com/logo.svg` |
 | `PKI_BASE_URL` | Base URL of the AIA CA Issuers link (default: `SERVER_BASE_URL`, empty omits it) | `PKI_BASE_URL=http://pki.example.com` |
 | `PKI_CRL_BASE_URL` | Base URL of the CRL Distribution Point (empty: no CDP) | `PKI_CRL_BASE_URL=http://pki.example.com` |
 | `PKI_CRL_VALIDITY` | Validity of each CRL (default `7d`) | `PKI_CRL_VALIDITY=7d` |

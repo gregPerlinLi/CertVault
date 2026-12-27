@@ -24,9 +24,9 @@ export const useCommonStore = createGlobalState(() => {
       return;
     }
 
-    // Try to get OIDC providers
+    // Try to get OIDC providers, and the name and logo
     try {
-      await loadOidcProviders();
+      await Promise.all([loadOidcProviders(), useBranding().load()]);
     } catch (err: unknown) {
       toast?.add({
         severity: "error",
