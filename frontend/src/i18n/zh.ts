@@ -314,6 +314,7 @@ const zh: typeof en = {
       active: "有效",
       expiring: "即将到期"
     },
+    renewRevoked: "证书已吊销，不能续期。请申请新证书，新证书会使用新的私钥。",
     renewExternal:
       "此 CA 由平台外的上级签发，无法在这里续期。请向原签发者申请新证书，再重新导入。",
     op: {
@@ -776,6 +777,13 @@ const zh: typeof en = {
     emailProgress: "正在更新邮箱",
     emailDone: "邮箱已更新",
     emailFailed: "更新邮箱失败",
+    emailUnconfirmed: "未确认",
+    confirmEmail: {
+      title: "确认邮箱",
+      message:
+        "确认 {email} 属于用户 {name}？之后，拥有该邮箱的第三方账户可以登录此账户。",
+      done: "邮箱已确认"
+    },
     del: {
       header: "删除用户",
       message: "删除选中的 {n} 位用户？此操作无法撤销。",
@@ -828,6 +836,9 @@ const zh: typeof en = {
   resetPasswd: {
     passkeys: "同时移除该用户的通行密钥",
     passkeysHint: "用户丢失设备或账户可能被盗用时勾选。",
+    tokens: "同时吊销该用户的 API 令牌和应用授权",
+    tokensHint: "账户可能被盗用时勾选。使用这些令牌的脚本和应用会停止工作。",
+    hint: "该用户会在所有设备上退出登录。",
     title: "重置密码",
     subtitle: "用户：{name}",
     label: "新密码",
@@ -889,7 +900,8 @@ const zh: typeof en = {
     role: "角色",
     edit: "编辑",
     passwordTitle: "密码",
-    passwordHint: "输入新密码，并确认是你本人。",
+    passwordHint:
+      "输入新密码，并确认是你本人。修改后，其他设备会退出登录，API 令牌不受影响。",
     passwordInitHint: "你的账户尚未设置密码，设置后即可用密码登录。",
     passwordDone: "密码已修改",
     newPassword: "新密码",
@@ -899,6 +911,8 @@ const zh: typeof en = {
     editEmail: "编辑邮箱",
     nameRequired: "显示名称不能为空",
     emailRequired: "邮箱不能为空",
+    emailHint: "新邮箱经超级管理员确认后，才能用来关联第三方账户。",
+    emailUnconfirmedHint: "超级管理员确认后，才能用这个邮箱关联第三方账户。",
     progress: "正在更新资料",
     done: "资料已更新",
     failed: "更新资料失败",

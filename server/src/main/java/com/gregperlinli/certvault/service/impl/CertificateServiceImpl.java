@@ -392,6 +392,7 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
                     Objects.equals( ca.getOwner(), user.getId() ) ||
                     user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
             ) {
+                revocationService.checkRenewable(RevocationService.SSL, oldCertUuid);
                 String oldCertPem = certificate.getCert();
                 GenResponse genResponse = SslCertGenerator.renewSslCertificate(new CertRenewRequest()
                         .setCaKey(EncryptAndDecryptUtils.decrypt(ca.getPrivkey()))

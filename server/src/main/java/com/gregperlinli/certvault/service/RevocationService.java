@@ -312,6 +312,16 @@ public class RevocationService {
     }
 
     /**
+     * Refuse to renew a revoked certificate: the new version would carry the same key, but not be on the CRL
+     */
+    public void checkRenewable(String targetType, String targetUuid) {
+        if ( status(targetType, targetUuid) != null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                    "The certificate has been revoked and cannot be renewed. Request a new one instead.");
+        }
+    }
+
+    /**
      * Revocations of the current versions of many certificates at once, for list pages
      */
     public Map<String, Revocation> statuses(String targetType, Map<String, String> uuidToCertBase64) {

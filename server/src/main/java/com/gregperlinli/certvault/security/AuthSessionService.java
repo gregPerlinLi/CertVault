@@ -229,12 +229,25 @@ public class AuthSessionService {
      * @return number of sessions that were online
      */
     public int revokeUserSessions(Integer uid) {
+        return revokeUserSessions(uid, null);
+    }
+
+    /**
+     * End the sessions of a user except one
+     *
+     * @param uid         user ID
+     * @param keepSession login record UUID of the session that stays, or null to end all
+     * @return number of ended sessions that were online
+     */
+    public int revokeUserSessions(Integer uid, String keepSession) {
         List<LoginRecord> online = loginRecordMapper.selectList(
                 new QueryWrapper<LoginRecord>().eq("uid", uid).eq("online", true)
+                        .ne(keepSession != null, "uuid", keepSession)
         );
         online.forEach(record -> revokeSession(record.getUuid()));
         refreshTokenMapper.update(null, new UpdateWrapper<RefreshToken>()
                 .eq("uid", uid)
+                .ne(keepSession != null, "family", keepSession)
                 .eq("revoked", false)
                 .set("revoked", true));
         return online.size();

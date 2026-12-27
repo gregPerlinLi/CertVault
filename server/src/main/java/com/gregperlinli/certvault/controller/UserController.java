@@ -133,7 +133,8 @@ public class UserController {
      */
     @Operation(
             summary = "Update User Profile",
-            description = "Update user's own personal information\nWrite the specific part that needs to be modified, do not include any part that does not need to be changed in the body (including keys and values).",
+            description = "Update user's own personal information\nWrite the specific part that needs to be modified, do not include any part that does not need to be changed in the body (including keys and values).\n"
+                    + "Changing the password ends all other sessions. A changed email address is not used to link an external account until a superadmin confirms it.",
             responses = {
                     @ApiResponse(
                             responseCode = "422",
@@ -166,7 +167,8 @@ public class UserController {
         if (
                 userService.updateUserProfile(SecurityUtils.currentUsername(),
                         updateUserProfileDTO,
-                        false)
+                        false,
+                        SecurityUtils.currentSessionId())
         ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -242,7 +244,7 @@ public class UserController {
     @GetMapping(value = "/cert/ca")
     public ResultVO<PageDTO<CaInfoDTO>> getCas(@Parameter(name = "keyword", description = "Search keywords (Can be UUID, comments)", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                    @RequestParam(value = "keyword", required = false) String keyword,
-                                               @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired", example = "active")
+                                               @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired, due (expires within 90 days or expired in the last 30)", example = "active")
                                                    @RequestParam(value = "status", required = false) String status,
                                                @Parameter(name = "algorithm", description = "Key algorithm filter: RSA, EC, Ed25519", example = "RSA")
                                                    @RequestParam(value = "algorithm", required = false) String algorithm,
@@ -369,7 +371,7 @@ public class UserController {
     @GetMapping(value = "/cert/ssl")
     public ResultVO<PageDTO<CertInfoDTO>> getCerts(@Parameter(name = "keyword", description = "Search keywords (Can be UUID, comments)", example = "72267ce5-e94a-4cdb-b35b-63f1f385b253")
                                                        @RequestParam(value = "keyword", required = false) String keyword,
-                                                   @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired", example = "active")
+                                                   @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired, due (expires within 90 days or expired in the last 30)", example = "active")
                                                        @RequestParam(value = "status", required = false) String status,
                                                    @Parameter(name = "algorithm", description = "Key algorithm filter: RSA, EC, Ed25519", example = "RSA")
                                                        @RequestParam(value = "algorithm", required = false) String algorithm,

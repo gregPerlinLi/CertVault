@@ -86,15 +86,4 @@ public class CreateUserDTO {
         user.setDeleted(false);
         return user;
     }
-
-    public User updateUser(User user) {
-        LocalDateTime now = LocalDateTime.now();
-        user.setDisplayName(this.displayName);
-        user.setEmail(this.email);
-        user.setPassword(AuthUtils.encryptPassword(this.password));
-        user.setRole(this.role);
-        user.setModifiedAt(now);
-        user.setDeleted(false);
-        return user;
-    }
 }

@@ -22,6 +22,12 @@ public class QueryUtils {
      */
     public static final int EXPIRING_DAYS = 30;
 
+    /**
+     * The expiry runway of the dashboard: expiring within 90 days, or expired in the last 30
+     */
+    private static final int DUE_DAYS = 90;
+    private static final int DUE_PAST_DAYS = 30;
+
     private QueryUtils() {
     }
 
@@ -60,7 +66,7 @@ public class QueryUtils {
      * Apply a certificate validity filter based on not_before / not_after
      *
      * @param wrapper query wrapper
-     * @param status  pending, expired, expiring or active
+     * @param status  pending, expired, expiring, active or due
      */
     public static <T> void validity(QueryWrapper<T> wrapper, String status) {
         if ( !hasText(status) ) {
@@ -73,6 +79,8 @@ public class QueryUtils {
             case "expired" -> wrapper.lt("not_after", now);
             case "expiring" -> wrapper.le("not_before", now).ge("not_after", now).lt("not_after", soon);
             case "active" -> wrapper.le("not_before", now).ge("not_after", soon);
+            case "due" -> wrapper.le("not_before", now)
+                    .ge("not_after", now.minusDays(DUE_PAST_DAYS)).lt("not_after", now.plusDays(DUE_DAYS + 1));
             default -> {
             }
         }

@@ -65,8 +65,10 @@ public interface IUserService extends IService<User> {
      * @param username 用户名
      * @param updateUserProfileDTO 更新用户信息DTO
      * @param isSuperadmin 是否为超级管理员
+     * @param currentSession 发起请求的会话，修改密码后保留；为空时结束全部会话
      */
-    Boolean updateUserProfile(String username, UpdateUserProfileDTO updateUserProfileDTO, boolean isSuperadmin);
+    Boolean updateUserProfile(String username, UpdateUserProfileDTO updateUserProfileDTO, boolean isSuperadmin,
+                              String currentSession);
 
     //////////////////////////////////////////////////
     // The following is the admin/superadmin method //

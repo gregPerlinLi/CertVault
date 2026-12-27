@@ -324,7 +324,8 @@ class PasskeyControllerTest {
         assertEquals(200, code(call(HttpMethod.PATCH, "/api/v1/superadmin/user/" + username, admin,
                 Map.of("newPassword", PASSWORD, "removePasskeys", true))));
         assertEquals(444, code(login(device)));
-        device = add(token);
+        // The new password also ended the session
+        device = add(signIn(username));
         assertEquals(200, code(login(device)));
         assertEquals(200, code(call(HttpMethod.DELETE, "/api/v1/superadmin/user/" + username, admin, null)));
         assertEquals(444, code(login(device)));

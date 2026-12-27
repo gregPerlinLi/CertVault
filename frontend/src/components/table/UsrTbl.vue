@@ -289,6 +289,11 @@ defineExpose({
             :title="data.email">
             {{ data.email }}
           </p>
+          <StatusPill
+            v-if="data.emailConfirmed === false"
+            class="shrink-0"
+            tone="warn"
+            :label="t('users.emailUnconfirmed')" />
           <i
             v-if="editable ?? false"
             class="edit-hint pi pi-pencil text-ink-faint text-xs"></i>

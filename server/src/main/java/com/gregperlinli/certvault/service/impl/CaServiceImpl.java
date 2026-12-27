@@ -571,6 +571,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         ) {
             throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
         }
+        revocationService.checkRenewable(RevocationService.CA, oldCaUuid);
         CaRenewRequest caRenewRequest = new CaRenewRequest(ca, expiry)
                 .setExtensions(pkiExtensions.options())
                 .setParentCaUuid(ca.getParentCa());

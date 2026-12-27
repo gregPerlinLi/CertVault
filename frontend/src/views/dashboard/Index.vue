@@ -44,6 +44,8 @@ const count = reactive({
 const cas = ref<CaInfoDTO[]>([]);
 const certs = ref<CertInfoDTO[]>([]);
 const cross = ref<CrossLinkDTO[]>([]);
+/** Fetched on their own: the sample above starts with those that expire last */
+const due = reactive({ cas: [] as CaInfoDTO[], certs: [] as CertInfoDTO[] });
 /** Cross-signing to renew */
 const crossTarget = ref<CrossLinkDTO>();
 const caTotal = ref(0);
@@ -109,8 +111,12 @@ const tiles = computed(() => {
   return ret;
 });
 const runwayItems = computed<RunwayItem[]>(() => [
-  ...cas.value.map((data) => ({ variant: "ca" as const, data })),
-  ...certs.value.map((data) => ({ variant: "ssl" as const, data })),
+  ...due.cas
+    .filter((c) => !c.revokedAt)
+    .map((data) => ({ variant: "ca" as const, data })),
+  ...due.certs
+    .filter((c) => !c.revokedAt)
+    .map((data) => ({ variant: "ssl" as const, data })),
   ...cross.value.map(({ certificate: c, subject, issuer }) => ({
     variant: "cross" as const,
     data: {
@@ -227,15 +233,25 @@ const refresh = async () => {
     abort
   };
 
+  const dueParams = {
+    page: 1,
+    limit: SAMPLE,
+    status: "due" as const,
+    orderBy: "notAfter" as const,
+    isAsc: true,
+    abort
+  };
+  const getCas = isPrivileged.value ? getAllCaInfo : getAllBindedCaInfo;
+
   const jobs: Promise<unknown>[] = [
     countBindedCa({ abort }).then((v) => (count.bindedCa = v)),
     countRequestedSslCerts({ abort }).then((v) => (count.reqSsl = v)),
-    (isPrivileged.value ? getAllCaInfo : getAllBindedCaInfo)(listParams).then(
-      (p) => {
-        cas.value = p.list ?? [];
-        caTotal.value = p.total;
-      }
-    ),
+    getCas(listParams).then((p) => {
+      cas.value = p.list ?? [];
+      caTotal.value = p.total;
+    }),
+    getCas(dueParams).then((p) => (due.cas = p.list ?? [])),
+    getAllSslCertInfo(dueParams).then((p) => (due.certs = p.list ?? [])),
     getAllSslCertInfo(listParams).then((p) => {
       certs.value = p.list ?? [];
       certTotal.value = p.total;

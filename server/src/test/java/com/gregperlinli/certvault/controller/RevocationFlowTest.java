@@ -188,6 +188,9 @@ class RevocationFlowTest {
         assertTrue(n1.compareTo(n0) > 0, "CRL number increases");
         assertEquals(422, call(post("/api/v1/user/cert/ssl/" + cert + "/revoke"), userToken, Map.of("reason", 5)).get("code").asInt(),
                 "already revoked");
+        assertEquals(422, call(put("/api/v1/user/cert/ssl/" + cert), userToken, Map.of("expiry", 30)).get("code").asInt(),
+                "a renewal would bring the same key back");
+        assertEquals(2, serials("SSL", cert).size());
 
         // Key compromise also revokes every earlier version, which shares the key
         JsonNode compromised = call(post("/api/v1/user/cert/ssl/" + cert + "/revoke"), userToken,
@@ -233,6 +236,7 @@ class RevocationFlowTest {
         for (CertSerial s : serials("CA", issuing)) {
             assertNotNull(crl.getRevokedCertificate(new BigInteger(s.getSerialHex(), 16)));
         }
+        assertEquals(422, call(put("/api/v1/admin/cert/ca/" + issuing), adminToken, Map.of("expiry", 900)).get("code").asInt());
         // The revoked CA can no longer issue
         JsonNode cert = call(post("/api/v1/user/cert/ssl"), adminToken, new HashMap<>(Map.of("caUuid", issuing,
                 "algorithm", "EC", "keySize", 256, "commonName", "x.example", "country", "CN", "province", "GD",

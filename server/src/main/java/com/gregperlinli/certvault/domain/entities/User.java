@@ -53,6 +53,12 @@ public class User implements Serializable {
     private String email;
 
     /**
+     * 邮箱是否由超级管理员或第三方登录确认；用户自行修改的邮箱未经确认
+     */
+    @TableField("email_confirmed")
+    private Boolean emailConfirmed;
+
+    /**
      * 密码
      */
     @TableField("password")

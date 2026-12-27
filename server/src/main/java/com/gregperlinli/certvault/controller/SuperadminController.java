@@ -238,7 +238,7 @@ public class SuperadminController {
      */
     @Operation(
             summary = "Update user information",
-            description = "Update user information"
+            description = "Update user information. A new password ends the sessions of the user; sending the email address confirms it"
     )
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
@@ -250,7 +250,7 @@ public class SuperadminController {
                                              @PathVariable("username") String username,
                                          @io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Update user entity")
                                              @RequestBody UpdateUserProfileDTO updateUserProfileDTO) {
-        Boolean result = userService.updateUserProfile(username, updateUserProfileDTO, true);
+        Boolean result = userService.updateUserProfile(username, updateUserProfileDTO, true, SecurityUtils.currentSessionId());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "update success");
         }
