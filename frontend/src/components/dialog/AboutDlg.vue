@@ -56,9 +56,10 @@ watch(visible, async (open) => {
     icon="pi-info-circle"
     width="28rem"
     :title="t('about.title')">
-    <div class="flex flex-col gap-5">
+    <!-- The body clips its overflow: room for the glow of the logo -->
+    <div class="flex flex-col gap-5 pt-2">
       <div class="flex gap-4 items-center">
-        <AppMark class="h-14 shrink-0 w-14" />
+        <AppMarkDraw class="h-14 shrink-0 w-14" />
         <div class="flex flex-col gap-0.5 min-w-0">
           <p class="break-words font-semibold text-ink text-xl tracking-tight">
             {{ name }}

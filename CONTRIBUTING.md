@@ -38,6 +38,7 @@ These guidelines help maintain project quality and ensure contributions align wi
 - Maintain code style consistency (see `pom.xml` for Java conventions)
 - Ensure cross-platform compatibility (JVM 17+, Linux/macOS/Windows)
 - Document new features in `README.md` or `docs/`
+- Add an entry to `CHANGELOG.md` and `CHANGELOG_CN.md` under the new version, with an **Upgrading** note when something needs attention
 - Update the wiki with every change users or operators notice, see below
 
 ---

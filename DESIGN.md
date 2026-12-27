@@ -226,7 +226,7 @@ There are three levels:
 
 ### Loading screen
 
-`#splash` in `index.html`, with inline styles so it shows before the scripts: the shield and its badge are drawn as lines, then coloured in, and a light runs along the outline while loading goes on. `main.ts` removes it when the first page is ready; it never holds a page back to finish an animation.
+`#splash` in `index.html`, with inline styles so it shows before the scripts: the shield and its badge are drawn as lines, then coloured in, and a light runs along the outline while loading goes on. `main.ts` removes it when the first page is ready; it never holds a page back to finish an animation. `AppMarkDraw.vue` plays the same drawing once in the About dialog; keep both in step.
 
 ### Every new feature moves
 
