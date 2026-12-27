@@ -114,7 +114,7 @@ docker compose -f docker-compose-with-postgres.yml up -d
 - [How to deployment](docs/Deployment.md)
 - [Connecting AI clients (MCP)](docs/MCP.md)
 - [Cross-signing CAs](docs/Cross-signing.md)
-- How to use
+- [How to use](https://github.com/gregPerlinLi/CertVault/wiki)
 
 ## ⚙️ API Documentation
 
