@@ -556,7 +556,13 @@ onBeforeMount(() => refresh());
             <OperationButton
               v-if="canManage"
               icon="pi-sync"
-              :blocked="isExternal(data) ? t('cert.renewExternal') : undefined"
+              :blocked="
+                isExternal(data)
+                  ? t('cert.renewExternal')
+                  : isRevoked(data)
+                    ? t('cert.renewRevoked')
+                    : undefined
+              "
               :label="t('cert.op.renew')"
               @click="open('renewCert', data)" />
             <OperationButton

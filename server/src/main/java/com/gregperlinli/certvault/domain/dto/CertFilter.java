@@ -3,7 +3,7 @@ package com.gregperlinli.certvault.domain.dto;
 /**
  * Filters for certificate lists
  *
- * @param status    validity: pending, active, expiring or expired
+ * @param status    validity: pending, active, expiring, expired or due (expires within 90 days or expired in the last 30)
  * @param algorithm key algorithm: RSA, EC or Ed25519
  * @param type      CA type: root or intermediate (CA lists only)
  * @param available CA availability (CA lists only)

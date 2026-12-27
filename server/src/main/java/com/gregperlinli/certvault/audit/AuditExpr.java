@@ -43,6 +43,9 @@ public final class AuditExpr {
         if ( Boolean.TRUE.equals(dto.getRemovePasskeys()) ) {
             fields.add("passkeys");
         }
+        if ( Boolean.TRUE.equals(dto.getRevokeTokens()) ) {
+            fields.add("tokens");
+        }
         return fields;
     }
 }

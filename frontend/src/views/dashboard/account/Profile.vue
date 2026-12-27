@@ -12,6 +12,7 @@ const {
   username,
   displayName,
   email,
+  isEmailConfirmed,
   displayRole,
   getRoleClass,
   isPasswdInit
@@ -129,6 +130,16 @@ const onSubmitNewPassword = async (proof?: IdentityProof) => {
           <dd>
             <Transition mode="out-in" name="swap">
               <span :key="email ?? ''" class="truncate">{{ email }}</span>
+            </Transition>
+            <Transition name="fade">
+              <StatusPill
+                v-if="isEmailConfirmed === false"
+                v-tooltip.top="t('profile.emailUnconfirmedHint')"
+                class="mr-auto shrink-0"
+                tabindex="0"
+                tone="warn"
+                :aria-label="`${t('users.emailUnconfirmed')}: ${t('profile.emailUnconfirmedHint')}`"
+                :label="t('users.emailUnconfirmed')" />
             </Transition>
             <Button
               icon="pi pi-pen-to-square"

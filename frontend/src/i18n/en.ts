@@ -323,6 +323,8 @@ const en = {
       active: "Valid",
       expiring: "Expiring"
     },
+    renewRevoked:
+      "This certificate has been revoked and cannot be renewed. Request a new one, which gets a new private key.",
     renewExternal:
       "This CA was issued outside this platform and cannot be renewed here. Ask its issuer for a new certificate, then import it again.",
     op: {
@@ -792,6 +794,13 @@ const en = {
     emailProgress: "Updating email",
     emailDone: "Email updated",
     emailFailed: "Failed to update email",
+    emailUnconfirmed: "Unconfirmed",
+    confirmEmail: {
+      title: "Confirm email",
+      message:
+        "Confirm that {email} belongs to {name}? An external account with this address can then sign in to the account.",
+      done: "Email confirmed"
+    },
     del: {
       header: "Delete users",
       message: "Delete {n} selected users? This cannot be undone.",
@@ -844,6 +853,10 @@ const en = {
   resetPasswd: {
     passkeys: "Also remove the user's passkeys",
     passkeysHint: "For a lost device or an account that may be compromised.",
+    tokens: "Also revoke the user's API tokens and applications",
+    tokensHint:
+      "For an account that may be compromised. Scripts and applications using them stop working.",
+    hint: "The user is signed out on all devices.",
     title: "Reset password",
     subtitle: "For {name}",
     label: "New password",
@@ -910,7 +923,8 @@ const en = {
     role: "Role",
     edit: "Edit",
     passwordTitle: "Password",
-    passwordHint: "Enter a new password and confirm it is you.",
+    passwordHint:
+      "Enter a new password and confirm it is you. Your other devices are signed out; API tokens keep working.",
     passwordInitHint:
       "Your account has no password yet. Set one so you can also sign in with it.",
     passwordDone: "Password changed",
@@ -921,6 +935,10 @@ const en = {
     editEmail: "Edit email",
     nameRequired: "Display name is required",
     emailRequired: "Email is required",
+    emailHint:
+      "A superadmin has to confirm the new address before it can link an external account.",
+    emailUnconfirmedHint:
+      "A superadmin has to confirm this address before it can link an external account.",
     progress: "Updating profile",
     done: "Profile updated",
     failed: "Failed to update profile",

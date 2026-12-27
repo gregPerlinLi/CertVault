@@ -27,11 +27,12 @@ export interface PageParams<T extends string | undefined = undefined> {
 }
 
 export type CertStatusFilter = "pending" | "active" | "expiring" | "expired";
+/** "due": expires within 90 days or expired in the last 30, for the expiry runway */
 export type KeyAlgorithm = "RSA" | "EC" | "Ed25519";
 export type CertOrderBy =
   "uuid" | "comment" | "owner" | "status" | "notAfter" | "createdAt";
 export interface CertFilterParams {
-  status?: CertStatusFilter;
+  status?: CertStatusFilter | "due";
   algorithm?: KeyAlgorithm;
 }
 export interface CaFilterParams extends CertFilterParams {
@@ -180,6 +181,8 @@ export interface UserProfileDTO {
   email: string;
   role: 1 | 2 | 3;
   isPasswordInitialized: boolean;
+  /** False after the user changed the address, until a superadmin confirms it */
+  emailConfirmed: boolean;
 }
 
 export interface PasskeyDTO {

@@ -94,4 +94,16 @@ public class UpdateUserProfileDTO {
     )
     private Boolean removePasskeys;
 
+    /**
+     * Revoke all API tokens and authorized applications of the user (superadmin only)
+     */
+    @Schema(
+            name = "revokeTokens",
+            description = "Revoke all API tokens and authorized applications of the user. Only for superadmins, ignored for the own profile",
+            example = "false",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+            type = "boolean"
+    )
+    private Boolean revokeTokens;
+
 }

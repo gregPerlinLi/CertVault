@@ -111,7 +111,7 @@ public class AdminController {
     @GetMapping(value = "/cert/ca")
     public ResultVO<PageDTO<CaInfoDTO>> getCas(@Parameter(name = "keyword", description = "Search keywords (Can be UUID, comments)", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                    @RequestParam(value = "keyword", required = false) String keyword,
-                                               @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired", example = "active")
+                                               @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired, due (expires within 90 days or expired in the last 30)", example = "active")
                                                    @RequestParam(value = "status", required = false) String status,
                                                @Parameter(name = "algorithm", description = "Key algorithm filter: RSA, EC, Ed25519", example = "RSA")
                                                    @RequestParam(value = "algorithm", required = false) String algorithm,
