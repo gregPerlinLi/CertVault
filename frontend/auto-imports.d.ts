@@ -6,6 +6,8 @@
 // biome-ignore lint: disable
 export {}
 declare global {
+  const DEFAULT_LOGO: typeof import('./src/composables/branding')['DEFAULT_LOGO']
+  const DEFAULT_NAME: typeof import('./src/composables/branding')['DEFAULT_NAME']
   const EffectScope: typeof import('vue')['EffectScope']
   const UserRole: typeof import('./src/stores/user')['UserRole']
   const asyncComputed: typeof import('@vueuse/core')['asyncComputed']
@@ -115,6 +117,7 @@ declare global {
   const unref: typeof import('vue')['unref']
   const unrefElement: typeof import('@vueuse/core')['unrefElement']
   const until: typeof import('@vueuse/core')['until']
+  const useAbout: typeof import('./src/composables/about')['useAbout']
   const useActiveElement: typeof import('@vueuse/core')['useActiveElement']
   const useAnimate: typeof import('@vueuse/core')['useAnimate']
   const useArrayDifference: typeof import('@vueuse/core')['useArrayDifference']
@@ -138,6 +141,7 @@ declare global {
   const useBase64: typeof import('@vueuse/core')['useBase64']
   const useBattery: typeof import('@vueuse/core')['useBattery']
   const useBluetooth: typeof import('@vueuse/core')['useBluetooth']
+  const useBranding: typeof import('./src/composables/branding')['useBranding']
   const useBreakpoints: typeof import('@vueuse/core')['useBreakpoints']
   const useBroadcastChannel: typeof import('@vueuse/core')['useBroadcastChannel']
   const useBrowserLocation: typeof import('@vueuse/core')['useBrowserLocation']

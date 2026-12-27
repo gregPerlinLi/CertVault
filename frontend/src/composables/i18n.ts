@@ -39,17 +39,18 @@ export const useI18n = createGlobalState(() => {
     document.documentElement.lang = locale.value;
   });
 
+  const { name } = useBranding();
+
+  /** {app} is the name of this installation */
   const t = (
     key: MessageKey,
     params?: Record<string, string | number | null | undefined>
   ) => {
     const raw =
       lookup(dictionaries[locale.value], key) ?? lookup(en, key) ?? key;
-    return params === undefined
-      ? raw
-      : raw.replace(/\{(\w+)\}/g, (m, p) =>
-          params[p] === undefined || params[p] === null ? m : String(params[p])
-        );
+    return raw.replace(/\{(\w+)\}/g, (m, p) =>
+      String(params?.[p] ?? (p === "app" ? name.value : m))
+    );
   };
 
   const toDate = (v: string | number | Date) => {

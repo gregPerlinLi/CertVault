@@ -301,8 +301,8 @@ export interface CreatedApiTokenDTO {
 
 export interface SystemSettingDTO {
   key: string;
-  group: "session" | "passkey" | "ai" | "pki" | "audit";
-  type: "BOOLEAN" | "INTEGER" | "DURATION" | "TEXT" | "LIST";
+  group: "branding" | "session" | "passkey" | "ai" | "pki" | "audit";
+  type: "BOOLEAN" | "INTEGER" | "DURATION" | "TEXT" | "LIST" | "IMAGE";
   /** Environment variable it takes precedence over */
   env: string;
   value: string;

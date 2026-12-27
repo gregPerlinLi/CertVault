@@ -26,7 +26,8 @@ public enum TokenPermission {
 
     // ---- read ----
     PROFILE_READ("profile:read", TokenScope.READ, AccountTypeConstant.USER, false,
-            route("GET", "/api/*/user/profile"), route("GET", "/api/*/user/mcp")),
+            route("GET", "/api/*/user/profile"), route("GET", "/api/*/user/mcp"),
+            route("GET", "/api/*/user/about")),
     SSL_READ("ssl:read", TokenScope.READ, AccountTypeConstant.USER, false,
             route("GET", "/api/*/user/cert/ssl"), route("GET", "/api/*/user/cert/ssl/count"),
             route("GET", "/api/*/user/cert/ssl/*/cer"), route("GET", "/api/*/user/cert/ssl/*/chains")),

@@ -164,6 +164,39 @@ class SystemSettingControllerTest {
     }
 
     @Test
+    void nameAndLogoAreShownBeforeSigningIn() throws Exception {
+        String uri = "/api/v1/auth/branding";
+        assertEquals("CertVault", call(HttpMethod.GET, uri, null, null).at("/data/name").asString());
+        assertEquals("", call(HttpMethod.GET, uri, null, null).at("/data/logo").asString());
+
+        // The largest upload the web UI allows
+        String logo = "data:image/png;base64," + Base64.getEncoder().encodeToString(new byte[40 * 1024]);
+        JsonNode changed = call(HttpMethod.PATCH, URI, token, Map.of("password", PASSWORD, "values",
+                Map.of("branding.name", " Example PKI ", "branding.logo", logo)));
+        assertEquals(200, code(changed), changed.toString());
+        assertTrue(changed.toString().contains("image/png, 40 KB"), changed.toString());
+        assertEquals("Example PKI", call(HttpMethod.GET, uri, null, null).at("/data/name").asString());
+        assertEquals(logo, call(HttpMethod.GET, uri, null, null).at("/data/logo").asString());
+        assertEquals(200, code(change("branding.logo", "https://example.com/logo.svg?v=2")));
+
+        for ( String bad : List.of("javascript:alert(1)", "http://example.com/a.png", "data:text/html;base64,PGI+",
+                "data:image/png;base64,\" onerror=", logo + "A".repeat(10_000)) ) {
+            assertEquals(422, code(change("branding.logo", bad)), bad.substring(0, 15));
+        }
+        assertEquals(422, code(change("branding.name", " ")));
+        assertEquals(422, code(change("branding.name", "x".repeat(41))));
+        assertEquals(200, code(change("branding.logo", "")));
+        assertEquals("", call(HttpMethod.GET, uri, null, null).at("/data/logo").asString());
+    }
+
+    @Test
+    void onlySignedInUsersSeeTheVersion() throws Exception {
+        assertEquals(401, code(call(HttpMethod.GET, "/api/v1/user/about", null, null)));
+        assertFalse(call(HttpMethod.GET, "/api/v1/user/about", signIn(newUser(AccountTypeConstant.USER)), null)
+                .at("/data/version").asString().isBlank());
+    }
+
+    @Test
     void followsOtherReplicas() {
         systemSettingMapper.insert(new SystemSetting("pki.crl-base-url", "http://pki.test", "other", LocalDateTime.now()));
         // Written by hand or by another version: ignored, the rest still applies

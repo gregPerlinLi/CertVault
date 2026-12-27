@@ -125,6 +125,12 @@ auth:
     # Comma separated origin patterns, e.g. https://certvault.example.com. Leave empty to disable CORS.
     allowed-origins: ${AUTH_CORS_ALLOWED_ORIGINS:}
 
+branding:
+  # Name of this installation on the sign-in page, in the sidebar and in the browser tab
+  name: ${BRANDING_NAME:CertVault}
+  # Its logo: an https address or a data URL, empty for the CertVault logo
+  logo: ${BRANDING_LOGO:}
+
 pki:
   # Public base URL for the CA issuers link (Authority Information Access) in issued certificates;
   # defaults to SERVER_BASE_URL, set to an empty value to omit AIA

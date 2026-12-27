@@ -8,11 +8,14 @@ export {}
 /* prettier-ignore */
 declare module 'vue' {
   export interface GlobalComponents {
+    AboutDlg: typeof import('./src/components/dialog/AboutDlg.vue')['default']
     AddPasskeyDlg: typeof import('./src/components/dialog/passkey/AddPasskeyDlg.vue')['default']
     ApiTokenFormDlg: typeof import('./src/components/dialog/token/ApiTokenFormDlg.vue')['default']
     ApiTokenTbl: typeof import('./src/components/table/ApiTokenTbl.vue')['default']
+    AppBrand: typeof import('./src/components/ui/AppBrand.vue')['default']
     AppHeader: typeof import('./src/components/AppHeader.vue')['default']
     AppleProfilePanel: typeof import('./src/components/ui/AppleProfilePanel.vue')['default']
+    AppMark: typeof import('./src/components/ui/AppMark.vue')['default']
     AppSidebar: typeof import('./src/components/AppSidebar.vue')['default']
     AuditLogTbl: typeof import('./src/components/table/AuditLogTbl.vue')['default']
     AuthorizeForm: typeof import('./src/components/oauth/AuthorizeForm.vue')['default']
@@ -54,6 +57,7 @@ declare module 'vue' {
     InputText: typeof import('primevue/inputtext')['default']
     Island: typeof import('./src/components/ui/Island.vue')['default']
     LoadingPlaceholder: typeof import('./src/components/placeholder/LoadingPlaceholder.vue')['default']
+    LogoField: typeof import('./src/components/ui/LogoField.vue')['default']
     McpConnectPanel: typeof import('./src/components/ui/McpConnectPanel.vue')['default']
     Menu: typeof import('primevue/menu')['default']
     MngUsrSessDlg: typeof import('./src/components/dialog/user/MngUsrSessDlg.vue')['default']

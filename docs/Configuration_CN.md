@@ -11,7 +11,7 @@
 超级管理员可以在“系统设置”页面修改其中的许多配置，保存时需用密码或通行密钥确认。修改不需要重启即可生效，其他副本约 10 秒内同步，并记入审计日志。
 
 - 在网页中设置的值优先于环境变量和 Helm 配置。之后再改环境变量不会生效，除非先在该页面恢复为环境变量的值。
-- 可在网页修改：会话有效期与历史（`auth.jwt.access-token-ttl`、`auth.refresh-token.ttl`、`auth.session.retention-days`）、`auth.passkey.*`、`audit.retention-days`、`audit.stdout`、`pki.*`、MCP 的频率限制与链接有效期，以及 OAuth 的有效期、DCR 和 CIMD 设置。
+- 可在网页修改：平台名称与 Logo（`branding.*`）、会话有效期与历史（`auth.jwt.access-token-ttl`、`auth.refresh-token.ttl`、`auth.session.retention-days`）、`auth.passkey.*`、`audit.retention-days`、`audit.stdout`、`pki.*`、MCP 的频率限制与链接有效期，以及 OAuth 的有效期、DCR 和 CIMD 设置。
 - 第三方登录（OIDC / OAuth2）也在该页面管理：可添加、修改、停用和删除提供商，并从签发者地址自动读取端点。修改来自环境变量或 Helm 的提供商后，以网页中的配置为准，可随时恢复。`ENABLE_OIDC=false` 只停用环境变量中的提供商。客户端密钥用 `encrypt.rsa.key` 加密保存，不会再显示。
 - 其余配置只在启动时读取，仍需通过环境变量修改：数据库、密钥、`SERVER_BASE_URL`、CORS、Cookie，以及 `MCP_ENABLED` / `OAUTH_SERVER_ENABLED`。
 - 如果某项设置导致无法登录，可从 `system_setting` 表中删除对应的行，约 10 秒内恢复为环境变量的值。
@@ -208,7 +208,16 @@ MCP 端点（`/mcp`）让 AI 客户端使用带 `mcp` 权限的 API 令牌访问
 | `logging.level.com.gregperlinli.certvault` | 字符串 | 否  | `debug`/`info`/`warn`/`error` | `SPRING_LOGGING_LEVEL_COM_GREGPERLINLI_CERTVAULT` | 模块日志级别       |
 | `logging.level.org.springframework`        | 字符串 | 否  | `debug`/`info`/`warn`/`error` | `SPRING_LOGGING_LEVEL_ORG_SPRINGFRAMEWORK`        | Spring框架日志级别 |
 
-### 3. PKI 扩展与吊销
+### 3. 平台名称与 Logo
+
+| 配置项 | 类型 | 必填 | 默认值 | 环境变量 | 说明 |
+|---|---|---|---|---|---|
+| `branding.name` | 字符串 | 否 | `CertVault` | `BRANDING_NAME` | 显示在登录页、侧边栏和浏览器标签页，最多 40 个字符 |
+| `branding.logo` | 字符串 | 否 | 空 | `BRANDING_LOGO` | https 地址或 data URL（`data:image/…;base64,…`）。留空使用 CertVault 的 Logo，建议使用方形图片 |
+
+使用 Helm 部署时，对应 `branding.name` 和 `branding.logo`。也可以在“系统设置”中上传不超过 40 KB 的图片。浏览器的通行密钥提示中显示的名称是另一项配置：`auth.passkey.rp-name`。
+
+### 4. PKI 扩展与吊销
 
 | 配置项                | 类型   | 必填 | 示例值                              | 环境变量               | 说明 |
 |--------------------|------|----|----------------------------------|--------------------|----|

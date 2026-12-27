@@ -162,9 +162,10 @@ const trySignIn = async (ev: Event) => {
 
     <div class="glass flex flex-col gap-6 max-w-sm p-7 rise w-full sm:p-8">
       <div class="flex flex-col gap-3 items-start">
-        <img class="h-11 w-11" alt="" draggable="false" src="/favicon.svg" />
+        <AppMark class="h-11 w-11" />
         <div>
-          <h1 class="font-semibold text-2xl text-ink tracking-tight">
+          <h1
+            class="break-words font-semibold text-2xl text-balance text-ink tracking-tight">
             {{ t("auth.title") }}
           </h1>
           <p class="text-ink-muted text-sm">{{ t("auth.subtitle") }}</p>

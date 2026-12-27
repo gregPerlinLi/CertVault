@@ -3,6 +3,7 @@ package com.gregperlinli.certvault.service;
 import com.gregperlinli.certvault.certificate.PkiExtensions;
 import com.gregperlinli.certvault.config.properties.AuditProperties;
 import com.gregperlinli.certvault.config.properties.AuthProperties;
+import com.gregperlinli.certvault.config.properties.BrandingProperties;
 import com.gregperlinli.certvault.config.properties.McpProperties;
 import com.gregperlinli.certvault.config.properties.OAuthServerProperties;
 import com.gregperlinli.certvault.config.properties.PkiProperties;
@@ -39,7 +40,11 @@ import java.util.function.UnaryOperator;
 @Service
 public class SystemSettingService implements SmartInitializingSingleton {
 
-    public enum Type { BOOLEAN, INTEGER, DURATION, TEXT, LIST }
+    public enum Type { BOOLEAN, INTEGER, DURATION, TEXT, LIST, IMAGE }
+
+    private static final int MAX_LENGTH = 2000;
+    /** 40 KB as Base64 */
+    private static final int MAX_IMAGE_LENGTH = 60_000;
 
     /**
      * A setting as shown in the web UI
@@ -54,7 +59,7 @@ public class SystemSettingService implements SmartInitializingSingleton {
                           boolean overridden, Long min, Long max, String updatedBy, LocalDateTime updatedAt) {
     }
 
-    /** What changed, for the audit log */
+    /** What changed, for the audit log; an uploaded image is only described */
     public record Change(String key, String from, String to) {
         @Override
         public String toString() {
@@ -80,11 +85,18 @@ public class SystemSettingService implements SmartInitializingSingleton {
 
     public SystemSettingService(SystemSettingMapper mapper, PkiExtensions pkiExtensions, PasskeyService passkeyService,
                                 TransactionTemplate transactions, AuthProperties auth, AuditProperties audit,
-                                McpProperties mcp, OAuthServerProperties oauth, PkiProperties pki) {
+                                McpProperties mcp, OAuthServerProperties oauth, PkiProperties pki,
+                                BrandingProperties branding) {
         this.mapper = mapper;
         this.pkiExtensions = pkiExtensions;
         this.passkeyService = passkeyService;
         this.transactions = transactions;
+
+        text("branding.name", "branding", "BRANDING_NAME", branding::getName, branding::setName, v -> {
+            require(!v.isEmpty() && v.length() <= 40, "needs 1 to 40 characters");
+            return v;
+        });
+        image("branding.logo", "branding", "BRANDING_LOGO", branding::getLogo, branding::setLogo);
 
         duration("auth.jwt.access-token-ttl", "session", "AUTH_ACCESS_TOKEN_TTL", 60, 86400,
                 auth.getJwt()::getAccessTokenTtl, auth.getJwt()::setAccessTokenTtl);
@@ -215,7 +227,8 @@ public class SystemSettingService implements SmartInitializingSingleton {
         target.keySet().forEach(k -> {
             String now = applied.get(k);
             if ( !Objects.equals(before.get(k), now) ) {
-                changes.add(new Change(k, before.get(k), now));
+                Type type = definitions.get(k).type();
+                changes.add(new Change(k, describe(type, before.get(k)), describe(type, now)));
             }
         });
         log.info("System settings changed by [{}]: {}", username, changes);
@@ -278,7 +291,7 @@ public class SystemSettingService implements SmartInitializingSingleton {
     private static String normalize(Definition d, String value) {
         try {
             String v = d.normalize().apply(value.trim());
-            require(v.length() <= 2000, "is too long");
+            require(v.length() <= (d.type() == Type.IMAGE ? MAX_IMAGE_LENGTH : MAX_LENGTH), "is too long");
             return v;
         } catch ( IllegalArgumentException e ) {
             throw invalid(d.key() + " " + e.getMessage());
@@ -326,6 +339,21 @@ public class SystemSettingService implements SmartInitializingSingleton {
                       UnaryOperator<String> normalize) {
         add(new Definition(key, group, Type.TEXT, env, null, null, () -> getter.get() == null ? "" : getter.get().trim(),
                 setter, normalize));
+    }
+
+    private void image(String key, String group, String env, Supplier<String> getter, Consumer<String> setter) {
+        add(new Definition(key, group, Type.IMAGE, env, null, null, () -> getter.get() == null ? "" : getter.get().trim(),
+                setter, v -> {
+            require(v.isEmpty() || v.matches("https://[^\\s/]+(/\\S*)?")
+                            || v.matches("data:image/(png|jpeg|webp|svg\\+xml);base64,[A-Za-z0-9+/]+=*"),
+                    "must be a PNG, JPEG, WebP or SVG image, or an address starting with https://");
+            return v;
+        }));
+    }
+
+    private static String describe(Type type, String value) {
+        return type == Type.IMAGE && value.startsWith("data:")
+                ? value.substring(5, Math.max(5, value.indexOf(';'))) + ", " + value.length() * 3 / 4 / 1024 + " KB" : value;
     }
 
     private void list(String key, String group, String env, Supplier<List<String>> getter, Consumer<List<String>> setter,

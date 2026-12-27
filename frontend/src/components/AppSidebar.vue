@@ -12,6 +12,7 @@ const emit = defineEmits<{ navigate: [] }>();
 /* Services */
 const route = useRoute();
 const { t } = useI18n();
+const { visible: aboutOpen } = useAbout();
 
 /* Stores */
 const { displayRole, isAdmin, isSuperadmin } = useUserStore();
@@ -40,6 +41,12 @@ watch(
   },
   { immediate: true }
 );
+
+/* Actions */
+const openAbout = () => {
+  emit("navigate");
+  aboutOpen.value = true;
+};
 
 /* Computed */
 const groups = computed<NavGroup[]>(() => {
@@ -188,14 +195,23 @@ useResizeObserver(listEl, syncPill);
       <p class="text-ink-faint text-xs">
         {{ t("nav.viewAs", { role: displayRole ?? "" }) }}
       </p>
-      <a
-        class="hover:text-accent inline-flex items-center gap-1.5 text-ink-muted text-xs"
-        href="/swagger-ui/index.html"
-        rel="noopener noreferrer"
-        target="_blank">
-        {{ t("nav.apiDocs") }}
-        <i class="pi pi-arrow-up-right text-[0.6rem]"></i>
-      </a>
+      <div class="flex gap-4 items-center">
+        <a
+          class="hover:text-accent inline-flex items-center gap-1.5 text-ink-muted text-xs"
+          href="/swagger-ui/index.html"
+          rel="noopener noreferrer"
+          target="_blank">
+          {{ t("nav.apiDocs") }}
+          <i class="pi pi-arrow-up-right text-[0.6rem]"></i>
+        </a>
+        <button
+          class="cursor-pointer hover:text-accent text-ink-muted text-xs"
+          type="button"
+          aria-haspopup="dialog"
+          @click="openAbout">
+          {{ t("about.title") }}
+        </button>
+      </div>
     </div>
   </nav>
 </template>

@@ -67,11 +67,7 @@ onBeforeUnmount(() => clearTimeout(timer));
           class="mb-6 mx-2 nav-logo pt-1"
           to="/dashboard"
           :aria-label="t('nav.home')">
-          <img
-            class="h-9 max-w-none"
-            alt="CertVault"
-            draggable="false"
-            src="@/assets/logo.svg" />
+          <AppBrand />
         </RouterLink>
         <!-- The open panel covers the toggle in the header -->
         <Transition name="fade">
@@ -96,11 +92,7 @@ onBeforeUnmount(() => clearTimeout(timer));
       class="glass-drawer"
       :pt="{ content: { class: 'flex flex-col' } }">
       <template #header>
-        <img
-          class="h-8"
-          alt="CertVault"
-          draggable="false"
-          src="@/assets/logo.svg" />
+        <AppBrand />
       </template>
       <AppSidebar class="grow" @navigate="drawer = false" />
     </Drawer>
@@ -122,6 +114,8 @@ onBeforeUnmount(() => clearTimeout(timer));
         </RouterView>
       </main>
     </div>
+
+    <AboutDlg />
   </div>
 </template>
 

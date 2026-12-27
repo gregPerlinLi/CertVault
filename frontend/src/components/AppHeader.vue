@@ -15,6 +15,7 @@ const { t, locale } = useI18n();
 const { preference, setPreference } = useTheme();
 const { success, info, error, remove } = useNotify();
 const { pinned, toggle: toggleSidebar } = useSidebar();
+const { visible: aboutOpen } = useAbout();
 
 /* Stores */
 const user = useUserStore();
@@ -69,6 +70,11 @@ const menuItems = computed(() => [
     command: () => router.push("/dashboard/account/integrations")
   },
   { separator: true },
+  {
+    label: t("about.title"),
+    icon: "pi pi-info-circle",
+    command: () => (aboutOpen.value = true)
+  },
   {
     label: t("auth.signOut"),
     icon: "pi pi-sign-out",

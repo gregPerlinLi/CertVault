@@ -188,7 +188,7 @@ const en = {
     openMenu: "Open navigation",
     pin: "Pin the sidebar",
     float: "Use a floating sidebar",
-    home: "CertVault home"
+    home: "{app} home"
   },
   header: {
     themeAuto: "Theme: follow system",
@@ -200,7 +200,7 @@ const en = {
   },
   auth: {
     passkey: "Sign in with a passkey",
-    title: "Sign in to CertVault",
+    title: "Sign in to {app}",
     subtitle: "Your private certificate authority",
     username: "Username or email",
     password: "Password",
@@ -212,7 +212,7 @@ const en = {
     continueWith: "Continue with {name}",
     signOut: "Sign out",
     signOutHeader: "Sign out",
-    signOutMessage: "Sign out of CertVault on this device?",
+    signOutMessage: "Sign out of {app} on this device?",
     signingOut: "Signing out",
     signedOut: "Signed out",
     signOutFailed: "Sign-out failed",
@@ -994,6 +994,25 @@ const en = {
     unsupported: "This browser does not support passkeys.",
     disabled: "Passkeys are not enabled on this server."
   },
+  logo: {
+    hint: "An https address, or upload an image of up to 40 KB.",
+    upload: "Upload",
+    uploaded: "Uploaded image",
+    builtIn: "built-in logo",
+    remove: "Remove image",
+    tooLarge: "The image must not be larger than 40 KB",
+    wrongType: "Only PNG, JPEG, WebP and SVG images are supported"
+  },
+  about: {
+    title: "About",
+    tagline: "Self-hosted private certificate authority",
+    poweredBy: "Built with CertVault",
+    version: "Version",
+    license: "License",
+    docs: "Documentation",
+    source: "Source code",
+    issues: "Report a problem"
+  },
   settings: {
     intro:
       "Changes apply as soon as they are saved, without a restart, and take precedence over environment variables and Helm values.",
@@ -1024,6 +1043,10 @@ const en = {
     leaveMessage: "Changes not saved yet will be lost: {n}.",
     stay: "Keep editing",
     groups: {
+      branding: {
+        title: "Name and logo",
+        desc: "Shown on the sign-in page, in the sidebar and in the browser tab, also to people who are not signed in."
+      },
       session: {
         title: "Sign-in and sessions",
         desc: "New lifetimes apply to credentials issued from now on."
@@ -1046,6 +1069,14 @@ const en = {
       }
     },
     items: {
+      branding_name: {
+        label: "Platform name",
+        desc: "Up to 40 characters. The name in passkey prompts is set separately under Passkeys below."
+      },
+      branding_logo: {
+        label: "Platform logo",
+        desc: "An https address, or upload an image of up to 40 KB, preferably square. Also the icon of the browser tab. Remove it to show the built-in logo."
+      },
       auth_jwt_access_token_ttl: {
         label: "Access token lifetime",
         desc: "Renewed automatically by the web UI; rarely needs changing."
@@ -1165,11 +1196,6 @@ const en = {
     idInvalid:
       "Lower case letters, digits, - and _ only, starting with a letter or digit",
     logo: "Logo",
-    logoHint: "An https address, or upload an image of up to 40 KB.",
-    logoUpload: "Upload",
-    logoUploaded: "Uploaded image",
-    logoRemove: "Remove logo",
-    logoTooLarge: "The image must not be larger than 40 KB",
     redirect: "Redirect address, to be registered at the provider",
     clientId: "Client ID",
     clientSecret: "Client secret",
@@ -1214,7 +1240,7 @@ const en = {
   oauth: {
     pageTitle: "Authorize application",
     loading: "Loading the request",
-    wants: "“{name}” wants to access your CertVault account",
+    wants: "“{name}” wants to access your {app} account",
     official: "Official CertVault app",
     unverified: "Unverified application",
     account: "Your account",
@@ -1586,15 +1612,15 @@ const en = {
       legendBroken: "Signature mismatch",
       statusPlatform:
         "Complete chain: every signature verifies up to a root CA on this platform",
-      platformCa: "CertVault CA",
-      addedFromPlatform: "From CertVault",
+      platformCa: "{app} CA",
+      addedFromPlatform: "From {app}",
       fromPlatform: "Completed from the CAs on this platform",
-      platformCount: "{n} completed from CertVault",
+      platformCount: "{n} completed from {app}",
       platformNote: "Managed on this platform as “{name}”",
       platformHidden: "A CA on this platform that you cannot access",
       platformDisabled: "Disabled",
-      legendPlatform: "CertVault CA",
-      legendPlatformLink: "Completed from CertVault",
+      legendPlatform: "{app} CA",
+      legendPlatformLink: "Completed from {app}",
       hierarchy: "Certificate hierarchy",
       statusComplete:
         "Complete chain: every signature verifies up to a self-signed root",

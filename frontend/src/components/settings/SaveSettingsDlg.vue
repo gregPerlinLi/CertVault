@@ -76,7 +76,20 @@ watch(visible, () => (password.value = ""));
           <p class="font-medium text-ink text-sm">
             {{ t(settingText(setting.key).label) }}
           </p>
-          <p class="break-all text-ink-muted text-xs">
+          <p
+            v-if="setting.type === 'IMAGE'"
+            class="flex gap-2.5 items-center mt-1.5 text-ink-muted text-xs">
+            <AppMark class="h-7 opacity-50 w-7" :src="setting.value" />
+            <i
+              class="pi pi-arrow-right text-[0.625rem]"
+              :aria-label="t('settings.becomes')"
+              role="img"></i>
+            <AppMark class="h-7 w-7" :src="value ?? setting.defaultValue" />
+            <template v-if="value === null">
+              ({{ t("settings.fromEnv") }})
+            </template>
+          </p>
+          <p v-else class="break-all text-ink-muted text-xs">
             <span class="line-through">{{ show(setting, setting.value) }}</span>
             <i
               class="mx-1.5 pi pi-arrow-right text-[0.625rem]"
