@@ -116,7 +116,7 @@ docker compose -f docker-compose-with-postgres.yml up -d
 - [如何部署](docs/Deployment_CN.md)
 - [连接 AI 客户端（MCP）](docs/MCP_CN.md)
 - [CA 交叉签发](docs/Cross-signing_CN.md)
-- 如何使用
+- [如何使用](https://github.com/gregPerlinLi/CertVault/wiki/Home-CN)
 
 ## ⚙️ API 文档
 
