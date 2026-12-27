@@ -16,6 +16,7 @@ declare module 'vue' {
     AppHeader: typeof import('./src/components/AppHeader.vue')['default']
     AppleProfilePanel: typeof import('./src/components/ui/AppleProfilePanel.vue')['default']
     AppMark: typeof import('./src/components/ui/AppMark.vue')['default']
+    AppMarkDraw: typeof import('./src/components/ui/AppMarkDraw.vue')['default']
     AppSidebar: typeof import('./src/components/AppSidebar.vue')['default']
     AuditLogTbl: typeof import('./src/components/table/AuditLogTbl.vue')['default']
     AuthorizeForm: typeof import('./src/components/oauth/AuthorizeForm.vue')['default']
