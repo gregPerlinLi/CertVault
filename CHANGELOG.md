@@ -8,7 +8,7 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
-## 3.12.2 - 2026-12-27
+## [3.12.2] - 2026-12-27
 
 ### Added
 
@@ -413,6 +413,7 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 First release: root and intermediate CAs, SSL certificates, import of CAs, user management with three roles, binding of users to CAs, OIDC sign-in, Docker Compose files and a Helm chart.
 
 [Unreleased]: https://github.com/gregPerlinLi/CertVault/commits/dev
+[3.12.2]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.12.2
 [3.0.19]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.19
 [3.0.15]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.15
 [2.11.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.11.0

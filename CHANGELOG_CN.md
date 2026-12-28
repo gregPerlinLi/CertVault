@@ -8,7 +8,7 @@
 
 ## [未发布]
 
-## 3.12.2 - 2026-12-27
+## [3.12.2] - 2026-12-27
 
 ### 新增
 
@@ -413,6 +413,7 @@
 首个正式版本：根 CA 与中间 CA、SSL 证书、导入 CA、三种角色的用户管理、CA 绑定用户、OIDC 登录、Docker Compose 文件和 Helm Chart。
 
 [未发布]: https://github.com/gregPerlinLi/CertVault/commits/dev
+[3.12.2]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.12.2
 [3.0.19]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.19
 [3.0.15]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.15
 [2.11.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.11.0
