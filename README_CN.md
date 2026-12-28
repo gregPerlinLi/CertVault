@@ -72,7 +72,9 @@ CertVault 的设计目标是：
 - 🔍 **监控集成**  
   提供 Prometheus 监控指标，支持 Grafana 集成
 - 🔑 **安全增强**  
-  OIDC 认证、敏感数据加密存储、细粒度 API 权限
+  OIDC 与通行密钥（WebAuthn）认证、敏感数据加密存储、细粒度 API 权限
+- 🤖 **AI 客户端（MCP）**  
+  通过 MCP 在 Claude、Cursor、VS Code 中查询、签发和续期证书，使用 OAuth 登录，私钥不会经过 AI
 
 ## 技术栈
 
@@ -94,7 +96,7 @@ CertVault 的设计目标是：
 
 - **Kubernetes** 容器编排
 - **Prometheus** 监控指标
-- **传统/OIDC** 认证
+- **传统/OIDC/通行密钥** 认证
 - **MySQL/PostgreSQL** 数据库
 
 ## 🖋️ 快速开始
@@ -112,7 +114,10 @@ docker compose -f docker-compose-with-postgres.yml up -d
 ## 📚 使用指南
 
 - [如何部署](docs/Deployment_CN.md)
-- 如何使用
+- [连接 AI 客户端（MCP）](docs/MCP_CN.md)
+- [CA 交叉签发](docs/Cross-signing_CN.md)
+- [如何使用](https://github.com/gregPerlinLi/CertVault/wiki/Home-CN)
+- [更新日志](CHANGELOG_CN.md)
 
 ## ⚙️ API 文档
 

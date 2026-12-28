@@ -2,6 +2,7 @@ package com.gregperlinli.certvault.domain.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
+import tools.jackson.databind.JsonNode;
 
 /**
  * Update User Profile DTO
@@ -69,5 +70,40 @@ public class UpdateUserProfileDTO {
             type = "String"
     )
     private String newPassword;
+
+    /**
+     * Answer of a passkey, instead of the old password
+     */
+    @Schema(
+            name = "passkey",
+            description = "Answer of a passkey (AuthenticationResponseJSON), instead of the old password",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+            type = "object"
+    )
+    private JsonNode passkey;
+
+    /**
+     * Remove all passkeys of the user (superadmin only)
+     */
+    @Schema(
+            name = "removePasskeys",
+            description = "Remove all passkeys of the user. Only for superadmins, ignored for the own profile",
+            example = "false",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+            type = "boolean"
+    )
+    private Boolean removePasskeys;
+
+    /**
+     * Revoke all API tokens and authorized applications of the user (superadmin only)
+     */
+    @Schema(
+            name = "revokeTokens",
+            description = "Revoke all API tokens and authorized applications of the user. Only for superadmins, ignored for the own profile",
+            example = "false",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+            type = "boolean"
+    )
+    private Boolean revokeTokens;
 
 }

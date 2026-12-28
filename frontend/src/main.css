@@ -136,6 +136,25 @@
     background: var(--sky-base);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  /* iOS zooms into inputs smaller than 16px on focus */
+  @supports (-webkit-touch-callout: none) {
+    @media (pointer: coarse) {
+      input:not([type="checkbox"], [type="radio"], [type="range"]),
+      textarea,
+      select {
+        font-size: max(16px, 1em) !important;
+      }
+    }
+  }
+
+  /* WebKit dims disabled text on its own; let the theme colour apply */
+  input:disabled,
+  textarea:disabled {
+    -webkit-text-fill-color: currentColor;
+    opacity: 1;
   }
 
   body {
@@ -188,10 +207,25 @@
 /* ───────────── Sky backdrop ───────────── */
 .sky {
   position: fixed;
-  inset: 0;
+  inset: 0 0 auto;
+  /* Mobile Safari sizes inset: 0 to the small viewport, leaving the area behind
+     its toolbars bare; size to the large viewport instead */
+  height: 100vh;
+  height: 100lvh;
   z-index: -1;
   pointer-events: none;
   background:
+    /* Fade into the base colour at the top so it meets Safari's status bar tint */
+    linear-gradient(180deg, var(--sky-base), transparent 5.5rem),
+    /* Same at the bottom: iOS Safari clips fixed layers somewhere between the
+       small and large viewport edge (depending on its toolbar) and fills the
+       rest with the page colour. Keep everything below the small viewport solid
+       and fade in above it, so the clip line always falls on plain colour. */
+    linear-gradient(
+        0deg,
+        var(--sky-base) calc(100lvh - 100svh),
+        transparent calc(100lvh - 100svh + 8rem)
+      ),
     radial-gradient(60vw 50vh at 8% 0%, var(--sky-pool-a), transparent 70%),
     radial-gradient(55vw 55vh at 100% 100%, var(--sky-pool-b), transparent 70%),
     radial-gradient(80vw 60vh at 60% 40%, var(--sky-pool-c), transparent 75%),
@@ -225,7 +259,8 @@
     background:
       linear-gradient(180deg, var(--glass-tint), transparent 40%),
       var(--glass-bg);
-    -webkit-backdrop-filter: blur(var(--blur)) saturate(170%);
+    /* Older WebKit ignores var() inside -webkit-backdrop-filter */
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
     backdrop-filter: blur(var(--blur)) saturate(170%);
     border: 1px solid var(--glass-border);
     border-radius: var(--island-radius);
@@ -244,6 +279,40 @@
       inset 0 1px 0 var(--glass-highlight),
       0 0 0 0.5px var(--glass-edge),
       0 18px 40px -22px var(--glass-shadow);
+  }
+
+  /* Decoded certificate / key details */
+  .x-heading {
+    margin-bottom: 0.5rem;
+    font-size: 0.6875rem;
+    font-weight: 650;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--ink-faint);
+  }
+  .x-row {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 0.25rem;
+    padding-block: 0.625rem;
+    font-size: 0.875rem;
+    @media (width >= 40rem) {
+      grid-template-columns: 10rem 1fr;
+      gap: 1rem;
+    }
+    & > dt {
+      color: var(--ink-muted);
+    }
+    & > dd {
+      min-width: 0;
+    }
+  }
+  .x-oid {
+    margin-inline-start: 0.375rem;
+    font-family: var(--font-code, ui-monospace, monospace);
+    font-size: 0.6875rem;
+    color: var(--ink-faint);
+    word-break: break-all;
   }
 
   .well {
@@ -330,12 +399,103 @@
   opacity: 0;
 }
 
+/* A value or label replaced by another (counts, previews, file names):
+   <Transition name="swap" mode="out-in"><span :key="value">…</span></Transition> */
+.swap-enter-active,
+.swap-leave-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+.swap-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+.swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+/* Inline swaps need a box to move */
+span.swap-enter-active,
+span.swap-leave-active {
+  display: inline-block;
+}
+
+/* A small icon that confirms something (a file chosen, a step done) pops in:
+   <Transition name="pop" mode="out-in"><i :key="state" … /></Transition> */
+.pop-enter-active {
+  transition:
+    opacity var(--dur-fast) var(--ease-out),
+    transform var(--dur) var(--ease-spring);
+}
+.pop-leave-active {
+  transition: opacity 100ms ease-in;
+}
+.pop-enter-from {
+  opacity: 0;
+  transform: scale(0.4);
+}
+.pop-leave-to {
+  opacity: 0;
+}
+
+/* Rows added to or removed from a list:
+   <TransitionGroup name="list" tag="div" class="relative">…</TransitionGroup> */
+.list-enter-active,
+.list-leave-active,
+.list-move {
+  transition:
+    opacity var(--dur) var(--ease-out),
+    transform var(--dur) var(--ease-out);
+}
+.list-enter-from,
+.list-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+.list-leave-active {
+  position: absolute;
+  inset-inline: 0;
+}
+
+/* Tabs: the panel that becomes active settles in (inactive panels are not rendered) */
+.p-tabpanel[data-p-active="true"] {
+  animation: reveal var(--dur) var(--ease-out) both;
+}
+
+/* Something new that needs attention once: slides in and glows briefly */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+@keyframes glow {
+  from {
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 45%, transparent);
+  }
+  to {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+.reveal {
+  animation: reveal var(--dur) var(--ease-out) both;
+  animation-delay: calc(var(--i, 0) * 60ms);
+}
+.reveal-glow {
+  animation:
+    reveal var(--dur) var(--ease-out) both,
+    glow 1.4s var(--ease-out) 0.15s both;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
   *::after {
     animation-duration: 1ms !important;
     animation-delay: 0ms !important;
+    /* Endless animations (spinners, skeleton shimmer) would otherwise loop every millisecond */
+    animation-iteration-count: 1 !important;
     transition-duration: 1ms !important;
   }
 }
@@ -374,6 +534,11 @@
     padding: 1rem 1.5rem 1.25rem;
     border-top: 1px solid var(--hairline);
   }
+  /* Replace PrimeVue's scale keyframes with our own transitions */
+  .p-dialog-enter-active.glass-dialog,
+  .p-dialog-leave-active.glass-dialog {
+    animation: none !important;
+  }
   .p-dialog-mask .p-dialog.glass-dialog {
     transition:
       transform 340ms var(--ease-spring),
@@ -384,15 +549,42 @@
     opacity: 0;
     transform: translateY(14px) scale(0.955) !important;
   }
-  .p-dialog-bottom .p-dialog-enter-from.glass-dialog,
-  .p-dialog-bottom .p-dialog-leave-to.glass-dialog {
-    transform: translateY(100%) !important;
-  }
+
+  /* Phone: a sheet attached to the bottom edge slides up and back down */
   .p-dialog-bottom .p-dialog.glass-dialog {
     border-bottom-left-radius: 0;
     border-bottom-right-radius: 0;
+    border-bottom-width: 0;
     margin: 0;
-    max-height: 92dvh;
+    max-height: calc(92dvh - env(safe-area-inset-top));
+    transition: transform 460ms cubic-bezier(0.32, 0.72, 0, 1) !important;
+  }
+  .p-dialog-bottom .p-dialog-leave-active.glass-dialog {
+    transition: transform 300ms cubic-bezier(0.4, 0, 1, 1) !important;
+  }
+  .p-dialog-bottom .p-dialog-enter-from.glass-dialog,
+  .p-dialog-bottom .p-dialog-leave-to.glass-dialog {
+    opacity: 1;
+    transform: translateY(100%) !important;
+  }
+  /* Mobile Safari sizes fixed boxes to the small viewport, which leaves the area
+     behind its toolbars undimmed; cover the large viewport and pad the sheet so
+     its footer stays above the toolbar */
+  .p-dialog-mask.p-dialog-bottom,
+  .p-drawer-mask {
+    height: 100lvh !important;
+  }
+  .p-dialog-bottom .p-dialog.glass-dialog {
+    padding-bottom: calc(env(safe-area-inset-bottom) + 100lvh - 100dvh);
+  }
+  /* Layered !important rules win over the global reduced-motion rule, so repeat it here */
+  @media (prefers-reduced-motion: reduce) {
+    .p-dialog-mask .p-dialog.glass-dialog,
+    .p-dialog-bottom .p-dialog.glass-dialog,
+    .p-dialog-bottom .p-dialog-leave-active.glass-dialog,
+    .p-toast-message-enter-active {
+      transition-duration: 1ms !important;
+    }
   }
 
   .p-dialog-mask.p-overlay-mask {

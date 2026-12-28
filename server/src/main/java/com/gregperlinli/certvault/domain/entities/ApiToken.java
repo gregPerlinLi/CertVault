@@ -50,6 +50,12 @@ public class ApiToken implements Serializable {
     @TableField("scopes")
     private String scopes;
 
+    /**
+     * Fine-grained permissions, comma separated; empty: the scopes alone decide
+     */
+    @TableField("permissions")
+    private String permissions;
+
     @TableField("expires_at")
     private LocalDateTime expiresAt;
 
@@ -58,6 +64,12 @@ public class ApiToken implements Serializable {
 
     @TableField("created_at")
     private LocalDateTime createdAt;
+
+    /**
+     * Last rotation of the token value, null when never rotated
+     */
+    @TableField("rotated_at")
+    private LocalDateTime rotatedAt;
 
     @TableField("revoked")
     private Boolean revoked;

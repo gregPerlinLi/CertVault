@@ -15,7 +15,7 @@ import {
 } from "@api/admin/cert/ca";
 import { getAllBindedCaInfo } from "@api/user/cert/ca";
 import { deleteSslCert, getAllSslCertInfo } from "@api/user/cert/ssl";
-import { certPhase, daysLeft } from "@utils/cert";
+import { certPhase, daysLeft, revocationReasonKey } from "@utils/cert";
 import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
@@ -36,6 +36,8 @@ const { isUser, isAdmin, isSuperadmin } = useUserStore();
 
 /* Reactives */
 const loading = ref(false);
+/** Row action in progress, "<action>:<uuid>" */
+const busyRow = ref<string | null>(null);
 const searchKeyword = ref("");
 const filters = reactive({
   status: null as CertStatusFilter | null,
@@ -61,7 +63,9 @@ const dialog = reactive({
   showInfo: false,
   exportCert: false,
   renewCert: false,
-  editComment: false
+  editComment: false,
+  revoke: false,
+  deleteCert: false
 });
 
 /* Computed */
@@ -116,8 +120,18 @@ const daysClass = (data: CaInfoDTO | CertInfoDTO) => {
       ? "text-warn font-semibold"
       : "text-ink-muted";
 };
+/** An imported CA whose issuer is not on this platform */
+const isExternal = (data: CaInfoDTO | CertInfoDTO) =>
+  "externalIssuer" in data && data.externalIssuer;
+const isRevoked = (data: CaInfoDTO | CertInfoDTO) => !!data.revokedAt;
+/** Revocable here: SSL certificates, and intermediate CAs (a root cannot be revoked) */
+const canRevoke = (data: CaInfoDTO | CertInfoDTO) =>
+  canManage.value &&
+  !isRevoked(data) &&
+  phaseOf(data) !== "expired" &&
+  (variant === "ssl" || (data as CaInfoDTO).parentCa !== null);
 const open = (
-  key: "showInfo" | "exportCert" | "renewCert" | "editComment",
+  key: "showInfo" | "exportCert" | "renewCert" | "editComment" | "revoke",
   data: CaInfoDTO | CertInfoDTO
 ) => {
   targetCertData.value = data;
@@ -201,20 +215,30 @@ const tryToggleCertAvailable = (data: CaInfoDTO) =>
     rejectProps: { severity: "secondary" },
     accept: async () => {
       const msg = info(t("cert.toggle.progress"));
+      busyRow.value = `toggle:${data.uuid}`;
 
       try {
         await toggleCaAvailability({ uuid: data.uuid });
         success(t("cert.toggle.done"));
-        refresh();
+        await refresh();
       } catch (err: unknown) {
         error((err as Error).message, t("cert.toggle.failed"));
       }
 
+      busyRow.value = null;
       remove(msg);
     }
   });
 
-const tryDelCert = (data: CertInfoDTO) =>
+const tryDelCert = (data: CaInfoDTO | CertInfoDTO) => {
+  if (variant === "ssl") {
+    targetCertData.value = data;
+    dialog.deleteCert = true;
+    return;
+  }
+  confirmDelete(data);
+};
+const confirmDelete = (data: CaInfoDTO | CertInfoDTO) =>
   confirm.require({
     header: t("cert.del.header"),
     message: t("cert.del.message", { name: data.comment }),
@@ -225,15 +249,17 @@ const tryDelCert = (data: CertInfoDTO) =>
     rejectProps: { severity: "secondary" },
     accept: async () => {
       const msg = info(t("cert.del.progress"));
+      busyRow.value = `delete:${data.uuid}`;
 
       try {
         await delCertFn.value({ uuid: data.uuid });
         success(t("cert.del.done"));
-        refresh();
+        await refresh();
       } catch (err: unknown) {
         error((err as Error).message, t("cert.del.failed"));
       }
 
+      busyRow.value = null;
       remove(msg);
     }
   });
@@ -246,7 +272,11 @@ onBeforeMount(() => refresh());
   <Island :padded="false" class="rise">
     <template #title>
       <p class="text-ink-muted text-sm">
-        {{ t("cert.total", { n: fmtNumber(pagination.total) }) }}
+        <Transition mode="out-in" name="swap">
+          <span :key="pagination.total">{{
+            t("cert.total", { n: fmtNumber(pagination.total) })
+          }}</span>
+        </Transition>
       </p>
     </template>
     <template #actions>
@@ -292,12 +322,15 @@ onBeforeMount(() => refresh());
       v-model:rows="pagination.limit"
       v-model:sort-field="sortField"
       v-model:sort-order="sortOrder"
-      class="glass-table"
+      class="glass-table reveal"
       data-key="uuid"
       :loading="loading"
       :row-class="
-        (data: CaInfoDTO) =>
-          variant === 'ca' && !data.available ? 'row-muted group' : 'group'
+        (data: CaInfoDTO | CertInfoDTO) =>
+          (variant === 'ca' && !(data as CaInfoDTO).available) ||
+          isRevoked(data)
+            ? 'row-muted group'
+            : 'group'
       "
       :row-hover="pagination.data.length > 0"
       :rows-per-page-options="[10, 20, 50]"
@@ -333,14 +366,16 @@ onBeforeMount(() => refresh());
               :options="availableOptions"
               :placeholder="t('filter.anyAvailability')" />
           </template>
-          <Button
-            v-if="filterCount > 0"
-            icon="pi pi-filter-slash"
-            severity="secondary"
-            size="small"
-            variant="text"
-            :label="t('filter.clear')"
-            @click="clearFilters"></Button>
+          <Transition name="fade">
+            <Button
+              v-if="filterCount > 0"
+              icon="pi pi-filter-slash"
+              severity="secondary"
+              size="small"
+              variant="text"
+              :label="t('filter.clear')"
+              @click="clearFilters"></Button>
+          </Transition>
         </div>
       </template>
       <template #empty>
@@ -379,6 +414,9 @@ onBeforeMount(() => refresh());
           <p class="md:hidden mt-1 num text-xs" :class="daysClass(data)">
             <template v-if="variant === 'ca' && !data.available">
               {{ t("cert.status.disabled") }} ·
+            </template>
+            <template v-if="isRevoked(data)">
+              <span class="text-danger">{{ t("cert.status.revoked") }}</span> ·
             </template>
             <template v-if="phaseOf(data) === 'expired'">
               {{ t("dashboard.runway.expiredAgo", { n: -daysLeft(data) }) }}
@@ -429,7 +467,11 @@ onBeforeMount(() => refresh());
               tone="danger"
               :label="t('cert.status.disabled')" />
             <StatusPill
-              v-if="variant === 'ca' && data.parentCa === null"
+              v-if="isExternal(data)"
+              tone="muted"
+              :label="t('cert.status.external')" />
+            <StatusPill
+              v-else-if="variant === 'ca' && data.parentCa === null"
               tone="accent"
               :label="t('cert.status.root')" />
             <StatusPill
@@ -437,7 +479,17 @@ onBeforeMount(() => refresh());
               tone="muted"
               :label="t('cert.status.leaf')" />
             <StatusPill
-              v-if="phaseOf(data) === 'pending'"
+              v-if="isRevoked(data)"
+              v-tooltip.top="
+                t(revocationReasonKey(data.revocationReason)) +
+                ' · ' +
+                fmtDate(data.revokedAt)
+              "
+              tone="danger"
+              dot
+              :label="t('cert.status.revoked')" />
+            <StatusPill
+              v-else-if="phaseOf(data) === 'pending'"
               tone="muted"
               dot
               :label="t('cert.status.notYet')" />
@@ -504,6 +556,13 @@ onBeforeMount(() => refresh());
             <OperationButton
               v-if="canManage"
               icon="pi-sync"
+              :blocked="
+                isExternal(data)
+                  ? t('cert.renewExternal')
+                  : isRevoked(data)
+                    ? t('cert.renewRevoked')
+                    : undefined
+              "
               :label="t('cert.op.renew')"
               @click="open('renewCert', data)" />
             <OperationButton
@@ -512,15 +571,23 @@ onBeforeMount(() => refresh());
               :label="
                 data.available ? t('cert.op.disable') : t('cert.op.enable')
               "
+              :loading="busyRow === `toggle:${data.uuid}`"
               @click="tryToggleCertAvailable(data)" />
             <template v-if="canManage">
               <span
                 class="bg-hairline h-5 hidden mx-1.5 sm:block w-px"
                 aria-hidden="true"></span>
               <OperationButton
+                v-if="canRevoke(data)"
+                icon="pi-ban"
+                severity="danger"
+                :label="t('cert.op.revoke')"
+                @click="open('revoke', data)" />
+              <OperationButton
                 icon="pi-trash"
                 severity="danger"
                 :label="t('cert.op.delete')"
+                :loading="busyRow === `delete:${data.uuid}`"
                 @click="tryDelCert(data)" />
             </template>
           </div>
@@ -552,6 +619,16 @@ onBeforeMount(() => refresh());
     v-model:visible="dialog.renewCert"
     :data="targetCertData"
     :variant="variant"
+    @success="refresh" />
+  <RevokeCertDlg
+    v-model:visible="dialog.revoke"
+    :data="targetCertData"
+    :variant="variant"
+    @success="refresh" />
+  <DelCertDlg
+    v-if="variant === 'ssl'"
+    v-model:visible="dialog.deleteCert"
+    :data="targetCertData as CertInfoDTO | undefined"
     @success="refresh" />
 </template>
 

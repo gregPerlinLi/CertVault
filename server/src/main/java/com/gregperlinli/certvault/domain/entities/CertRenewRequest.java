@@ -55,4 +55,12 @@ public class CertRenewRequest {
      */
     private String comment;
 
+    /**
+     * Extensions to add and the UUID of the issuing CA (for its certificate URL)
+     */
+    private com.gregperlinli.certvault.certificate.CertExtensions.Options extensions =
+            com.gregperlinli.certvault.certificate.CertExtensions.Options.NONE;
+    private String caUuid;
+
+
 }

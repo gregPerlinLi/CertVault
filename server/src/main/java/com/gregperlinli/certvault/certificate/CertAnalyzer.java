@@ -2,11 +2,17 @@ package com.gregperlinli.certvault.certificate;
 
 import com.gregperlinli.certvault.domain.entities.*;
 import com.gregperlinli.certvault.domain.entities.CertificateDetails.*;
+import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
+import com.gregperlinli.certvault.domain.dto.CertChainDTO;
+import com.gregperlinli.certvault.domain.dto.CertificateDetailsDTO;
+import com.gregperlinli.certvault.domain.dto.InspectResultDTO;
+import com.gregperlinli.certvault.domain.dto.Pkcs12DTO;
+import com.gregperlinli.certvault.domain.dto.PrivkeyDetailsDTO;
+import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.utils.CertUtils;
 import org.bouncycastle.asn1.*;
 import org.bouncycastle.asn1.nist.NISTNamedCurves;
 import org.bouncycastle.asn1.pkcs.PKCSObjectIdentifiers;
-import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.asn1.pkcs.RSAPublicKey;
 import org.bouncycastle.asn1.sec.SECNamedCurves;
 import org.bouncycastle.asn1.x500.AttributeTypeAndValue;
@@ -16,17 +22,21 @@ import org.bouncycastle.asn1.x500.style.BCStyle;
 import org.bouncycastle.asn1.x509.*;
 import org.bouncycastle.asn1.x9.ECNamedCurveTable;
 import org.bouncycastle.asn1.x9.X9ECParameters;
+import org.bouncycastle.asn1.pkcs.PrivateKeyInfo;
 import org.bouncycastle.cert.X509CertificateHolder;
+import org.bouncycastle.crypto.params.*;
+import org.bouncycastle.crypto.util.PrivateKeyFactory;
+import org.bouncycastle.crypto.util.SubjectPublicKeyInfoFactory;
+import org.bouncycastle.math.ec.FixedPointCombMultiplier;
+import org.bouncycastle.util.BigIntegers;
 import org.bouncycastle.cert.jcajce.JcaX509CertificateConverter;
-import org.bouncycastle.jcajce.provider.asymmetric.util.EC5Util;
-import org.bouncycastle.jcajce.provider.asymmetric.util.ECUtil;
 import org.bouncycastle.jce.provider.BouncyCastleProvider;
-import org.bouncycastle.openssl.PEMKeyPair;
-import org.bouncycastle.openssl.PEMParser;
-import org.bouncycastle.openssl.jcajce.JcaPEMKeyConverter;
 import org.bouncycastle.operator.DefaultAlgorithmNameFinder;
-
+import org.bouncycastle.operator.jcajce.JcaContentVerifierProviderBuilder;
+import org.bouncycastle.util.io.pem.PemObject;
+import org.bouncycastle.util.io.pem.PemReader;
 import java.io.StringReader;
+
 import java.math.BigInteger;
 import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
@@ -35,8 +45,6 @@ import java.security.PublicKey;
 import java.security.Security;
 import java.security.Signature;
 import java.security.cert.X509Certificate;
-import java.security.interfaces.ECPrivateKey;
-import java.security.interfaces.RSAPrivateCrtKey;
 import java.security.spec.*;
 import java.time.LocalDateTime;
 import java.time.ZoneId;
@@ -143,7 +151,17 @@ public class CertAnalyzer {
      * @throws Exception 解析异常
      */
     public static CertificateDetails analyzeCertificate(String certBase64) throws Exception {
-        X509CertificateHolder certHolder = CertUtils.parseCertificate(certBase64);
+        return analyzeCertificate(CertUtils.parseCertificate(certBase64));
+    }
+
+    /**
+     * 解析证书详细信息
+     *
+     * @param certHolder 已解析的证书
+     * @return 证书详细信息对象
+     * @throws Exception 解析异常
+     */
+    public static CertificateDetails analyzeCertificate(X509CertificateHolder certHolder) throws Exception {
         CertificateDetails details = new CertificateDetails();
 
         details.setVersion(certHolder.getVersionNumber());
@@ -185,38 +203,140 @@ public class CertAnalyzer {
     /**
      * 解析私钥详细信息
      *
-     * @param privkeyBase64 Base64编码的PEM私钥
+     * @param privkeyBase64 Base64 编码的私钥（PEM 文本或 DER）
      * @return 私钥详细信息对象
      * @throws Exception 解析异常
      */
     public static PrivkeyDetails analyzePrivkey(String privkeyBase64) throws Exception {
-        PrivateKey privateKey = CertUtils.parsePrivateKey(privkeyBase64);
-
-        PrivkeyDetails privkeyDetails = new PrivkeyDetails();
-        privkeyDetails.setAlgorithm(privateKey.getAlgorithm());
-        privkeyDetails.setEncoded(CertUtils.encodeBase64(privateKey.getEncoded()));
-        privkeyDetails.setFormat(privateKey.getFormat());
-
-        if (privateKey instanceof RSAPrivateCrtKey rsaKey) {
-            RSAPrivkeySpecific rsaPrivkeySpecific = new RSAPrivkeySpecific();
-            parseRSAKey(rsaKey, rsaPrivkeySpecific);
-            privkeyDetails.setPrivkeySpecific(rsaPrivkeySpecific);
-        } else if (privateKey instanceof ECPrivateKey ecKey) {
-            ECCPrivkeySpecific eccPrivkeySpecific = new ECCPrivkeySpecific();
-            parseECKey(ecKey, eccPrivkeySpecific);
-            ECParameterSpec params = ecKey.getParams();
-            privkeyDetails.setParams(params);
-            privkeyDetails.setPrivkeySpecific(eccPrivkeySpecific);
-        } else if ("EdDSA".equals(privateKey.getAlgorithm())) {
-            Ed25519PrivkeySpecific ed25519PrivkeySpecific = new Ed25519PrivkeySpecific();
-            parseEd25519Key(privateKey, ed25519PrivkeySpecific);
-            privkeyDetails.setPrivkeySpecific(ed25519PrivkeySpecific);
-        } else {
-            throw new IllegalArgumentException("Unsupported key type");
+        CertUtils.ParsedPrivateKey parsed = CertUtils.parsePrivateKeyInfo(privkeyBase64);
+        PrivateKeyInfo info = parsed.info();
+        AsymmetricKeyParameter key;
+        try {
+            key = PrivateKeyFactory.createKey(info);
+        } catch (Exception e) {
+            throw CertUtils.invalidKey("Unsupported or malformed private key.");
         }
 
-        return privkeyDetails;
+        List<PrivkeyDetails.KeyParam> params = new ArrayList<>();
+        AsymmetricKeyParameter publicKey;
+        byte[] embeddedPublic = info.getPublicKeyData() == null ? null : info.getPublicKeyData().getOctets();
+        Boolean consistent = null;
+        String curveOid = null;
+        Integer size = null;
 
+        switch (key) {
+            case RSAPrivateCrtKeyParameters rsa -> {
+                params.add(param("privateExponent", rsa.getExponent()));
+                params.add(param("prime1", rsa.getP()));
+                params.add(param("prime2", rsa.getQ()));
+                params.add(param("exponent1", rsa.getDP()));
+                params.add(param("exponent2", rsa.getDQ()));
+                params.add(param("coefficient", rsa.getQInv()));
+                publicKey = new RSAKeyParameters(false, rsa.getModulus(), rsa.getPublicExponent());
+                consistent = rsaConsistent(rsa);
+            }
+            case ECPrivateKeyParameters ec -> {
+                ECDomainParameters domain = ec.getParameters();
+                int fieldBytes = (domain.getCurve().getFieldSize() + 7) / 8;
+                params.add(new PrivkeyDetails.KeyParam("privateValue",
+                        HEX.formatHex(BigIntegers.asUnsignedByteArray(fieldBytes, ec.getD()))));
+                ECPublicKeyParameters pub = new ECPublicKeyParameters(
+                        new FixedPointCombMultiplier().multiply(domain.getG(), ec.getD()).normalize(), domain);
+                publicKey = pub;
+                if (embeddedPublic == null) {
+                    org.bouncycastle.asn1.sec.ECPrivateKey sec1 =
+                            org.bouncycastle.asn1.sec.ECPrivateKey.getInstance(info.parsePrivateKey());
+                    if (sec1.getPublicKey() != null) {
+                        embeddedPublic = sec1.getPublicKey().getOctets();
+                    }
+                }
+                if (embeddedPublic != null) {
+                    consistent = domain.getCurve().decodePoint(embeddedPublic).equals(pub.getQ());
+                }
+                if (info.getPrivateKeyAlgorithm().getParameters() instanceof ASN1ObjectIdentifier oid) {
+                    curveOid = oid.getId();
+                }
+                size = domain.getCurve().getFieldSize();
+            }
+            case Ed25519PrivateKeyParameters ed -> {
+                params.add(new PrivkeyDetails.KeyParam("seed", HEX.formatHex(ed.getEncoded())));
+                publicKey = ed.generatePublicKey();
+                consistent = embeddedConsistent(embeddedPublic, ed.generatePublicKey().getEncoded());
+            }
+            case Ed448PrivateKeyParameters ed -> {
+                params.add(new PrivkeyDetails.KeyParam("seed", HEX.formatHex(ed.getEncoded())));
+                publicKey = ed.generatePublicKey();
+                consistent = embeddedConsistent(embeddedPublic, ed.generatePublicKey().getEncoded());
+            }
+            case X25519PrivateKeyParameters x -> {
+                params.add(new PrivkeyDetails.KeyParam("privateValue", HEX.formatHex(x.getEncoded())));
+                publicKey = x.generatePublicKey();
+                consistent = embeddedConsistent(embeddedPublic, x.generatePublicKey().getEncoded());
+            }
+            case X448PrivateKeyParameters x -> {
+                params.add(new PrivkeyDetails.KeyParam("privateValue", HEX.formatHex(x.getEncoded())));
+                publicKey = x.generatePublicKey();
+                consistent = embeddedConsistent(embeddedPublic, x.generatePublicKey().getEncoded());
+            }
+            default -> throw CertUtils.invalidKey("Unsupported private key algorithm.");
+        }
+
+        SubjectPublicKeyInfo spki = SubjectPublicKeyInfo.getInstance(
+                SubjectPublicKeyInfoFactory.createSubjectPublicKeyInfo(publicKey).getEncoded());
+        PublicKeyInfo pub = publicKeyInfo(spki);
+        byte[] spkiDer = spki.getEncoded();
+        byte[] spkiSha256 = MessageDigest.getInstance("SHA-256").digest(spkiDer);
+
+        return new PrivkeyDetails()
+                .setAlgorithm(pub.algorithm())
+                .setOid(info.getPrivateKeyAlgorithm().getAlgorithm().getId())
+                .setSize(pub.size() != null ? pub.size() : size)
+                .setCurve(pub.curve())
+                .setCurveOid(curveOid)
+                .setFormat(parsed.format())
+                .setPemType(parsed.pemType())
+                .setPublicKeyEmbedded(embeddedPublic != null)
+                .setConsistent(consistent)
+                .setParams(params)
+                .setPublicKey(pub)
+                .setFingerprints(new PrivkeyDetails.KeyFingerprints(
+                        HEX.formatHex(spkiSha256),
+                        Base64.getEncoder().encodeToString(spkiSha256),
+                        HEX.formatHex(MessageDigest.getInstance("SHA-1").digest(spki.getPublicKeyData().getBytes()))))
+                .setEncoded(Base64.getEncoder().encodeToString(info.getEncoded()));
+    }
+
+    private static PrivkeyDetails.KeyParam param(String key, BigInteger value) {
+        return new PrivkeyDetails.KeyParam(key, HEX.formatHex(unsigned(value)));
+    }
+
+    /**
+     * RSA 私钥自洽性：n = p·q，且 e·d ≡ 1 (mod p-1) 与 (mod q-1)，以及 CRT 参数正确
+     */
+    private static boolean rsaConsistent(RSAPrivateCrtKeyParameters k) {
+        BigInteger p = k.getP();
+        BigInteger q = k.getQ();
+        BigInteger e = k.getPublicExponent();
+        BigInteger d = k.getExponent();
+        if (p.signum() <= 0 || q.signum() <= 0) {
+            return false;
+        }
+        BigInteger p1 = p.subtract(BigInteger.ONE);
+        BigInteger q1 = q.subtract(BigInteger.ONE);
+        try {
+            return p.multiply(q).equals(k.getModulus())
+                    && e.multiply(d).mod(p1).equals(BigInteger.ONE)
+                    && e.multiply(d).mod(q1).equals(BigInteger.ONE)
+                    && d.mod(p1).equals(k.getDP())
+                    && d.mod(q1).equals(k.getDQ())
+                    && q.modInverse(p).equals(k.getQInv());
+        } catch (ArithmeticException ex) {
+            return false;
+        }
+    }
+
+    private static Boolean embeddedConsistent(byte[] embedded, byte[] derived) {
+        return embedded == null ? null : Arrays.equals(embedded, derived);
     }
 
     /**
@@ -235,7 +355,7 @@ public class CertAnalyzer {
         PublicKey publicKey = certificate.getPublicKey();
 
         // 2. 解析私钥
-        PrivateKey privateKey = parsePrivateKey(privkeyBase64);
+        PrivateKey privateKey = CertUtils.parsePrivateKey(privkeyBase64);
 
         // 3. 签名验证
         return verifyKeyPair(publicKey, privateKey);
@@ -265,6 +385,459 @@ public class CertAnalyzer {
         }
 
         return false;
+    }
+
+    /**
+     * 解析证书链：拆分 PEM 块，按签名关系找出每张证书的签发者，并按叶子到根排序
+     *
+     * @param chainBase64 Base64 编码的一个或多个 PEM 证书
+     * @return 证书链分析结果
+     * @throws Exception 解析异常
+     */
+    public static CertChainDTO analyzeChain(String chainBase64) throws Exception {
+        return analyzeChain(chainBase64, PlatformCaLookup.NONE);
+    }
+
+    /**
+     * 解析证书链，并在链不完整时依次从本平台的 CA 与系统信任库中查找签发者补全
+     *
+     * @param chainBase64 Base64 编码的一个或多个 PEM 证书
+     * @param platform    本平台 CA 查询
+     * @return 证书链分析结果
+     * @throws Exception 解析异常
+     */
+    public static CertChainDTO analyzeChain(String chainBase64, PlatformCaLookup platform) throws Exception {
+        String text;
+        try {
+            text = new String(Base64.getDecoder().decode(chainBase64), StandardCharsets.UTF_8);
+        } catch (IllegalArgumentException e) {
+            throw chainError("The input is not valid Base64.");
+        }
+
+        // 1. Split into certificates, skipping other PEM blocks and duplicates
+        List<X509CertificateHolder> certs = new ArrayList<>();
+        List<Integer> inputIndexes = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        int index = 0;
+        int duplicates = 0;
+        try (PemReader reader = new PemReader(new StringReader(text))) {
+            PemObject obj;
+            while ( (obj = reader.readPemObject()) != null ) {
+                if ( !"CERTIFICATE".equals(obj.getType()) && !"X509 CERTIFICATE".equals(obj.getType()) ) {
+                    continue;
+                }
+                X509CertificateHolder holder;
+                try {
+                    holder = new X509CertificateHolder(obj.getContent());
+                } catch (Exception e) {
+                    throw chainError("Certificate #" + (index + 1) + " is malformed.");
+                }
+                if ( seen.add(HEX.formatHex(MessageDigest.getInstance("SHA-256").digest(holder.getEncoded()))) ) {
+                    certs.add(holder);
+                    inputIndexes.add(index);
+                } else {
+                    duplicates++;
+                }
+                index++;
+                if ( certs.size() > MAX_CHAIN_LENGTH ) {
+                    throw chainError("A chain may contain at most " + MAX_CHAIN_LENGTH + " certificates.");
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw chainError("Malformed PEM content.");
+        }
+        if ( certs.isEmpty() ) {
+            throw chainError("No certificate found.");
+        }
+
+        // 2. Link every certificate to its issuer, preferring one whose key verifies the signature
+        int n = certs.size();
+        Integer[] parent = new Integer[n];
+        Boolean[] signatureValid = new Boolean[n];
+        boolean[] selfSigned = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            X509CertificateHolder cert = certs.get(i);
+            if ( cert.getSubject().equals(cert.getIssuer()) ) {
+                selfSigned[i] = true;
+                signatureValid[i] = verifySignature(cert, cert);
+                continue;
+            }
+            Integer nameMatch = null;
+            // Of several certificates of the same CA, one that is valid now
+            List<Integer> order = new ArrayList<>(java.util.stream.IntStream.range(0, n).boxed().toList());
+            order.sort(java.util.Comparator.comparing(j -> !certs.get(j).isValidOn(new Date())));
+            for (int j : order) {
+                if ( j == i || !certs.get(j).getSubject().equals(cert.getIssuer()) ) {
+                    continue;
+                }
+                if ( verifySignature(cert, certs.get(j)) ) {
+                    parent[i] = j;
+                    signatureValid[i] = true;
+                    break;
+                }
+                if ( nameMatch == null ) {
+                    nameMatch = j;
+                }
+            }
+            if ( parent[i] == null && nameMatch != null ) {
+                parent[i] = nameMatch;
+                signatureValid[i] = false;
+            }
+        }
+
+        // 3. The leaf issues nothing; take the one with the longest path (input order breaks ties)
+        boolean[] issuesOther = new boolean[n];
+        for (int i = 0; i < n; i++) {
+            if ( parent[i] != null ) {
+                issuesOther[parent[i]] = true;
+            }
+        }
+        List<Integer> path = null;
+        for (int i = 0; i < n; i++) {
+            if ( issuesOther[i] ) {
+                continue;
+            }
+            List<Integer> candidate = walk(i, parent);
+            if ( path == null || candidate.size() > path.size() ) {
+                path = candidate;
+            }
+        }
+        if ( path == null ) {
+            // Every certificate issues another one (a loop); start from the first
+            path = walk(0, parent);
+        }
+
+        // 4. Assemble
+        List<CertChainDTO.ChainCert> chain = new ArrayList<>();
+        for (int i : path) {
+            chain.add(chainCert(certs.get(i), inputIndexes.get(i), selfSigned[i], signatureValid[i]));
+        }
+
+        // 5. Mark supplied certificates that are platform CAs
+        for (int k = 0; k < chain.size(); k++) {
+            PlatformCaLookup.Match m = platform.identify(certs.get(path.get(k)));
+            if ( m != null ) {
+                chain.get(k).setSource("PLATFORM_MATCH");
+                chain.get(k).setPlatformCa(m.info());
+            }
+        }
+
+        // 6. Complete the chain when its top is not a root: platform CAs first, then the system trust store
+        X509CertificateHolder top = certs.get(path.getLast());
+        for (int guard = 0; guard < 4 && chain.getLast().getSignatureValid() == null; guard++) {
+            PlatformCaLookup.Match m = platform.findIssuer(top);
+            X509CertificateHolder issuer = m != null ? m.cert() : TrustStore.findIssuer(top);
+            if ( issuer == null ) {
+                break;
+            }
+            chain.getLast().setSignatureValid(true);
+            boolean issuerSelfSigned = issuer.getSubject().equals(issuer.getIssuer());
+            CertChainDTO.ChainCert added = chainCert(issuer, null, issuerSelfSigned,
+                    issuerSelfSigned ? verifySignature(issuer, issuer) : null);
+            if ( m != null ) {
+                added.setSource("PLATFORM");
+                added.setPlatformCa(m.info());
+            } else {
+                added.setSource("TRUST_STORE");
+            }
+            chain.add(added);
+            top = issuer;
+        }
+
+        // 7. Where the root comes from
+        CertChainDTO.ChainCert last = chain.getLast();
+        boolean rootPlatform = last.getSelfSigned() && last.getPlatformCa() != null;
+        // A trust store entry is a trust anchor even when it is not self-signed
+        boolean rootTrusted = "TRUST_STORE".equals(last.getSource());
+        if ( last.getSelfSigned() && !rootTrusted && TrustStore.contains(top) ) {
+            if ( "INPUT".equals(last.getSource()) ) {
+                last.setSource("TRUST_STORE_MATCH");
+            }
+            rootTrusted = true;
+        }
+        Set<X509CertificateHolder> used = new HashSet<>();
+        List<CertChainDTO> alternatives = alternatives(certs, inputIndexes, path.getFirst(), top, platform, used);
+        List<CertChainDTO.ChainCert> unrelated = new ArrayList<>();
+        for (int i = 0; i < n; i++) {
+            if ( !path.contains(i) && !used.contains(certs.get(i)) ) {
+                unrelated.add(chainCert(certs.get(i), inputIndexes.get(i), selfSigned[i], signatureValid[i]));
+            }
+        }
+        String status;
+        if ( chain.stream().anyMatch(c -> Boolean.FALSE.equals(c.getSignatureValid())) ) {
+            status = "BROKEN";
+        } else if ( !chain.getLast().getSelfSigned() ) {
+            status = "INCOMPLETE";
+        } else {
+            status = "COMPLETE";
+        }
+        return new CertChainDTO(status, rootTrusted, rootPlatform, duplicates, chain, unrelated, alternatives);
+    }
+
+    private static final int MAX_ALTERNATIVES = 5;
+    private static final int MAX_ALTERNATIVE_DEPTH = 8;
+
+    /**
+     * One certificate on an alternative chain
+     *
+     * @param input position in the input, null when completed
+     * @param match set for platform CAs
+     */
+    private record Link(X509CertificateHolder cert, Integer input, PlatformCaLookup.Match match) {
+    }
+
+    /**
+     * Complete chains from the leaf to roots other than the one already found, one per root, shortest first
+     *
+     * @param used receives the certificates on these chains
+     */
+    private static List<CertChainDTO> alternatives(List<X509CertificateHolder> certs, List<Integer> inputIndexes, int leaf,
+                                                   X509CertificateHolder foundTop, PlatformCaLookup platform,
+                                                   Set<X509CertificateHolder> used) throws Exception {
+        List<List<Link>> complete = new ArrayList<>();
+        java.util.ArrayDeque<List<Link>> queue = new java.util.ArrayDeque<>();
+        queue.add(List.of(new Link(certs.get(leaf), inputIndexes.get(leaf), platform.identify(certs.get(leaf)))));
+        // A cross-signed CA as the first certificate: the chains start with its other certificates
+        for (PlatformCaLookup.Match m : platform.siblings(certs.get(leaf))) {
+            if ( m.cert().isValidOn(new Date()) ) {
+                queue.add(List.of(new Link(m.cert(), null, m)));
+            }
+        }
+        Set<Object> roots = new HashSet<>(Set.of(foundTop.getSubjectPublicKeyInfo()));
+        for (int steps = 0; !queue.isEmpty() && steps < 200 && complete.size() < MAX_ALTERNATIVES; steps++) {
+            List<Link> path = queue.poll();
+            X509CertificateHolder last = path.getLast().cert();
+            if ( last.getSubject().equals(last.getIssuer()) ) {
+                if ( path.size() > 1 && verifySignature(last, last) && roots.add(last.getSubjectPublicKeyInfo()) ) {
+                    complete.add(path);
+                }
+                continue;
+            }
+            if ( path.size() >= MAX_ALTERNATIVE_DEPTH ) {
+                continue;
+            }
+            java.util.Map<X509CertificateHolder, Link> issuers = new java.util.LinkedHashMap<>();
+            for (int i = 0; i < certs.size(); i++) {
+                X509CertificateHolder c = certs.get(i);
+                if ( c.getSubject().equals(last.getIssuer()) && verifySignature(last, c) ) {
+                    issuers.put(c, new Link(c, inputIndexes.get(i), platform.identify(c)));
+                }
+            }
+            platform.findIssuers(last).forEach(m -> issuers.putIfAbsent(m.cert(), new Link(m.cert(), null, m)));
+            X509CertificateHolder stored = TrustStore.findIssuer(last);
+            if ( stored != null ) {
+                issuers.putIfAbsent(stored, new Link(stored, null, null));
+            }
+            for (Link l : issuers.values()) {
+                // The same CA twice is a loop of mutual cross-signing
+                boolean loop = path.stream().anyMatch(p -> p.cert().getSubjectPublicKeyInfo()
+                        .equals(l.cert().getSubjectPublicKeyInfo()));
+                if ( !loop && l.cert().isValidOn(new Date()) ) {
+                    List<Link> next = new ArrayList<>(path);
+                    next.add(l);
+                    queue.add(next);
+                }
+            }
+        }
+        List<CertChainDTO> out = new ArrayList<>();
+        for (List<Link> path : complete) {
+            List<CertChainDTO.ChainCert> chain = new ArrayList<>();
+            for (Link l : path) {
+                boolean trusted = TrustStore.contains(l.cert());
+                CertChainDTO.ChainCert c = chainCert(l.cert(), l.input(),
+                        l.cert().getSubject().equals(l.cert().getIssuer()), true);
+                if ( l.match() != null ) {
+                    c.setPlatformCa(l.match().info());
+                    c.setSource(l.input() == null ? "PLATFORM" : "PLATFORM_MATCH");
+                } else if ( l.input() == null ) {
+                    c.setSource("TRUST_STORE");
+                } else if ( trusted ) {
+                    c.setSource("TRUST_STORE_MATCH");
+                }
+                chain.add(c);
+                used.add(l.cert());
+            }
+            out.add(new CertChainDTO("COMPLETE", TrustStore.contains(path.getLast().cert()),
+                    path.getLast().match() != null, 0, chain, List.of()));
+        }
+        return out;
+    }
+
+    private static final int MAX_CHAIN_LENGTH = 20;
+
+    /**
+     * 自动识别输入内容（证书、证书链或私钥，PEM 或 DER）并返回对应的解析结果
+     *
+     * @param inputBase64 Base64 编码的 PEM 文本或 DER 字节
+     * @return 解析结果
+     * @throws Exception 解析异常
+     */
+    public static InspectResultDTO inspect(String inputBase64) throws Exception {
+        return inspect(inputBase64, PlatformCaLookup.NONE);
+    }
+
+    /**
+     * 自动识别输入内容，证书链会同时查询本平台的 CA
+     *
+     * @param inputBase64 Base64 编码的 PEM 文本或 DER 字节
+     * @param platform    本平台 CA 查询
+     * @return 解析结果
+     * @throws Exception 解析异常
+     */
+    public static InspectResultDTO inspect(String inputBase64, PlatformCaLookup platform) throws Exception {
+        return inspect(inputBase64, null, platform);
+    }
+
+    /**
+     * 自动识别输入内容（证书、证书链、私钥或 PKCS#12 证书包）
+     *
+     * @param inputBase64 Base64 编码的 PEM 文本或 DER 字节
+     * @param password    PKCS#12 证书包的密码，可为空
+     * @param platform    本平台 CA 查询
+     * @return 解析结果
+     * @throws Exception 解析异常
+     */
+    public static InspectResultDTO inspect(String inputBase64, String password, PlatformCaLookup platform) throws Exception {
+        byte[] raw;
+        try {
+            raw = Base64.getMimeDecoder().decode(inputBase64 == null ? "" : inputBase64.trim());
+        } catch (IllegalArgumentException e) {
+            throw chainError("The input is not valid Base64.");
+        }
+        if ( raw.length == 0 ) {
+            throw chainError("The input cannot be empty.");
+        }
+        String text = new String(raw, StandardCharsets.UTF_8);
+        if ( text.contains("-----BEGIN") ) {
+            int certs = 0;
+            boolean key = false;
+            try (PemReader reader = new PemReader(new StringReader(text))) {
+                PemObject obj;
+                while ( (obj = reader.readPemObject()) != null ) {
+                    String type = obj.getType();
+                    if ( type.endsWith("PRIVATE KEY") ) {
+                        key = true;
+                    } else if ( type.endsWith("CERTIFICATE") ) {
+                        certs++;
+                    }
+                }
+            } catch (java.io.IOException e) {
+                throw chainError("Invalid PEM format: check that every BEGIN line has a matching END line.");
+            }
+            if ( certs > 1 ) {
+                return new InspectResultDTO("CHAIN", null, analyzeChain(inputBase64, platform), null);
+            }
+            if ( certs == 1 ) {
+                return new InspectResultDTO("CERTIFICATE",
+                        new CertificateDetailsDTO(analyzeCertificate(inputBase64)), null, null);
+            }
+            if ( key ) {
+                return new InspectResultDTO("PRIVATE_KEY", null, null, new PrivkeyDetailsDTO(analyzePrivkey(inputBase64)));
+            }
+            throw chainError("Unsupported PEM content: expected a certificate, certificate chain or private key.");
+        }
+        // DER: PKCS#12 first, then a certificate, then a private key
+        if ( Pkcs12Reader.looksLikePkcs12(raw) ) {
+            return new InspectResultDTO("PKCS12", null, null, null, analyzePkcs12(raw, password, platform));
+        }
+        try {
+            X509CertificateHolder holder = new X509CertificateHolder(raw);
+            return new InspectResultDTO("CERTIFICATE", new CertificateDetailsDTO(analyzeCertificate(holder)), null, null);
+        } catch (Exception ignored) {
+            // not a certificate
+        }
+        try {
+            return new InspectResultDTO("PRIVATE_KEY", null, null, new PrivkeyDetailsDTO(analyzePrivkey(inputBase64)));
+        } catch (Exception ignored) {
+            // not a private key either
+        }
+        throw chainError("Unrecognised format: expected a certificate, certificate chain, private key (PEM or DER) "
+                + "or a PKCS#12 (PFX) file.");
+    }
+
+    /**
+     * 解析 PKCS#12 证书包：证书按证书链分析，私钥逐个解析并与证书配对
+     */
+    private static Pkcs12DTO analyzePkcs12(byte[] der, String password, PlatformCaLookup platform) throws Exception {
+        Pkcs12Reader.Result r = Pkcs12Reader.read(der, password);
+        if ( r.passwordRequired() || r.wrongPassword() ) {
+            return new Pkcs12DTO(r.passwordRequired(), r.wrongPassword(), r.macAlgorithm(), r.macIterations(),
+                    List.of(), false, null, List.of(), List.of());
+        }
+        CertChainDTO chain = null;
+        List<String> names = new ArrayList<>();
+        List<String> spkis = new ArrayList<>();
+        if ( !r.certificates().isEmpty() ) {
+            StringBuilder pem = new StringBuilder();
+            for (Pkcs12Reader.CertEntry c : r.certificates()) {
+                pem.append("-----BEGIN CERTIFICATE-----\n")
+                        .append(Base64.getMimeEncoder(64, "\n".getBytes(StandardCharsets.US_ASCII))
+                                .encodeToString(c.cert().getEncoded()))
+                        .append("\n-----END CERTIFICATE-----\n");
+                names.add(c.friendlyName());
+                spkis.add(Base64.getEncoder().encodeToString(c.cert().getSubjectPublicKeyInfo().getEncoded()));
+            }
+            chain = analyzeChain(Base64.getEncoder().encodeToString(pem.toString().getBytes(StandardCharsets.US_ASCII)),
+                    platform);
+        }
+        List<Pkcs12DTO.Key> keys = new ArrayList<>();
+        for (Pkcs12Reader.KeyEntry k : r.keys()) {
+            PrivkeyDetailsDTO details = new PrivkeyDetailsDTO(
+                    analyzePrivkey(Base64.getEncoder().encodeToString(k.key().getEncoded())));
+            Integer match = null;
+            String spki = details.getPublicKey() == null ? null : details.getPublicKey().encoded();
+            for (int i = 0; spki != null && i < spkis.size(); i++) {
+                if ( spki.equals(spkis.get(i)) ) {
+                    match = i;
+                    break;
+                }
+            }
+            if ( match == null && k.localKeyId() != null ) {
+                // Fall back to the local key ID that ties a key to its certificate in the file
+                for (int i = 0; i < r.certificates().size(); i++) {
+                    if ( Arrays.equals(k.localKeyId(), r.certificates().get(i).localKeyId()) ) {
+                        match = i;
+                        break;
+                    }
+                }
+            }
+            keys.add(new Pkcs12DTO.Key(k.friendlyName(), match, details));
+        }
+        return new Pkcs12DTO(false, false, r.macAlgorithm(), r.macIterations(), r.encryption(), r.legacy(),
+                chain, names, keys);
+    }
+
+    private static ParamValidateException chainError(String msg) {
+        return new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), msg);
+    }
+
+    private static List<Integer> walk(int start, Integer[] parent) {
+        List<Integer> path = new ArrayList<>();
+        Integer cur = start;
+        while ( cur != null && !path.contains(cur) ) {
+            path.add(cur);
+            cur = parent[cur];
+        }
+        return path;
+    }
+
+    public static boolean verifySignature(X509CertificateHolder cert, X509CertificateHolder issuer) {
+        try {
+            return cert.isSignatureValid(new JcaContentVerifierProviderBuilder().setProvider("BC").build(issuer));
+        } catch (Exception e) {
+            return false;
+        }
+    }
+
+    private static CertChainDTO.ChainCert chainCert(X509CertificateHolder cert, Integer inputIndex,
+                                                    boolean selfSigned, Boolean signatureValid) throws Exception {
+        boolean ca = false;
+        Extension bc = cert.getExtension(Extension.basicConstraints);
+        if ( bc != null ) {
+            ca = BasicConstraints.getInstance(bc.getParsedValue()).isCA();
+        }
+        return new CertChainDTO.ChainCert(inputIndex, "INPUT", ca, selfSigned, signatureValid,
+                new CertificateDetailsDTO(analyzeCertificate(cert)));
     }
 
     private static List<NameAttribute> nameAttributes(X500Name name) {
@@ -322,6 +895,12 @@ public class CertAnalyzer {
         }
         if ("1.3.101.113".equals(oid)) {
             return new PublicKeyInfo("Ed448", oid, 456, null, null, HEX.formatHex(keyBytes), encoded);
+        }
+        if ("1.3.101.110".equals(oid)) {
+            return new PublicKeyInfo("X25519", oid, 255, null, null, HEX.formatHex(keyBytes), encoded);
+        }
+        if ("1.3.101.111".equals(oid)) {
+            return new PublicKeyInfo("X448", oid, 448, null, null, HEX.formatHex(keyBytes), encoded);
         }
         String found = new DefaultAlgorithmNameFinder().getAlgorithmName(alg);
         return new PublicKeyInfo(found, oid, null, null, null, HEX.formatHex(keyBytes), encoded);
@@ -565,25 +1144,6 @@ public class CertAnalyzer {
         return sb.toString();
     }
 
-    private static PrivateKey parsePrivateKey(String privkeyBase64) throws Exception {
-        byte[] pemBytes = Base64.getDecoder().decode(privkeyBase64);
-        String pemContent = new String(pemBytes, StandardCharsets.UTF_8);
-
-        try (PEMParser pemParser = new PEMParser(new StringReader(pemContent))) {
-            Object obj = pemParser.readObject();
-
-            if (obj instanceof PEMKeyPair keyPair) {
-                // 处理 PEM 密钥对的情况
-                return new JcaPEMKeyConverter().setProvider("BC").getPrivateKey(keyPair.getPrivateKeyInfo());
-            } else if (obj instanceof PrivateKeyInfo pkcs8Key) {
-                // 处理 PKCS#8 格式的私钥
-                return new JcaPEMKeyConverter().setProvider("BC").getPrivateKey(pkcs8Key);
-            } else {
-                throw new IllegalArgumentException("Unsupported private key format");
-            }
-        }
-    }
-
     private static boolean verifyKeyPair(PublicKey publicKey, PrivateKey privateKey) throws Exception {
         // 使用证书公钥和私钥进行签名验证
         String algorithm = publicKey.getAlgorithm();
@@ -607,97 +1167,6 @@ public class CertAnalyzer {
 
         return signature.verify(signed);
 
-    }
-
-    /**
-     * 解析RSA私钥
-     *
-     * @param key RSA私钥
-     */
-    private static void parseRSAKey(RSAPrivateCrtKey key, RSAPrivkeySpecific specific) {
-        specific.setModulus(key.getModulus());
-        RSAPrivkeySpecific.Prime prime = new RSAPrivkeySpecific.Prime();
-        prime.setP(key.getPrimeP());
-        prime.setQ(key.getPrimeQ());
-        prime.setExponentP(key.getPrimeExponentP());
-        prime.setExponentQ(key.getPrimeExponentQ());
-        specific.setPrime(prime);
-        specific.setPrivateExponent(key.getPrivateExponent());
-        specific.setPublicExponent(key.getPublicExponent());
-        specific.setCoefficient(key.getCrtCoefficient());
-    }
-
-    /**
-     * 解析EC私钥
-     *
-     * @param key EC私钥
-     */
-    private static void parseECKey(ECPrivateKey key, ECCPrivkeySpecific specific) {
-        ECParameterSpec params = key.getParams();
-        ECPoint w = key.getParams().getGenerator();
-
-        specific.setD(key.getS().toString());
-        String curveName = "Unknown";
-        try {
-            // 将JCE参数转换为BC参数规格
-            org.bouncycastle.jce.spec.ECParameterSpec bcSpec = EC5Util.convertSpec(params);
-
-            // 通过参数规格查找OID
-            ASN1ObjectIdentifier oid = ECUtil.getNamedCurveOid(bcSpec);
-
-            if (oid != null) {
-                // 通过 OID 获取人类可读名称
-                String name = ECNamedCurveTable.getName(oid);
-                curveName = name != null ?
-                        oid.getId() + " (" + name + ")" :
-                        oid.getId();
-            } else {
-                // 非标准曲线的备选显示方案
-                curveName = "Custom Curve [" +
-                        params.getCurve().getField().getFieldSize() + " bits]";
-            }
-            // 备选方案：通过参数规格查找OID
-            // ASN1ObjectIdentifier oid = ECUtil.getNamedCurveOid(
-            //         org.bouncycastle.jcajce.provider.asymmetric.util.EC5Util.convertSpec(params)
-            // );
-            // if (oid != null) {
-            //     curveName = oid.getId() + " (" + ECUtil.getCurveName(oid) + ")";
-            // }
-        } catch (Exception e) {
-            curveName = "Unrecognized Curve";
-        }
-        specific.setCurveName(curveName);
-        ECCPrivkeySpecific.Q q = new ECCPrivkeySpecific.Q();
-        q.setX(w.getAffineX());
-        q.setY(w.getAffineY());
-        q.setCoordinateSystem(params.getCurve().getField().getFieldSize());
-        specific.setQ(q);
-    }
-
-    /**
-     * 解析Ed25519私钥
-     *
-     * @param key Ed25519私钥
-     */
-    private static void parseEd25519Key(PrivateKey key, Ed25519PrivkeySpecific specific) {
-        byte[] privateKeyBytes = key.getEncoded();
-
-        // 1. 提取 X 坐标（前31字节）
-        byte[] xBytes = Arrays.copyOf(privateKeyBytes, 31);
-        // 前导零不影响数值
-        BigInteger x = new BigInteger(1, xBytes);
-
-        // 2. 解析 Y 的奇偶性（最后一位的最高位）
-        boolean yOdd = (privateKeyBytes[31] & 0x80) != 0;
-
-        // 3. 设置到 Point 对象
-        Ed25519PrivkeySpecific.Point point = new Ed25519PrivkeySpecific.Point();
-        point.setX(x);
-        point.setYodd(yOdd);
-        specific.setPoint(point);
-
-        // 3. 设置私钥编码（DER格式）
-        specific.setPointEncoding(Base64.getEncoder().encodeToString(key.getEncoded()));
     }
 
 }

@@ -70,7 +70,9 @@ This platform is ideal for organizations needing centralized certificate managem
 - 🔍 **Monitoring Integration**  
   Prometheus metrics for monitoring integration with Grafana
 - 🔑 **Security Enhancements**  
-  OIDC authentication, encrypted sensitive data storage, and granular API permissions
+  OIDC and passkey (WebAuthn) authentication, encrypted sensitive data storage, and granular API permissions
+- 🤖 **AI Clients (MCP)**  
+  Look up, issue and renew certificates from Claude, Cursor or VS Code over MCP, signing in with OAuth; private keys never reach the AI
 
 ## 🛠 Technology Stack
 
@@ -89,7 +91,7 @@ This platform is ideal for organizations needing centralized certificate managem
 ### 📦 Others
 - **Kubernetes** orchestration
 - **Prometheus** monitoring metrics
-- **Traditional/OIDC** authentication
+- **Traditional/OIDC/Passkey** authentication
 - **MySQL/PostgreSQL** database
 
 ## 🖋️ Quick Start
@@ -110,7 +112,10 @@ docker compose -f docker-compose-with-postgres.yml up -d
 ## 📚 Guidance
 
 - [How to deployment](docs/Deployment.md)
-- How to use
+- [Connecting AI clients (MCP)](docs/MCP.md)
+- [Cross-signing CAs](docs/Cross-signing.md)
+- [How to use](https://github.com/gregPerlinLi/CertVault/wiki)
+- [Changelog](CHANGELOG.md)
 
 ## ⚙️ API Documentation
 

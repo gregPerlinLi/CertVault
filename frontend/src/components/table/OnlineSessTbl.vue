@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from "vue";
 import type { AbortOption, LoginRecordDTO, PageVO } from "@/api/types";
 import { forceLogoutSession } from "@/api/user/user";
 import { parseIpRegion } from "@/utils";
@@ -6,6 +7,7 @@ import { useConfirm } from "primevue/useconfirm";
 
 /* Async components */
 const AsyncDataTable = useAsyncDataTable();
+const refTable = useTemplateRef<ComponentPublicInstance>("table");
 
 /* Models */
 const data = defineModel<LoginRecordDTO[]>("data", { default: () => [] });
@@ -53,14 +55,14 @@ const resetStates = () => {
   loading.value = false;
 };
 const refresh = async () => {
+  // Keep the current rows under the loading mask until the new ones arrive
   loading.value = true;
-  data.value = [];
-  selection.value = [];
 
   try {
     const page = await props.fetchFn({ signal: getSignal() });
 
     if (isActive.value) {
+      selection.value = [];
       data.value = page.list ?? [];
       selectionFlags.value = Array(data.value.length + 1).fill(false);
     }
@@ -132,6 +134,15 @@ watch(
   { deep: true }
 );
 
+/* Rows settle in after loading */
+usePageMotion({
+  target: () => refTable.value?.$el,
+  first: () => 0,
+  rows: () => 50,
+  data: () => data.value,
+  loading: () => loading.value
+});
+
 /* Exposes */
 defineExpose({
   refresh,
@@ -143,6 +154,8 @@ defineExpose({
 
 <template>
   <AsyncDataTable
+    class="reveal"
+    ref="table"
     data-key="uuid"
     :loading="loading"
     :row-class="

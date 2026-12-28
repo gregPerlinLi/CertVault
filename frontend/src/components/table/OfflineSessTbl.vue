@@ -1,9 +1,11 @@
 <script setup lang="ts">
+import type { ComponentPublicInstance } from "vue";
 import type { AbortOption, LoginRecordDTO, PageVO } from "@/api/types";
 import { parseIpRegion } from "@/utils";
 
 /* Async components */
 const AsyncDataTable = useAsyncDataTable();
+const refTable = useTemplateRef<ComponentPublicInstance>("table");
 
 /* Models */
 const data = defineModel<LoginRecordDTO[]>("data", { default: () => [] });
@@ -27,8 +29,8 @@ const resetStates = () => {
   loading.value = false;
 };
 const refresh = async () => {
+  // Keep the current rows under the loading mask until the new ones arrive
   loading.value = true;
-  data.value = [];
 
   try {
     const page = await props.fetchFn({ signal: getSignal() });
@@ -45,6 +47,15 @@ const refresh = async () => {
   loading.value = false;
 };
 
+/* Rows settle in after loading */
+usePageMotion({
+  target: () => refTable.value?.$el,
+  first: () => 0,
+  rows: () => 20,
+  data: () => data.value,
+  loading: () => loading.value
+});
+
 /* Exposes */
 defineExpose({
   refresh,
@@ -56,6 +67,8 @@ defineExpose({
 
 <template>
   <AsyncDataTable
+    class="reveal"
+    ref="table"
     data-key="uuid"
     :loading="loading"
     :row-hover="data.length > 0"

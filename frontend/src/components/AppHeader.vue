@@ -14,6 +14,8 @@ const confirm = useConfirm();
 const { t, locale } = useI18n();
 const { preference, setPreference } = useTheme();
 const { success, info, error, remove } = useNotify();
+const { pinned, toggle: toggleSidebar } = useSidebar();
+const { visible: aboutOpen } = useAbout();
 
 /* Stores */
 const user = useUserStore();
@@ -30,6 +32,7 @@ const title = computed(() =>
 const initials = computed(() =>
   (displayName.value ?? username.value ?? "?").trim().slice(0, 1).toUpperCase()
 );
+const sidebarLabel = computed(() => t(pinned.value ? "nav.float" : "nav.pin"));
 const themeOrder: ThemeMode[] = ["auto", "light", "dark"];
 const themeIcon = computed(
   () =>
@@ -61,7 +64,17 @@ const menuItems = computed(() => [
     icon: "pi pi-shield",
     command: () => router.push("/dashboard/account/security")
   },
+  {
+    label: t("nav.integrations"),
+    icon: "pi pi-key",
+    command: () => router.push("/dashboard/account/integrations")
+  },
   { separator: true },
+  {
+    label: t("about.title"),
+    icon: "pi pi-info-circle",
+    command: () => (aboutOpen.value = true)
+  },
   {
     label: t("auth.signOut"),
     icon: "pi pi-sign-out",
@@ -102,6 +115,7 @@ const trySignOut = () =>
       busy.value = false;
     }
   });
+const menuOpen = ref(false);
 </script>
 
 <template>
@@ -114,6 +128,35 @@ const trySignOut = () =>
       rounded
       :aria-label="t('nav.openMenu')"
       @click="$emit('openMenu')"></Button>
+    <Button
+      v-tooltip.bottom="sidebarLabel"
+      class="-ml-1.5 hidden lg:inline-flex shrink-0"
+      severity="secondary"
+      variant="text"
+      rounded
+      :aria-label="sidebarLabel"
+      @click="toggleSidebar">
+      <svg
+        class="h-5 w-5"
+        aria-hidden="true"
+        fill="none"
+        stroke="currentColor"
+        stroke-linejoin="round"
+        stroke-width="1.6"
+        viewBox="0 0 24 24">
+        <rect height="16" rx="3" width="18" x="3" y="4" />
+        <path d="M9 4v16" />
+        <rect
+          class="side-fill"
+          fill="currentColor"
+          height="16"
+          stroke="none"
+          width="6"
+          x="3"
+          y="4"
+          :data-on="pinned || undefined" />
+      </svg>
+    </Button>
 
     <Transition name="fade" mode="out-in">
       <h1
@@ -124,28 +167,23 @@ const trySignOut = () =>
     </Transition>
 
     <div class="flex gap-1 items-center ml-auto">
-      <Button
+      <ToggleIconButton
         v-tooltip.bottom="themeLabel"
-        severity="secondary"
-        variant="text"
-        rounded
         :aria-label="themeLabel"
-        :icon="`pi ${themeIcon}`"
-        @click="cycleTheme"></Button>
-      <Button
+        :icon="themeIcon"
+        @click="cycleTheme" />
+      <ToggleIconButton
         v-tooltip.bottom="t('header.switchLang')"
-        class="font-semibold text-sm w-10"
-        severity="secondary"
-        variant="text"
-        rounded
+        class="w-10"
         :aria-label="t('header.switchLang')"
-        :label="t('header.langShort')"
-        @click="toggleLocale"></Button>
+        :text="t('header.langShort')"
+        @click="toggleLocale" />
 
       <button
         class="user-chip"
         type="button"
         aria-haspopup="menu"
+        :aria-expanded="menuOpen"
         :aria-label="t('header.userMenu')"
         :disabled="busy"
         @click="userMenu?.toggle($event)">
@@ -159,14 +197,34 @@ const trySignOut = () =>
           <span class="text-ink-faint text-xs">{{ displayRole }}</span>
         </span>
         <i
-          class="hidden pi pi-chevron-down text-[0.65rem] text-ink-faint sm:block"></i>
+          class="chip-chevron hidden pi pi-chevron-down text-[0.65rem] text-ink-faint sm:block"
+          :data-open="menuOpen || undefined"
+          aria-hidden="true"></i>
       </button>
-      <Menu ref="user-menu" :model="menuItems" popup />
+      <Menu
+        ref="user-menu"
+        :model="menuItems"
+        popup
+        @hide="menuOpen = false"
+        @show="menuOpen = true" />
     </div>
   </header>
 </template>
 
 <style scoped>
+.side-fill {
+  opacity: 0;
+  transition: opacity var(--dur) var(--ease-out);
+}
+.side-fill[data-on] {
+  opacity: 0.35;
+}
+.chip-chevron {
+  transition: transform var(--dur) var(--ease-out);
+}
+.chip-chevron[data-open] {
+  transform: rotate(180deg);
+}
 .user-chip {
   display: flex;
   align-items: center;

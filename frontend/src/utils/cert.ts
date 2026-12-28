@@ -1,4 +1,4 @@
-import type { CaInfoDTO, CertInfoDTO, PrivkeyDetailDTO } from "@api/types";
+import type { CaInfoDTO, CertInfoDTO, RevocationReason } from "@api/types";
 import type { MessageKey } from "@/composables/i18n";
 
 export type CertPhase = "pending" | "expired" | "expiring" | "live";
@@ -42,67 +42,20 @@ export const lifeLeft = (
 export const isCa = (c: CaInfoDTO | CertInfoDTO): c is CaInfoDTO =>
   "parentCa" in c;
 
-export interface DetailRow {
-  label: string;
-  value: string;
-  long?: boolean;
-}
+/** i18n key of an RFC 5280 CRLReason code */
+export const revocationReasonKey = (code?: number | null): MessageKey =>
+  `revoke.reasons.r${(code ?? 0) as RevocationReason}`;
 
-type Translate = (key: MessageKey) => string;
-
-export const privkeyDetailRows = (d: PrivkeyDetailDTO, t: Translate) => {
-  const rows: DetailRow[] = [
-    { label: t("info.algorithm"), value: d.algorithm },
-    { label: t("info.format"), value: d.format }
-  ];
-  const k = d.privkey;
-  if (k?.modulus) {
-    rows.push({ label: t("info.modulus"), value: k.modulus, long: true });
-  }
-  if (k?.publicExponent) {
-    rows.push({ label: t("info.exponent"), value: k.publicExponent });
-  }
-  if (k?.privateExponent) {
-    rows.push({
-      label: t("tools.privateExponent"),
-      value: k.privateExponent,
-      long: true
-    });
-  }
-  if (k?.prime) {
-    rows.push({
-      label: t("tools.primes"),
-      value: `p: ${k.prime.p}\nq: ${k.prime.q}\ndP: ${k.prime.exponentP}\ndQ: ${k.prime.exponentQ}`,
-      long: true
-    });
-  }
-  if (k?.coefficient) {
-    rows.push({
-      label: t("tools.coefficient"),
-      value: k.coefficient,
-      long: true
-    });
-  }
-  if (k?.curveName) {
-    rows.push({ label: t("tools.curve"), value: k.curveName });
-  }
-  if (k?.d) {
-    rows.push({ label: t("tools.eccD"), value: k.d, long: true });
-  }
-  if (k?.q) {
-    rows.push({
-      label: t("tools.eccPublic"),
-      value: `X: ${k.q.x}\nY: ${k.q.y}`,
-      long: true
-    });
-  }
-  if (k?.point) {
-    rows.push({
-      label: t("info.edPoint"),
-      value: `X: ${k.point.x}\nY Odd: ${k.point.yodd}`,
-      long: true
-    });
-  }
-  rows.push({ label: t("info.encoded"), value: d.encoded, long: true });
-  return rows;
-};
+/** Something with an expiry date on the dashboard; cross certificates carry the name and dates only */
+export type RunwayItem =
+  | { variant: "ca"; data: CaInfoDTO }
+  | { variant: "ssl"; data: CertInfoDTO }
+  | {
+      variant: "cross";
+      data: {
+        uuid: string;
+        comment: string;
+        notBefore: string;
+        notAfter: string;
+      };
+    };

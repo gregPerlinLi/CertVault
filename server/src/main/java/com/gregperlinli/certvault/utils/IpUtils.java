@@ -71,15 +71,12 @@ public class IpUtils {
         return "unknown";
     }
 
+    /**
+     * Client address. Proxy headers (X-Forwarded-For etc.) are resolved by the servlet container
+     * according to {@code server.forward-headers-strategy}, so they cannot be spoofed by clients
+     * when CertVault is not behind a trusted proxy.
+     */
     private static String getRealIp(HttpServletRequest request) {
-        String[] headers = {"X-Forwarded-For", "X-Real-IP"};
-        for (String h : headers) {
-            String ip = request.getHeader(h);
-            if (ip != null && !ip.isEmpty() && !"unknown".equalsIgnoreCase(ip)) {
-                // 处理多个IP的情况（取第一个有效IP）
-                return ip.split(",")[0].trim();
-            }
-        }
         return request.getRemoteAddr();
     }
 

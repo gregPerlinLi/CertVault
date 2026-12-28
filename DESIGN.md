@@ -180,6 +180,7 @@ Constellation stars use `--star-live`, `--star-warn`, `--star-dead`, `--star-lin
 
 ### Responsive
 
+- From `lg` up the sidebar is pinned, or floating: a 4.5rem rail of icons that opens over the page on hover and keyboard focus (`useSidebar()`, toggled in the header, remembered per browser). Its width is animated, the second exception to transform and opacity only.
 - Below `lg` the sidebar becomes a glass drawer (`.glass-drawer`).
 - Below `sm`, `GlassDialog` becomes a bottom sheet.
 - Row operations are always visible on touch (`@media (hover: hover)` gates the dimming).
@@ -218,8 +219,48 @@ There are three levels:
 | `--dur-slow` | 520ms (island rise) |
 
 - `.rise` fades an island in and lifts it on mount. Stagger it with `style="--i: n"` (55ms per step).
-- Only `transform` and `opacity` are animated.
+- Only `transform` and `opacity` are animated, with one exception: `Collapse` (`components/ui/Collapse.vue`, class `.disclosure`; never name a class `.collapse`, Tailwind uses it for `visibility: collapse`) animates the height of a disclosure through a `0fr → 1fr` grid row. Use it for anything that expands or collapses (options under a card, advanced settings, a field that appears for one choice) instead of `v-if`. Keep the spacing inside the collapsing content, so nothing jumps.
+- Line drawings and the outline of a selected row (`.perm-outline` in `ApiTokenFormDlg.vue`) animate `stroke-dashoffset` on an SVG shape. Selection and keyboard focus are separate: the focus ring only shows on `:focus-visible`.
+- Anything that needs the account password uses `IdentityField` (`components/ui/IdentityField.vue`), placed last in the form: it offers a passkey when the user has one.
 - Under `prefers-reduced-motion: reduce`, all animation and transition durations collapse to ~1ms.
+
+### Loading screen
+
+`#splash` in `index.html`, with inline styles so it shows before the scripts: the shield and its badge are drawn as lines, then coloured in, and a light runs along the outline while loading goes on. `main.ts` removes it when the first page is ready; it never holds a page back to finish an animation. `AppMarkDraw.vue` plays the same drawing once in the About dialog; keep both in step.
+
+### Every new feature moves
+
+A new module, dialog or view is not done until its states change smoothly. Check each of these:
+
+| State change | Use |
+|---|---|
+| Island or page appears | `.rise`, staggered with `--i` |
+| Table rows load, page, refresh | `usePageMotion` (also for unpaginated tables) |
+| Data is loading | a skeleton or `LoadingPlaceholder` in the space the content will take; `loading` on the button that started it |
+| Content expands or collapses | `Collapse` |
+| One value or label replaces another | `<Transition mode="out-in">` with a short fade or 4px slide |
+| A chevron or toggle changes state | rotate or slide the icon with `--dur` |
+| Something new needs attention once (a created token, a result) | a short reveal, at most one highlight pulse |
+| Dialogs and bottom sheets | `GlassDialog` already animates; don't add more |
+
+Durations come from the tokens (`--dur-fast` for fades and hovers, `--dur` for movement), easing from `--ease-out`. Stagger lists at 20–30ms per item, capped. Test with reduced motion on.
+
+Shared helpers (`main.css` and components), use them before writing new transitions:
+
+| Helper | For |
+|---|---|
+| `<Transition name="swap" mode="out-in">` | a value or label replaced by another (key the child by the value) |
+| `<Transition name="fade">` | something appearing or disappearing in place (filter buttons, empty states) |
+| `<Transition name="pop" mode="out-in">` | a small confirming icon (file chosen, check) |
+| `<TransitionGroup name="list">` | rows added to or removed from a list |
+| `.reveal`, `.reveal-glow` | a new result shown once; `--i` staggers |
+| `Collapse` | content that expands or collapses |
+| `SwapButton` | a button whose label changes (counts, modes, Copy → Copied) |
+| `ToggleIconButton` | an icon or short text that cycles (theme, language) |
+| `OperationButton :loading` | a row action while it runs |
+| `Field :error` | a field error that replaces its hint |
+
+Keep stale data visible (dimmed) while refreshing instead of clearing it first, so empty states do not flash. Panels and drawers keep their content until they have finished closing.
 
 ## Components
 
@@ -273,9 +314,13 @@ PrimeVue Toast with glass styling, via `useNotify()`: `success/info/warn/error(d
 
 `AppSidebar.vue` has grouped links, and a liquid pill indicator slides to the active item. `AppHeader.vue` has the route title, the theme cycle, the language toggle and a user chip with a menu.
 
+### Name and logo
+
+Both can be changed by superadmins. Never write the product name or import the logo in a page: use `AppBrand.vue` (logo and name), `AppMark.vue` (logo only) and `{app}` in messages, which `t()` fills in. Only the About dialog and the official CLI always say CertVault.
+
 ### Dashboard
 
-`TrustConstellation.vue` is an SVG sky of CAs and certificates. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.
+`TrustConstellation.vue` is an SVG sky of CAs and certificates: roots on the left, or on top below 640px. Cross-signings are dashed accent arrows from the signing CA to the one it vouches for, and can be hidden from the key. CAs of other admins at the far end are drawn hollow, name their owner, and open nothing. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.
 
 ## Internationalization
 
@@ -303,7 +348,8 @@ PrimeVue Toast with glass styling, via `useNotify()`: `success/info/warn/error(d
 ### Don't:
 
 - Don't add `backdrop-filter` to rows, pills or anything repeated.
-- Don't animate the sky or any layout property (width, height, top).
+- Don't animate the sky or any layout property (width, height, top), except a disclosure through `Collapse`.
+- Don't ship a feature whose loading, expanding or replacing states jump without a transition.
 - Don't use orange or red for decoration.
 - Don't hard-code English (or Chinese) strings in components.
 - Don't nest glass inside glass. Inner surfaces use `.glass-flat` or `.well`.

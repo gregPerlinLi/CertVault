@@ -106,7 +106,217 @@
         "baseUrl": {
           "type": "string",
           "default": "http://127.0.0.1:1888",
-          "description": "The base URL of the server"
+          "description": "The external URL users open in the browser; must be the real public address"
+        },
+        "forwardHeadersStrategy": {
+          "type": "string",
+          "default": "native",
+          "description": "How X-Forwarded-* headers are trusted",
+          "enum": [
+            "native",
+            "framework",
+            "none"
+          ]
+        }
+      }
+    },
+    "branding": {
+      "type": "object",
+      "description": "Name and logo in the web UI",
+      "properties": {
+        "name": {
+          "type": "string",
+          "default": "CertVault",
+          "maxLength": 40,
+          "description": "Name on the sign-in page, in the sidebar and in the browser tab"
+        },
+        "logo": {
+          "type": "string",
+          "default": "",
+          "pattern": "^$|^https://|^data:image/",
+          "description": "An https address or a data URL, empty for the CertVault logo"
+        }
+      }
+    },
+    "pki": {
+      "type": "object",
+      "description": "PKI extensions in issued certificates and certificate revocation (CRL)",
+      "properties": {
+        "baseUrl": {
+          "type": [
+            "string",
+            "null"
+          ],
+          "default": null,
+          "description": "Base URL of the CA Issuers link (AIA); null uses server.baseUrl, empty omits AIA"
+        },
+        "policyOids": {
+          "type": "string",
+          "default": "2.23.140.1.2.2",
+          "description": "Comma separated certificate policy OIDs of SSL certificates"
+        },
+        "cpsUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Certification Practice Statement URL, empty for none"
+        },
+        "crlBaseUrl": {
+          "type": "string",
+          "default": "",
+          "description": "Base URL of the CRL Distribution Point, e.g. http://pki.example.com; empty writes no CDP"
+        },
+        "crlValidity": {
+          "type": "string",
+          "default": "7d",
+          "description": "Validity of each published CRL (Spring duration, e.g. 7d, 72h)",
+          "pattern": "^[0-9]+(ms|s|m|h|d)?$"
+        },
+        "profileIdentifier": {
+          "type": "string",
+          "default": "",
+          "description": "Reverse-DNS prefix of Apple configuration profiles; empty uses the reversed host of server.baseUrl",
+          "pattern": "^$|^[A-Za-z0-9-]+(\\.[A-Za-z0-9-]+)+$"
+        }
+      }
+    },
+    "audit": {
+      "type": "object",
+      "description": "Audit log configuration",
+      "properties": {
+        "retentionDays": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 180,
+          "description": "Days to keep audit entries, 0 keeps them forever"
+        },
+        "stdout": {
+          "type": "boolean",
+          "default": true,
+          "description": "Also print every audit entry to stdout as a JSON line"
+        }
+      }
+    },
+    "mcp": {
+      "type": "object",
+      "description": "MCP (Model Context Protocol) endpoint for AI clients",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Serve the MCP endpoint at /mcp"
+        },
+        "protocol": {
+          "type": "string",
+          "enum": [
+            "stateless",
+            "modern"
+          ],
+          "default": "stateless",
+          "description": "stateless (MCP 2025 revisions) or modern (the 2026-07-28 revision)"
+        },
+        "rateLimitPerMinute": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 60,
+          "description": "MCP requests per API token and minute on each replica, 0 for unlimited"
+        },
+        "issueRateLimitPerMinute": {
+          "type": "integer",
+          "minimum": 0,
+          "default": 10,
+          "description": "Certificates issued or renewed through MCP per API token and minute on each replica, 0 for unlimited"
+        },
+        "privkeyLinkTtl": {
+          "type": "string",
+          "pattern": "^[0-9]+(ms|s|m|h|d)$",
+          "default": "10m",
+          "description": "Lifetime of one-time private key download links, e.g. 10m"
+        },
+        "requestStateSecret": {
+          "type": "string",
+          "description": "Modern protocol only: at least 32 bytes, the same on every replica (stored in the Secret)",
+          "anyOf": [
+            {
+              "maxLength": 0
+            },
+            {
+              "minLength": 32
+            }
+          ]
+        }
+      }
+    },
+    "oauthServer": {
+      "type": "object",
+      "description": "OAuth 2.1 authorization server for AI clients (MCP) and the CertVault CLI; needs an https server.baseUrl",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": false,
+          "description": "Serve the authorization server at /oauth/*"
+        },
+        "accessTokenTtl": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h|d)$",
+          "default": "1h",
+          "description": "Lifetime of access tokens, e.g. 1h"
+        },
+        "refreshTokenTtl": {
+          "type": "string",
+          "pattern": "^[1-9][0-9]*(s|m|h|d)$",
+          "default": "30d",
+          "description": "An application unused for this long has to be authorized again, e.g. 30d"
+        },
+        "cimd": {
+          "type": "object",
+          "description": "Client ID Metadata Documents: clients identified by an https URL that the server fetches",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Accept these clients (needs outbound https access)"
+            },
+            "allowedHosts": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              },
+              "default": [],
+              "description": "Hosts documents may be fetched from, *.example.com for subdomains; empty for any public host"
+            }
+          }
+        },
+        "dcr": {
+          "type": "object",
+          "description": "Dynamic Client Registration",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Let clients register themselves"
+            }
+          }
+        }
+      }
+    },
+    "management": {
+      "type": "object",
+      "description": "Management (actuator) configuration",
+      "properties": {
+        "endpointsInclude": {
+          "type": "string",
+          "default": "health,info,prometheus",
+          "description": "Comma separated actuator endpoints to expose"
+        },
+        "healthShowDetails": {
+          "type": "string",
+          "default": "when-authorized",
+          "description": "Health details visibility",
+          "enum": [
+            "never",
+            "when-authorized",
+            "always"
+          ]
         }
       }
     },
@@ -334,6 +544,118 @@
               }
             }
           }
+        }
+      }
+    },
+    "auth": {
+      "type": "object",
+      "description": "Authentication configuration",
+      "properties": {
+        "jwt": {
+          "type": "object",
+          "properties": {
+            "publicKey": {
+              "type": "string",
+              "default": "",
+              "description": "BASE64 encoded PEM public key verifying access tokens (optional)"
+            },
+            "privateKey": {
+              "type": "string",
+              "default": "",
+              "description": "BASE64 encoded PEM private key signing access tokens (generated when empty)"
+            },
+            "accessTokenTtl": {
+              "type": "string",
+              "default": "15m",
+              "description": "Access token lifetime"
+            },
+            "issuer": {
+              "type": "string",
+              "default": "certvault",
+              "description": "Issuer claim of access tokens"
+            }
+          }
+        },
+        "refreshToken": {
+          "type": "object",
+          "properties": {
+            "ttl": {
+              "type": "string",
+              "default": "7d",
+              "description": "Refresh token (login session) lifetime"
+            },
+            "cookieSecure": {
+              "type": "boolean",
+              "default": true,
+              "description": "Only send the refresh token cookie over HTTPS"
+            },
+            "cookieName": {
+              "type": "string",
+              "default": "CV_REFRESH",
+              "description": "Name of the refresh token cookie"
+            },
+            "cookieSameSite": {
+              "type": "string",
+              "default": "Strict",
+              "description": "SameSite attribute of the refresh token cookie",
+              "enum": [
+                "Strict",
+                "Lax",
+                "None"
+              ]
+            }
+          }
+        },
+        "session": {
+          "type": "object",
+          "properties": {
+            "retentionDays": {
+              "type": "integer",
+              "minimum": 0,
+              "default": 90,
+              "description": "Days to keep records of ended login sessions, 0 keeps them forever"
+            }
+          }
+        },
+        "passkey": {
+          "type": "object",
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "default": true,
+              "description": "Let users sign in and confirm sensitive operations with passkeys (WebAuthn)"
+            },
+            "rpId": {
+              "type": "string",
+              "default": "",
+              "description": "Domain passkeys belong to, empty for the host of server.baseUrl"
+            },
+            "rpName": {
+              "type": "string",
+              "default": "CertVault",
+              "description": "Name shown by the browser"
+            },
+            "origins": {
+              "type": "string",
+              "default": "",
+              "description": "Comma separated web origins passkeys may be used on, empty for server.baseUrl"
+            }
+          }
+        },
+        "cors": {
+          "type": "object",
+          "properties": {
+            "allowedOrigins": {
+              "type": "string",
+              "default": "",
+              "description": "Comma separated allowed CORS origins, empty disables CORS"
+            }
+          }
+        },
+        "oauthSuccessRedirect": {
+          "type": "string",
+          "default": "/",
+          "description": "Where the browser goes after a successful OIDC login"
         }
       }
     },

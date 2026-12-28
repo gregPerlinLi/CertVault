@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import type { CaInfoDTO } from "@api/types";
-import { getAllCaInfo } from "@api/admin/cert/ca";
 import { getAllBindedCaInfo } from "@api/user/cert/ca";
 
 /* Models */
@@ -13,7 +12,6 @@ const props = defineProps<{
   requireSubCa?: boolean;
   optionLabel?: string;
   showClear?: boolean;
-  variant?: "binding";
   visible: boolean;
 }>();
 
@@ -34,18 +32,13 @@ const caList = reactive({
   loading: false
 });
 
-/* Computed */
-const fetchFn = computed(() =>
-  props.variant === "binding" ? getAllCaInfo : getAllBindedCaInfo
-);
-
 /* Actions */
 const refresh = async () => {
   caList.loading = true;
   try {
     selection.value = null;
 
-    const data = await fetchFn.value({
+    const data = await getAllBindedCaInfo({
       page: Math.floor(caList.first / 10) + 1,
       limit: 10,
       keyword: caList.search,

@@ -20,10 +20,12 @@ const usrTbl = reactive({
   loading: false
 });
 const busy = reactive({
-  delSelUsrs: false
+  delSelUsrs: false,
+  email: null as string | null
 });
 const dialog = reactive({
   target: null as UserProfileDTO | null,
+  createUsr: false,
   createNewUsrs: false,
   updRols: false,
   mngSess: false,
@@ -84,6 +86,33 @@ const onEdit = async ({
     remove(msg);
   }
 };
+
+/** An address the user changed links no external account until it is confirmed here */
+const tryConfirmEmail = (data: UserProfileDTO) =>
+  confirm.require({
+    header: t("users.confirmEmail.title"),
+    message: t("users.confirmEmail.message", {
+      email: data.email,
+      name: data.username
+    }),
+    icon: "pi pi-envelope",
+    modal: true,
+    acceptProps: { label: t("users.confirmEmail.title") },
+    rejectProps: { severity: "secondary", variant: "outlined" },
+    accept: async () => {
+      const msg = info(t("users.emailProgress"));
+      busy.email = data.username;
+      try {
+        await updateUsrInfo({ username: data.username, email: data.email });
+        success(t("users.confirmEmail.done"));
+        refUsrTable.value?.refresh();
+      } catch (err: unknown) {
+        error((err as Error).message, t("users.emailFailed"));
+      }
+      busy.email = null;
+      remove(msg);
+    }
+  });
 
 const tryDelSelUsrs = () =>
   confirm.require({
@@ -158,17 +187,32 @@ onMounted(() => refUsrTable.value?.refresh());
             :loading="busy.delSelUsrs"
             @click="tryDelSelUsrs()"></Button>
           <Button
+            icon="pi pi-file-import"
+            severity="secondary"
+            size="small"
+            variant="outlined"
+            :disabled="usrTbl.loading"
+            :label="t('users.import')"
+            @click="dialog.createNewUsrs = true"></Button>
+          <Button
             icon="pi pi-user-plus"
             size="small"
             :disabled="usrTbl.loading"
             :label="t('users.create')"
-            @click="dialog.createNewUsrs = true"></Button>
+            @click="dialog.createUsr = true"></Button>
         </template>
       </template>
       <template #operations>
         <Column v-if="isSuperadmin" :pt="{ bodyCell: { class: 'w-0' } }">
           <template #body="{ data }">
             <div class="flex flex-col justify-end sm:flex-row">
+              <OperationButton
+                v-if="data.emailConfirmed === false"
+                icon="pi-envelope"
+                severity="warn"
+                :label="t('users.confirmEmail.title')"
+                :loading="busy.email === data.username"
+                @click="tryConfirmEmail(data)" />
               <OperationButton
                 icon="pi-desktop"
                 :label="t('users.manageSessions')"
@@ -195,6 +239,9 @@ onMounted(() => refUsrTable.value?.refresh());
   </section>
 
   <!-- Dialogs -->
+  <CreateUsrDlg
+    v-model:visible="dialog.createUsr"
+    @success="refUsrTable?.refresh()" />
   <CreateNewUsrsDlg
     v-model:visible="dialog.createNewUsrs"
     @success="refUsrTable?.refresh()" />

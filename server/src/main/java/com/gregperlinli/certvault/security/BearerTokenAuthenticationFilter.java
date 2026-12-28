@@ -49,6 +49,8 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
 
     private final IApiTokenService apiTokenService;
 
+    private final com.gregperlinli.certvault.oauth.OAuthGrantService oauthGrantService;
+
     private final AuthenticationEntryPoint entryPoint;
 
     private final AccessDeniedHandler accessDeniedHandler;
@@ -56,11 +58,13 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
     public BearerTokenAuthenticationFilter(JwtDecoder jwtDecoder,
                                            AccessTokenService accessTokenService,
                                            IApiTokenService apiTokenService,
+                                           com.gregperlinli.certvault.oauth.OAuthGrantService oauthGrantService,
                                            AuthenticationEntryPoint entryPoint,
                                            AccessDeniedHandler accessDeniedHandler) {
         this.jwtDecoder = jwtDecoder;
         this.accessTokenService = accessTokenService;
         this.apiTokenService = apiTokenService;
+        this.oauthGrantService = oauthGrantService;
         this.entryPoint = entryPoint;
         this.accessDeniedHandler = accessDeniedHandler;
     }
@@ -84,9 +88,31 @@ public class BearerTokenAuthenticationFilter extends OncePerRequestFilter {
                 return;
             }
             String method = request.getMethod();
-            boolean safe = "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method);
+            boolean safe = "GET".equals(method) || "HEAD".equals(method) || "OPTIONS".equals(method)
+                    // MCP is POST only; each tool checks the permission it needs (McpEndpointFilter)
+                    || com.gregperlinli.certvault.mcp.McpEndpointFilter.matches(request);
             if ( !safe && !authentication.getPrincipal().scopes().contains(TokenScope.WRITE.getValue()) ) {
                 accessDeniedHandler.handle(request, response, new AccessDeniedException("The API token does not have the write scope."));
+                return;
+            }
+            CertVaultPrincipal principal = authentication.getPrincipal();
+            String denied = TokenPermission.deny(principal.scopes(), principal.permissions(), method,
+                    request.getRequestURI().substring(request.getContextPath().length()));
+            if ( denied != null ) {
+                accessDeniedHandler.handle(request, response, new AccessDeniedException(denied));
+                return;
+            }
+        } else if ( token.startsWith(com.gregperlinli.certvault.oauth.OAuthGrantService.ACCESS_PREFIX) ) {
+            boolean mcp = com.gregperlinli.certvault.mcp.McpEndpointFilter.matches(request);
+            authentication = oauthGrantService.authenticate(token, mcp);
+            if ( authentication == null ) {
+                entryPoint.commence(request, response, new BadCredentialsException("Invalid or expired access token."));
+                return;
+            }
+            String denied = mcp ? null : TokenPermission.denyOAuth(authentication.getPrincipal().permissions(),
+                    request.getMethod(), request.getRequestURI().substring(request.getContextPath().length()));
+            if ( denied != null ) {
+                accessDeniedHandler.handle(request, response, new AccessDeniedException(denied));
                 return;
             }
         } else {

@@ -16,7 +16,10 @@ import java.util.Map;
  * @className {@code CertVaultApplication}
  * @date 2025/3/3 15:50
  */
-@SpringBootApplication
+// The authorization server is configured in OAuthServerConfig, only when it is enabled
+@SpringBootApplication(excludeName = {
+        "org.springframework.boot.security.oauth2.server.authorization.autoconfigure.servlet.OAuth2AuthorizationServerAutoConfiguration",
+        "org.springframework.boot.security.oauth2.server.authorization.autoconfigure.servlet.OAuth2AuthorizationServerJwtAutoConfiguration"})
 public class CertVaultApplication {
     public static void main(String[] args) {
         SpringApplication app = new SpringApplication(CertVaultApplication.class);

@@ -60,7 +60,105 @@ const zh: typeof en = {
     admin: "管理员",
     superadmin: "超级管理员"
   },
+  cross: {
+    waiting: "项待处理",
+    intro:
+      "让信任一个根证书的设备，也信任另一个 CA 签发的证书。不需要在设备上安装新的根证书，也不用重新签发证书。",
+    uses: {
+      newRoot: {
+        title: "更换根证书",
+        body: "由旧根签发新根。还没安装新根的设备，也能信任新根下的证书。"
+      },
+      intermediate: {
+        title: "保留现有证书",
+        body: "由新根签发现有的中间 CA。只安装了新根的设备，也能信任已经签发的证书。"
+      }
+    },
+    new: "交叉签发",
+    dlgTitle: "交叉签发",
+    dlgSubtitle: "一个 CA 为另一个 CA 担保",
+    issuer: "设备已经信任的 CA",
+    issuerHint: "由它签发交叉证书。",
+    subject: "希望设备也信任的 CA",
+    subjectHint: "它的名称和密钥保持不变，已签发的证书不受影响。",
+    swap: "交换",
+    expiry: "有效期",
+    mine: "我的 CA",
+    effect: "信任“{issuer}”的设备，将同时信任“{subject}”签发的证书。",
+    until: "有效期至 {date}，不超过两个 CA 自身的到期时间",
+    affected: "涉及它下面的 {cas} 个 CA，以及它直接签发的 {certs} 张有效证书",
+    replaces:
+      "两者之间已有交叉证书，新证书会取代它；已部署的旧链到期前仍可使用",
+    apple:
+      "其中有 Ed25519 的 CA，Apple 设备不支持，iPhone、iPad 和 Mac 无法使用这条链",
+    note: "申请说明",
+    approvalHint:
+      "其中一个 CA 属于 {name}，需要对方或超级管理员批准，之后由你完成签发。",
+    sign: "签发",
+    signAgain: "重新签发",
+    request: "提交申请",
+    requested: "已提交，等待 {name} 批准",
+    signed: "交叉证书已签发，导出证书链时可以选择信任的根",
+    failed: "操作失败",
+    loadFailed: "加载失败",
+    requests: "申请记录",
+    requestsDesc: "只拥有其中一个 CA 时，需要另一方批准。",
+    filterAll: "全部",
+    filterOpen: "待处理",
+    empty: "还没有交叉签发申请。",
+    signedBy: "由 {name} 签发",
+    openUntil: "{date} 前有效",
+    col: { cas: "CA", requester: "申请人", status: "状态" },
+    status: {
+      PENDING: "待批准",
+      APPROVED: "已批准，待签发",
+      REJECTED: "已拒绝",
+      CANCELLED: "已取消",
+      USED: "已签发",
+      EXPIRED: "已过期"
+    },
+    modes: {
+      approve: "批准交叉签发",
+      reject: "拒绝交叉签发",
+      sign: "完成交叉签发"
+    },
+    actions: { approve: "批准", reject: "拒绝", sign: "签发" },
+    approveHint:
+      "批准后，申请人可在 7 天内按以上内容签发一次。签发前你可以撤回批准，签发后也可以吊销交叉证书。",
+    decisionNote: "说明（可选）",
+    decided: { approve: "已批准", reject: "已拒绝" },
+    withdraw: "撤回批准",
+    cancel: "取消申请",
+    cancelHeader: "取消申请",
+    cancelMessage: "取消这个交叉签发申请？需要时可以重新提交。",
+    cancelled: "申请已取消",
+    certificate: "交叉证书",
+    certificates: "证书",
+    sections: { own: "此 CA 的证书", signed: "为其他 CA 签发的交叉证书" },
+    kinds: {
+      SELF: "自签名根证书",
+      PARENT: "由上级 {name} 签发",
+      EXTERNAL: "由平台外的 CA 签发",
+      CROSS: "由 {name} 交叉签发"
+    },
+    signedFor: "签给 {name}",
+    unpublished: "已停止发布",
+    replaced: "历史版本",
+    download: "下载",
+    publish: "发布",
+    unpublish: "停止发布",
+    publishDone: "已发布，导出证书链时可以使用",
+    unpublishDone: "已停止发布，已部署的证书链不受影响",
+    revokeHint:
+      "只吊销这一张交叉证书，CA 仍可使用，但依赖它的设备会失去信任。吊销无法撤销。",
+    revokeDone: "交叉证书已吊销",
+    bundle: "下载 .p7c",
+    bundleHint: "上级签发证书与已发布的交叉证书（PKCS#7）"
+  },
   nav: {
+    cross: "交叉签发",
+    integrations: "API 与集成",
+    privkeyLink: "下载私钥",
     label: "主导航",
     overview: "总览",
     dashboard: "仪表盘",
@@ -71,14 +169,18 @@ const zh: typeof en = {
     users: "用户",
     binding: "CA 绑定",
     tools: "证书工具",
-    audit: "会话与令牌",
+    sessions: "会话与令牌",
+    audit: "审计日志",
+    settings: "系统设置",
     account: "我的账户",
     profile: "个人资料",
     security: "安全",
     apiDocs: "API 文档",
     viewAs: "{role}视图",
     openMenu: "打开导航",
-    home: "CertVault 首页"
+    pin: "固定侧边栏",
+    float: "切换为浮动侧边栏",
+    home: "{app} 首页"
   },
   header: {
     themeAuto: "主题：跟随系统",
@@ -89,7 +191,8 @@ const zh: typeof en = {
     userMenu: "账户菜单"
   },
   auth: {
-    title: "登录 CertVault",
+    passkey: "使用通行密钥登录",
+    title: "登录 {app}",
     subtitle: "你的私有证书颁发机构",
     username: "用户名或邮箱",
     password: "密码",
@@ -101,7 +204,7 @@ const zh: typeof en = {
     continueWith: "使用 {name} 登录",
     signOut: "退出登录",
     signOutHeader: "退出登录",
-    signOutMessage: "确定要在此设备上退出 CertVault 吗？",
+    signOutMessage: "确定要在此设备上退出 {app} 吗？",
     signingOut: "正在退出",
     signedOut: "已退出登录",
     signOutFailed: "退出失败",
@@ -143,7 +246,16 @@ const zh: typeof en = {
       empty: "还没有证书。申请一张，它就会作为一颗星出现在这里。",
       truncated: "每类仅显示前 {n} 项",
       remaining: "剩余 {n} 天",
-      openHint: "点选星星查看详情"
+      openHint: "点选星星查看详情",
+      foreign: "其他管理员的 CA",
+      ownedBy: "所有者 {name}",
+      shapes: "图例",
+      kind: {
+        root: "根 CA",
+        mid: "中间 CA",
+        issuer: "叶子 CA",
+        leaf: "SSL 证书"
+      }
     },
     runway: {
       title: "到期跑道",
@@ -194,12 +306,17 @@ const zh: typeof en = {
     status: {
       disabled: "已停用",
       root: "根证书",
+      external: "外部签发",
       leaf: "禁止子 CA",
       notYet: "尚未生效",
       expired: "已过期",
+      revoked: "已吊销",
       active: "有效",
       expiring: "即将到期"
     },
+    renewRevoked: "证书已吊销，不能续期。请申请新证书，新证书会使用新的私钥。",
+    renewExternal:
+      "此 CA 由平台外的上级签发，无法在这里续期。请向原签发者申请新证书，再重新导入。",
     op: {
       details: "详情",
       export: "导出",
@@ -207,6 +324,7 @@ const zh: typeof en = {
       enable: "启用",
       disable: "停用",
       editComment: "编辑备注",
+      revoke: "吊销",
       delete: "删除"
     },
     toggle: {
@@ -222,7 +340,10 @@ const zh: typeof en = {
       message: "删除“{name}”？此操作无法撤销。",
       progress: "正在删除",
       done: "证书已删除",
-      failed: "删除失败"
+      failed: "删除失败",
+      alsoRevoke: "同时吊销",
+      alsoRevokeHint:
+        "证书尚未过期，删除前先列入 CRL（原因：停止运营），依赖方将不再信任它。"
     }
   },
   request: {
@@ -286,7 +407,51 @@ const zh: typeof en = {
     progress: "正在续期",
     done: "证书已续期",
     failed: "续期失败",
-    submit: "续期"
+    submit: "续期",
+    revokeOld: "续期并吊销旧证书",
+    revokeOldHint:
+      "旧版本以“已被取代”的原因列入 CRL。仍在使用旧证书的服务会立即失效。"
+  },
+  revoke: {
+    titleSsl: "吊销 SSL 证书",
+    titleCa: "吊销中间 CA",
+    noteSsl:
+      "吊销后证书会列入签发 CA 的 CRL，检查吊销状态的客户端将拒绝它。吊销无法撤销。",
+    noteCa:
+      "该 CA 的所有版本都会列入上级 CA 的 CRL，并被停用。它签发的证书在检查吊销状态的客户端上将全部失效。吊销无法撤销。",
+    reason: "吊销原因",
+    reasons: {
+      r0: "未指定",
+      r1: "私钥泄露",
+      r2: "CA 私钥泄露",
+      r3: "隶属关系变更",
+      r4: "已被取代",
+      r5: "停止运营",
+      r9: "撤销授权"
+    },
+    reasonHints: {
+      r0: "不适用其他原因时使用",
+      r1: "私钥已经或可能泄露",
+      r2: "CA 私钥已经或可能泄露",
+      r3: "主体名称或组织信息已变化",
+      r4: "已签发替代证书",
+      r5: "域名或服务已停用",
+      r9: "管理员撤回签发授权"
+    },
+    invalidityDate: "泄露时间",
+    invalidityHint: "已知或怀疑私钥开始泄露的时间，可留空。",
+    allVersions: "同时吊销历史版本",
+    allVersionsHint: "续期前的旧版本与当前版本使用同一私钥。",
+    allVersionsForced:
+      "私钥泄露会同时吊销此证书的所有历史版本，因为它们共用同一私钥。",
+    confirm: "确认名称",
+    confirmHint: "输入“{name}”以确认吊销。",
+    submit: "吊销",
+    progress: "正在吊销",
+    done: "已吊销 {n} 个序列号",
+    failed: "吊销失败",
+    crl: "下载 CRL",
+    crlHint: "此 CA 当前的证书吊销列表（DER）"
   },
   comment: {
     titleCa: "编辑 CA 备注",
@@ -297,7 +462,22 @@ const zh: typeof en = {
     done: "备注已更新",
     failed: "更新备注失败"
   },
+  pfxCompat: {
+    label: "兼容模式",
+    desc: "适用于无法导入 PFX 的旧版 Windows、macOS 或设备。改用 3DES 与 SHA-1，而非 AES-256 与 SHA-256。",
+    warn: "3DES 与 SHA-1 已过时，安全性较弱。仅在默认格式无法导入时使用，并为文件设置强密码。"
+  },
   exportDlg: {
+    anchor: "设备信任的根",
+    anchorHint: "证书链：{path}",
+    anchorUsual: "默认",
+    anchorCross: "经交叉签发",
+    appleProfile: "Apple 描述文件",
+    profilePassword: "私钥保护密码（安装时需输入）",
+    profileKeyHint:
+      "生成包含证书和私钥的 .mobileconfig，用于 iPhone、iPad、Mac 上的客户端证书认证。私钥用上面的密码加密，密码不会写入文件。为兼容 macOS 钥匙串，加密采用旧式的 3DES，请使用足够强的密码。",
+    profileChain: "同时安装签发 CA（证书链）",
+    exportProfile: "导出描述文件",
     titleCa: "导出 CA 证书",
     titleSsl: "导出 SSL 证书",
     certSection: "证书",
@@ -312,7 +492,7 @@ const zh: typeof en = {
     chainRoot: "完整链 + 根证书",
     keySection: "私钥",
     keyHint:
-      "输入账户密码以下载私钥。PFX 会同时包含证书和私钥。请妥善保管该文件。",
+      "确认身份后即可下载私钥。PFX 会同时包含证书和私钥。请妥善保管该文件。",
     password: "账户密码",
     exportKey: "导出私钥",
     progress: "正在导出",
@@ -324,6 +504,24 @@ const zh: typeof en = {
     keyProgress: "正在导出私钥",
     keyDone: "私钥已导出",
     keyFailed: "导出私钥失败"
+  },
+  appleProfile: {
+    ed25519:
+      "Apple 设备（iOS、iPadOS、macOS）不支持 Ed25519 证书：iOS 虽能安装但只显示算法 OID，无法用于 TLS，macOS 无法导入。请改用 RSA 或 EC 的 CA。",
+    title: "Apple 设备（iPhone、iPad、Mac）",
+    hintCa: "安装描述文件后，设备即可信任此 CA 及其上级 CA 签发的证书。",
+    hintSsl:
+      "在设备上信任签发此证书的 CA 证书链，使其能正常访问使用此证书的服务。",
+    qrLabel: "描述文件下载地址的二维码",
+    scan: "用相机扫码，在 Safari 中打开",
+    step1: "在 Safari 中打开链接，允许下载描述文件。",
+    step2: "前往“设置”，点击“已下载描述文件”，按提示安装。",
+    step3: "开启完全信任：",
+    trustPath: "设置 > 通用 > 关于本机 > 证书信任设置",
+    download: "下载 .mobileconfig",
+    copy: "复制链接",
+    copied: "已复制",
+    note: "描述文件未签名，安装时会显示“未验证”，属正常现象。Mac 上双击安装后，在“系统设置 > 通用 > 设备管理”（旧版为“隐私与安全性 > 描述文件”）中确认，若浏览器仍提示不受信任，再在“钥匙串访问”中将根证书设为“始终信任”。"
   },
   info: {
     titleCa: "CA 证书",
@@ -343,15 +541,60 @@ const zh: typeof en = {
     subject: "主体",
     issuer: "签发者",
     serial: "序列号",
-    modulus: "RSA 模数",
-    exponent: "RSA 公钥指数",
-    edPoint: "Ed25519 点",
-    encoded: "编码公钥",
-    format: "格式",
     extensions: "扩展",
     selfSigned: "无（根证书）",
+    externalIssuer: "平台外的 CA",
     failed: "证书详情加载失败",
     loading: "正在解析证书…"
+  },
+  privkey: {
+    sections: {
+      key: "私钥信息",
+      fingerprints: "公钥指纹",
+      publicKey: "公钥",
+      privateKey: "私钥参数"
+    },
+    algorithm: "算法",
+    explicitCurve: "显式参数（未命名曲线）",
+    structure: "结构",
+    formats: {
+      "PKCS#8": "PKCS#8（通用私钥）",
+      "PKCS#1": "PKCS#1（传统 RSA 私钥）",
+      SEC1: "SEC1（传统 EC 私钥）"
+    },
+    encoding: "编码",
+    pemLabel: "PEM（{label}）",
+    embeddedPublic: "内含公钥",
+    check: "完整性校验",
+    checkPassed: "校验通过",
+    checkFailed: "校验失败",
+    checkNone: "无需校验",
+    checkRsaHint: "n = p × q，私钥指数与 CRT 参数均一致。",
+    checkPubHint: "私钥推导出的公钥与文件中内含的公钥一致。",
+    checkFailedHint: "私钥参数相互矛盾，文件可能已损坏或被篡改，请勿使用。",
+    checkNoneHint: "文件中没有可供对照的公钥，公钥已由私钥直接推导。",
+    fpSha256: "SHA-256",
+    fpPin: "SPKI Pin（Base64）",
+    fpKeyId: "密钥标识符",
+    fpHint:
+      "基于由私钥推导出的公钥计算。与证书的「主体密钥标识符」或 pin-sha256 对照，可确认私钥与证书是否配对。",
+    publicPem: "公钥（PEM）",
+    privatePem: "私钥（PKCS#8 PEM）",
+    reveal: "显示",
+    hide: "隐藏",
+    hiddenValue: "已隐藏",
+    sensitive: "以下为私钥机密内容，默认隐藏。复制或显示前请确认周围环境安全。",
+    param: {
+      privateExponent: "私钥指数 d",
+      prime1: "素数 p",
+      prime2: "素数 q",
+      exponent1: "CRT 指数 dP（d mod (p−1)）",
+      exponent2: "CRT 指数 dQ（d mod (q−1)）",
+      coefficient: "CRT 系数 qInv（q⁻¹ mod p）",
+      ecPrivate: "私钥标量 d",
+      xPrivate: "私钥",
+      seed: "私钥种子"
+    }
   },
   x509: {
     sections: {
@@ -510,7 +753,8 @@ const zh: typeof en = {
   },
   users: {
     total: "共 {n} 位用户",
-    create: "创建用户",
+    create: "新建用户",
+    import: "导入 CSV",
     deleteSelected: "删除",
     updateRoles: "更改角色",
     searchPlaceholder: "搜索用户名、显示名称或邮箱…",
@@ -533,6 +777,13 @@ const zh: typeof en = {
     emailProgress: "正在更新邮箱",
     emailDone: "邮箱已更新",
     emailFailed: "更新邮箱失败",
+    emailUnconfirmed: "未确认",
+    confirmEmail: {
+      title: "确认邮箱",
+      message:
+        "确认 {email} 属于用户 {name}？之后，拥有该邮箱的第三方账户可以登录此账户。",
+      done: "邮箱已确认"
+    },
     del: {
       header: "删除用户",
       message: "删除选中的 {n} 位用户？此操作无法撤销。",
@@ -541,13 +792,26 @@ const zh: typeof en = {
       failed: "删除用户失败"
     }
   },
+  createUser: {
+    title: "新建用户",
+    subtitle: "创建单个账户",
+    usernameHint: "用于登录，创建后不可修改，不能包含空格。",
+    password: "初始密码",
+    passwordHint: "请通过安全的渠道告知用户。",
+    progress: "正在创建用户",
+    done: "已创建用户 {name}",
+    failed: "创建用户失败",
+    submit: "创建用户",
+    superadminWarn:
+      "超级管理员拥有全部权限，包括管理用户、查看审计日志和导出私钥。"
+  },
   createUsers: {
-    title: "创建用户",
+    title: "批量导入用户",
     subtitle: "从 CSV 文件批量导入账户",
     tipsTitle: "CSV 格式",
     tip1: "UTF-8 编码，不需要表头。",
     tip2: "恰好 5 列：用户名、显示名称、邮箱、密码、角色。",
-    tip3: "角色为 admin 或 user。",
+    tip3: "角色为 user、admin 或 superadmin。",
     tip4: "按用户名和邮箱去重。",
     append: "添加 CSV 文件",
     clear: "全部清空",
@@ -570,6 +834,11 @@ const zh: typeof en = {
     failed: "更新角色失败"
   },
   resetPasswd: {
+    passkeys: "同时移除该用户的通行密钥",
+    passkeysHint: "用户丢失设备或账户可能被盗用时勾选。",
+    tokens: "同时吊销该用户的 API 令牌和应用授权",
+    tokensHint: "账户可能被盗用时勾选。使用这些令牌的脚本和应用会停止工作。",
+    hint: "该用户会在所有设备上退出登录。",
     title: "重置密码",
     subtitle: "用户：{name}",
     label: "新密码",
@@ -585,22 +854,43 @@ const zh: typeof en = {
   },
   binding: {
     caLabel: "证书颁发机构",
-    pick: "选择一个 CA，查看谁可以用它签发证书",
-    pickHint: "已绑定的用户可以使用所选 CA 申请 SSL 证书。",
-    bind: "绑定用户",
-    unbind: "解除绑定",
+    searchCa: "搜索 CA 名称或所有者…",
+    noCa: "你还没有可以管理的 CA。",
+    noCaMatch: "没有匹配的 CA。",
+    root: "根 CA",
+    intermediate: "中间 CA",
+    state: { revoked: "已吊销", expired: "已过期", disabled: "已停用" },
+    pick: "选择一个 CA，管理谁可以用它签发证书",
+    hint: "已绑定的用户可以用此 CA 申请 SSL 证书。",
+    unusable: "此 CA 目前不能签发证书，绑定关系会保留。",
+    back: "返回 CA 列表",
     caInfo: "CA 详情",
+    show: "显示的用户",
+    bound: "已绑定",
+    unbound: "未绑定",
+    boundNow: "已绑定",
+    unboundNow: "已解除",
+    nowBound: "已绑定 {name}",
+    nowUnbound: "已解除 {name} 的绑定",
+    bind: "绑定",
+    unbind: "解除绑定",
+    undo: "撤销",
+    selectPage: "全选本页",
+    clear: "取消选择",
+    none: { bound: "还没有用户绑定到此 CA。", unbound: "所有用户都已绑定。" },
+    noMatch: {
+      bound: "已绑定的用户中没有匹配项。",
+      unbound: "未绑定的用户中没有匹配项。"
+    },
+    seeUnbound: "查看 {n} 位未绑定的用户",
+    seeBound: "查看 {n} 位已绑定的用户",
+    clearFilters: "清除筛选",
     unbindHeader: "解除绑定",
-    unbindMessage: "取消选中的 {n} 位用户对此 CA 的使用权限？",
-    unbindProgress: "正在解除绑定",
-    unbindDone: "已解除绑定",
+    unbindMessage: "解除 {n} 位用户与“{ca}”的绑定？他们将不能再用它申请证书。",
+    unbindDone: "已解除 {n} 位用户的绑定",
     unbindFailed: "解除绑定失败",
-    dlgTitle: "绑定用户",
-    dlgSubtitle: "绑定到 {ca}",
-    bindProgress: "正在绑定",
-    bindDone: "用户已绑定",
-    bindFailed: "绑定失败",
-    submit: "绑定 {n} 位用户"
+    bindDone: "已绑定 {n} 位用户",
+    bindFailed: "绑定失败"
   },
   profile: {
     identity: "身份信息",
@@ -610,7 +900,8 @@ const zh: typeof en = {
     role: "角色",
     edit: "编辑",
     passwordTitle: "密码",
-    passwordHint: "输入当前密码和新密码。",
+    passwordHint:
+      "输入新密码，并确认是你本人。修改后，其他设备会退出登录，API 令牌不受影响。",
     passwordInitHint: "你的账户尚未设置密码，设置后即可用密码登录。",
     passwordDone: "密码已修改",
     newPassword: "新密码",
@@ -620,6 +911,8 @@ const zh: typeof en = {
     editEmail: "编辑邮箱",
     nameRequired: "显示名称不能为空",
     emailRequired: "邮箱不能为空",
+    emailHint: "新邮箱经超级管理员确认后，才能用来关联第三方账户。",
+    emailUnconfirmedHint: "超级管理员确认后，才能用这个邮箱关联第三方账户。",
     progress: "正在更新资料",
     done: "资料已更新",
     failed: "更新资料失败",
@@ -630,10 +923,447 @@ const zh: typeof en = {
   security: {
     onlineTitle: "活跃会话",
     onlineDesc: "当前已登录的设备。",
-    tokensTitle: "API 令牌",
-    tokensDesc: "用于 CertVault CLI 和自动化的个人访问令牌。请求时放在",
     offlineTitle: "登录历史",
-    offlineDesc: "最近 20 条已结束的会话。"
+    offlineDesc: "最近 20 条已结束的会话。",
+    activityTitle: "我的操作记录",
+    activityDesc:
+      "你自己的操作、他人对你的账户和证书的操作，以及针对你账户的登录失败。他人只显示角色。"
+  },
+  passkey: {
+    title: "通行密钥",
+    desc: "用指纹、面容、设备 PIN 或安全密钥登录，并在导出私钥等敏感操作中代替密码。生物信息不会离开你的设备。",
+    empty: "还没有通行密钥。",
+    add: "添加通行密钥",
+    addSubtitle: "需要先确认身份",
+    name: "名称",
+    nameHint: "留空则使用密码管理器的名称。",
+    namePlaceholder: "例如 我的 iPhone",
+    continue: "继续",
+    recentLogin:
+      "你的账户还没有密码，登录后 10 分钟内可以直接添加。超过时间请重新登录。",
+    added: "通行密钥已添加",
+    addFailed: "添加通行密钥失败",
+    exists: "这台设备或密码管理器中已有此账户的通行密钥。",
+    cancelled: "已取消，没有添加通行密钥",
+    confirm: "使用通行密钥确认",
+    failed: "通行密钥验证失败",
+    noMethod:
+      "此操作需要确认身份。请先在“个人资料”页面添加通行密钥或设置密码。",
+    synced: "已同步",
+    device: "仅此设备",
+    created: "添加于 {date}",
+    lastUsed: "上次使用 {date}",
+    neverUsed: "从未使用",
+    rename: "重命名",
+    renamed: "名称已更新",
+    renameFailed: "重命名失败",
+    remove: "移除通行密钥",
+    removeAction: "移除",
+    removeMessage: "移除“{name}”后，将不能再用它登录或确认操作。",
+    removed: "通行密钥已移除",
+    removeFailed: "移除失败",
+    loadFailed: "无法加载通行密钥",
+    unsupported: "当前浏览器不支持通行密钥。",
+    disabled: "此服务器未启用通行密钥。"
+  },
+  logo: {
+    hint: "填写 https 地址，或上传不超过 40 KB 的图片。",
+    upload: "上传",
+    uploaded: "已上传的图片",
+    builtIn: "内置 Logo",
+    remove: "移除图片",
+    tooLarge: "图片不能超过 40 KB",
+    wrongType: "只支持 PNG、JPEG、WebP 和 SVG 图片"
+  },
+  about: {
+    title: "关于",
+    tagline: "自托管的私有证书颁发平台",
+    poweredBy: "基于 CertVault 构建",
+    version: "版本",
+    license: "许可证",
+    docs: "帮助文档",
+    source: "源代码",
+    issues: "反馈问题"
+  },
+  settings: {
+    intro:
+      "这里的修改保存后立即生效，不需要重启，并优先于环境变量和 Helm 配置。",
+    envOnly:
+      "数据库、密钥、服务器地址、跨域来源、登录 Cookie，以及 MCP 和 OAuth 服务的开关只在启动时读取，仍需通过环境变量或 Helm 修改。",
+    loadFailed: "无法加载系统设置",
+    unsaved: "未保存",
+    setHere: "已在网页修改",
+    updatedBy: "{name} 修改于 {date}",
+    useEnv: "恢复为环境变量的值：{value}",
+    fromEnv: "环境变量",
+    empty: "空",
+    on: "开启",
+    off: "关闭",
+    becomes: "改为",
+    unit: "单位",
+    units: { s: "秒", m: "分钟", h: "小时", d: "天" },
+    range: "请输入 {min} 到 {max} 之间的值",
+    pending: "{n} 项修改未保存",
+    discard: "放弃修改",
+    reviewSave: "检查并保存",
+    review: "保存系统设置",
+    rpIdWarning:
+      "更改通行密钥的域名后，所有用户已添加的通行密钥都将失效，需要重新添加。",
+    saved: "系统设置已生效",
+    saveFailed: "未保存，设置没有变化",
+    leaveTitle: "离开此页？",
+    leaveMessage: "有 {n} 项修改还没有保存，离开后会丢失。",
+    stay: "继续编辑",
+    groups: {
+      branding: {
+        title: "平台外观",
+        desc: "显示在登录页、侧边栏和浏览器标签页，登录前也能看到。"
+      },
+      session: {
+        title: "登录与会话",
+        desc: "有效期的修改对之后签发的凭据生效。"
+      },
+      passkey: { title: "通行密钥", desc: "用指纹、面容或安全密钥登录。" },
+      ai: {
+        title: "AI 客户端与 OAuth",
+        desc: "仅在 MCP 或 OAuth 服务已启用时有效。"
+      },
+      pki: {
+        title: "证书签发",
+        desc: "只影响之后签发的证书，已签发的不会改变。"
+      },
+      audit: { title: "审计日志", desc: "操作记录的保留与输出。" }
+    },
+    items: {
+      branding_name: {
+        label: "平台名称",
+        desc: "最多 40 个字符。通行密钥提示中的名称在下方“通行密钥”中单独设置。"
+      },
+      branding_logo: {
+        label: "平台 Logo",
+        desc: "填写 https 地址，或上传不超过 40 KB 的图片，建议用方形。同时用作浏览器标签图标，移除后恢复为内置 Logo。"
+      },
+      auth_jwt_access_token_ttl: {
+        label: "访问令牌有效期",
+        desc: "到期后页面会自动续期，一般不需要修改。"
+      },
+      auth_refresh_token_ttl: {
+        label: "登录保持时间",
+        desc: "超过这段时间没有使用，需要重新登录。"
+      },
+      auth_session_retention_days: {
+        label: "登录历史保留天数",
+        desc: "从登录时间算起，0 为永久保留。缩短后，超期记录会在一小时内删除，无法恢复。"
+      },
+      auth_passkey_enabled: {
+        label: "启用通行密钥",
+        desc: "关闭后已添加的通行密钥会保留，但不能使用。"
+      },
+      auth_passkey_rp_id: {
+        label: "所属域名",
+        desc: "只填域名，例如 example.com；留空则使用访问地址的域名。更改后，已有的通行密钥全部失效。"
+      },
+      auth_passkey_rp_name: {
+        label: "显示名称",
+        desc: "浏览器提示中显示的网站名称。"
+      },
+      auth_passkey_origins: {
+        label: "允许的访问地址",
+        desc: "完整网址，例如 https://cv.example.com，多个用逗号分隔；留空则使用服务器地址。"
+      },
+      audit_retention_days: {
+        label: "审计日志保留天数",
+        desc: "0 为永久保留。缩短后，超期记录会在每天凌晨删除，无法恢复。"
+      },
+      audit_stdout: {
+        label: "输出到控制台",
+        desc: "同时把每条记录以 JSON 写入标准输出，供日志系统收集。"
+      },
+      pki_base_url: {
+        label: "CA 证书下载地址",
+        desc: "写入证书的 AIA 扩展，供客户端补全证书链；留空则不写入。"
+      },
+      pki_crl_base_url: {
+        label: "吊销列表地址",
+        desc: "写入证书的 CRL 分发点，应使用长期稳定的 http 地址；留空则不写入。"
+      },
+      pki_crl_validity: {
+        label: "吊销列表有效期",
+        desc: "剩余不到一半时自动重新签发。"
+      },
+      pki_policy_oids: {
+        label: "证书策略 OID",
+        desc: "写入 SSL 证书，多个用逗号分隔；留空则不写入。"
+      },
+      pki_cps_url: {
+        label: "CPS 地址",
+        desc: "证书业务规则说明的网址，可留空。"
+      },
+      pki_profile_identifier: {
+        label: "Apple 描述文件标识",
+        desc: "例如 com.example.certvault；留空则由服务器地址生成。更改后，设备会把新文件当作另一个描述文件。"
+      },
+      mcp_rate_limit_per_minute: {
+        label: "每分钟请求上限",
+        desc: "每个令牌在每个副本上的 MCP 请求数，0 为不限制。"
+      },
+      mcp_issue_rate_limit_per_minute: {
+        label: "每分钟签发上限",
+        desc: "每个令牌通过 MCP 签发或续期的证书数，0 为不限制。"
+      },
+      mcp_privkey_link_ttl: {
+        label: "私钥下载链接有效期",
+        desc: "AI 客户端给出的一次性链接。"
+      },
+      oauth_server_access_token_ttl: {
+        label: "应用访问令牌有效期",
+        desc: "到期后应用会自动续期。"
+      },
+      oauth_server_refresh_token_ttl: {
+        label: "应用授权保持时间",
+        desc: "应用超过这段时间未使用，需要重新授权。"
+      },
+      oauth_server_dcr_enabled: {
+        label: "允许客户端自行注册（DCR）",
+        desc: "服务器无法访问外网时需要开启。"
+      },
+      oauth_server_cimd_enabled: {
+        label: "读取客户端元数据文档（CIMD）",
+        desc: "需要服务器能直接访问客户端的网站，否则请关闭。"
+      },
+      oauth_server_cimd_allowed_hosts: {
+        label: "允许的元数据主机",
+        desc: "多个用逗号分隔，子域名写作 *.example.com；留空则允许任何公网主机。"
+      }
+    }
+  },
+  oidc: {
+    title: "第三方登录（OIDC / OAuth2）",
+    desc: "登录页上的第三方登录方式。保存后立即生效，不需要重启。",
+    empty: "还没有第三方登录提供商。",
+    loadFailed: "无法加载第三方登录配置",
+    on: "已启用",
+    off: "已停用",
+    broken: "不可用",
+    replaced: "已覆盖环境变量",
+    linked: "{n} 个关联账户",
+    add: "添加提供商",
+    addSubtitle: "例如 Keycloak、Authentik 或 GitHub",
+    edit: "编辑提供商",
+    envNote:
+      "它来自环境变量或 Helm。保存后将以这里的配置为准，之后可以随时恢复。",
+    secDisplay: "登录按钮",
+    secClient: "客户端",
+    secEndpoints: "端点",
+    name: "显示名称",
+    namePlaceholder: "例如 校园统一认证",
+    id: "标识",
+    idHint: "用于回调地址，添加后不能修改。",
+    idInvalid: "只能使用小写字母、数字、- 和 _，并以字母或数字开头",
+    logo: "图标",
+    redirect: "回调地址，请在提供商处登记",
+    clientId: "客户端 ID",
+    clientSecret: "客户端密钥",
+    secretKept: "保持不变",
+    secretHint: "留空则沿用现有密钥。",
+    scopes: "授权范围",
+    scopesHint: "用逗号分隔。包含 openid 时按 OIDC 登录，否则按 OAuth2。",
+    authMethod: "客户端认证方式",
+    issuer: "签发者地址",
+    issuerHint: "支持 OIDC 时，填写后可自动读取下面的端点。",
+    discover: "自动读取",
+    discovered: "已读取端点，请核对后保存",
+    discoverFailed: "读取失败",
+    authorizationUri: "授权端点",
+    tokenUri: "令牌端点",
+    userInfoUri: "用户信息端点",
+    jwkSetUri: "公钥地址（JWKS）",
+    attribute: "用户标识字段",
+    attributeHint: "一般留空即可。",
+    enabled: "启用",
+    enabledHint: "停用后，登录页不再显示此方式。",
+    trust:
+      "只添加你信任的提供商：它提供的已验证邮箱与现有账户相同时，会直接登录该账户。",
+    saved: "第三方登录配置已生效",
+    saveFailed: "未保存",
+    delete: "删除提供商",
+    deleteMessage:
+      "将不能再用它登录，{n} 个账户与它的关联也会清除。账户本身会保留，没有密码或通行密钥的用户需要由管理员重置密码。",
+    deleted: "提供商已删除",
+    deleteFailed: "操作失败",
+    restore: "恢复为环境变量的配置",
+    restoreAction: "恢复",
+    restoreMessage: "这里的修改会被丢弃，重新使用环境变量或 Helm 中的配置。",
+    restored: "已恢复为环境变量的配置"
+  },
+  integrations: {
+    tokensTitle: "API 令牌",
+    tokensDesc:
+      "用于 CertVault CLI、自动化脚本和 AI 客户端的个人访问令牌。请求时放在"
+  },
+  oauth: {
+    pageTitle: "授权应用",
+    loading: "正在读取授权请求",
+    wants: "“{name}”想要访问你的 {app} 账户",
+    official: "CertVault 官方",
+    unverified: "未验证的应用",
+    account: "当前账户",
+    source: "应用来源",
+    sendsTo: "授权后返回",
+    requested: "发起时间",
+    localWarning:
+      "授权结果会交给本机上的程序。仅当你刚刚在这台电脑上发起连接时才同意。",
+    deviceWarning:
+      "请确认终端由你本人操作，且 IP 和时间相符。如果代码是别人发给你的，请拒绝。",
+    permissions: "允许此应用",
+    groups: {
+      read: "只读",
+      write: "签发与修改",
+      keys: "私钥",
+      admin: "管理"
+    },
+    groupDesc: {
+      read: "查看证书与 CA，解析证书内容",
+      write: "以你的名义签发或更改证书",
+      keys: "AI 客户端只能生成一次性下载链接，拿不到私钥本身；CLI 导出私钥仍需账户密码",
+      admin: "以管理员身份操作 CA 与用户"
+    },
+    pickOne: "请至少选择一项权限。",
+    approve: "同意（{n} 项权限）",
+    deny: "拒绝",
+    revokeNote: "可随时在“API 与集成”中撤销。",
+    failed: "授权失败",
+    doneTitle: "已授权",
+    doneBody: "正在返回应用。如果没有自动跳转，可以关闭此页面，回到应用查看。",
+    deniedTitle: "已拒绝",
+    deniedBody: "应用没有获得任何访问权限，可以关闭此页面。",
+    goneTitle: "请求已失效",
+    goneBody: "授权请求不存在、已过期或已处理。请回到应用重新发起连接。",
+    errors: {
+      title: "无法处理授权请求",
+      client:
+        "无法识别此应用：服务器读取不到它的信息，或它的注册已被清理。请在应用中移除后重新添加此服务器。",
+      redirect: "应用提供的返回地址与登记的不一致。为安全起见，请求已停止。",
+      other: "应用发来的请求不完整或有误，请回到应用重试。"
+    },
+    device: {
+      title: "连接设备",
+      desc: "输入终端中 CertVault CLI 显示的代码。",
+      code: "设备代码",
+      hint: "只输入你自己终端里显示的代码，不要输入别人发给你的代码。",
+      continue: "继续",
+      incomplete: "请输入完整的 8 个字母",
+      unknown: "代码不正确或已过期，请在终端中重新发起登录",
+      tooMany: "错误次数过多，请几分钟后再试",
+      doneBody: "终端会在几秒内完成登录，可以关闭此页面。"
+    },
+    apps: {
+      title: "已授权的应用",
+      desc: "通过 OAuth 登录的 AI 客户端和 CertVault CLI。撤销后立即失效，需要重新授权才能使用。",
+      allDesc: "所有用户通过 OAuth 授权的应用。撤销后立即失效。",
+      app: "应用",
+      authorized: "授权时间",
+      search: "搜索应用或所有者…",
+      empty: "还没有授权任何应用。",
+      revoke: "撤销授权",
+      revokeHeader: "撤销授权",
+      revokeMessage: "撤销“{name}”的访问权限？它会立即断开。",
+      revokeProgress: "正在撤销",
+      revokeDone: "已撤销授权",
+      revokeFailed: "撤销失败",
+      fetchFailed: "已授权的应用加载失败"
+    }
+  },
+  mcp: {
+    mode: "登录方式",
+    modes: { oauth: "OAuth 登录（推荐）", token: "API 令牌" },
+    oauthHint:
+      "配置中不含任何密钥。客户端首次连接时会打开浏览器，由你登录并选择允许的权限。",
+    login: {
+      opencode:
+        "保存后运行 opencode mcp auth certvault，或在 OpenCode 中输入 /mcps 选择它登录。",
+      codex: "保存后运行 codex mcp login certvault。",
+      claudeCode: "然后在 Claude Code 中输入 /mcp，选择 certvault 登录。",
+      claudeDesktop: "重启 Claude Desktop，浏览器会打开授权页。",
+      cursor: "保存后在 Cursor 的 MCP 设置中点击登录。",
+      vscode: "保存后启动该服务器，按提示登录。"
+    },
+    title: "连接 AI 客户端",
+    desc: "通过 MCP（模型上下文协议），让 OpenCode、Codex、Claude、Cursor 等 AI 客户端用自然语言查询和签发你的证书。",
+    loading: "正在读取 MCP 配置",
+    loadFailed: "无法读取 MCP 配置。",
+    offTitle: "此服务器未启用 MCP",
+    offBody: "请管理员在服务端开启后再连接：",
+    endpoint: "MCP 地址",
+    copied: "已复制",
+    modernNote:
+      "此服务器使用 MCP 2026-07-28 新版协议，需要支持该版本的客户端。",
+    tokenHint:
+      "AI 客户端用 API 令牌连接。一键创建一个只读令牌（含 MCP 权限，90 天有效），需要签发证书时可在下方令牌列表中编辑权限。",
+    createToken: "创建 MCP 令牌",
+    tokenCreated: "MCP 令牌已创建，下方配置已填入令牌",
+    tokenFailed: "MCP 令牌创建失败",
+    tokenOnce: "令牌只显示这一次，请立即复制下方配置。",
+    tokenExpires: "有效期至 {date}。",
+    client: "AI 客户端",
+    clients: {
+      opencode: "OpenCode",
+      codex: "Codex",
+      claudeCode: "Claude Code",
+      claudeDesktop: "Claude Desktop",
+      cursor: "Cursor",
+      vscode: "VS Code"
+    },
+    where: {
+      opencode:
+        "加入 opencode.json（项目根目录，或全局的 ~/.config/opencode/opencode.json）：",
+      codex: "加入 ~/.codex/config.toml（Codex CLI、IDE 插件和桌面应用共用）：",
+      claudeCode: "在终端中运行：",
+      claudeDesktop:
+        "加入 claude_desktop_config.json（设置 > 开发者 > 编辑配置），需要 Node.js：",
+      cursor: "加入 ~/.cursor/mcp.json（或项目的 .cursor/mcp.json）：",
+      vscode: "加入 .vscode/mcp.json，或通过“MCP: Add Server”添加："
+    },
+    snippetLabel: "{client} 配置",
+    placeholderNote:
+      "将 <token> 替换为带有 MCP 权限的 API 令牌，或先在上方创建一个。",
+    safetyPermissions:
+      "AI 只能使用你授予的权限：只授予只读权限时，无法签发或修改证书。",
+    safetyKeys:
+      "私钥永远不会发送给 AI。需要私钥时，AI 会给你一个一次性下载链接，{minutes} 分钟内由你本人登录后下载。",
+    safetyAudit:
+      "AI 发起的每次签发、续期和修改都记入审计日志，并标明来源客户端。"
+  },
+  privkeyLink: {
+    title: "下载私钥",
+    desc: "AI 客户端为你生成了一个一次性链接。私钥只能下载一次，下载后链接立即失效。",
+    loading: "正在验证链接",
+    certificate: "证书",
+    algorithm: "算法",
+    validUntil: "证书有效期至",
+    linkExpires: "链接有效期至",
+    format: "格式",
+    pem: "PEM 私钥 (.key)",
+    pfx: "PFX (PKCS#12)",
+    pfxPassword: "PFX 密码",
+    pfxPasswordHint: "用于保护 PFX 文件，导入时需要输入。",
+    pfxPasswordRequired: "请设置 PFX 密码",
+    download: "下载私钥",
+    downloadPfx: "下载 PFX",
+    downloading: "正在下载私钥",
+    done: "私钥已下载",
+    doneTitle: "私钥已下载",
+    doneBody: "此链接已失效。请妥善保管私钥文件，不要发送给 AI 或他人。",
+    failed: "私钥下载失败",
+    invalidTitle: "链接无效",
+    usedTitle: "链接已使用",
+    expiredTitle: "链接已过期",
+    invalidBody: "此链接不存在，或不属于当前登录的账户。",
+    usedBody:
+      "每个链接只能下载一次私钥。如需再次下载，请让 AI 重新生成链接，或在证书列表中导出。",
+    expiredBody: "请让 AI 重新生成链接，或在证书列表中导出私钥。",
+    toCerts: "前往 SSL 证书",
+    warning: "不要把私钥粘贴到 AI 对话中。"
   },
   sessions: {
     loginTime: "登录时间",
@@ -656,6 +1386,80 @@ const zh: typeof en = {
     empty: "暂无会话。"
   },
   tokens: {
+    edit: "编辑",
+    editTitle: "编辑 API 令牌",
+    editNote: "保存后令牌值不变，使用它的程序无需更新，新的权限立即生效。",
+    editExpiryHint: "可以延长或缩短有效期，从现在起计算。",
+    saved: "令牌已更新",
+    saveFailed: "更新令牌失败",
+    rotate: "轮换",
+    rotateTitle: "轮换 API 令牌",
+    rotateNote:
+      "将生成新的令牌值，旧值立即失效，使用它的程序需要更新为新值。名称和权限保持不变。",
+    rotateReset: "有效期重置为与原来相同的时长",
+    rotatedTitle: "令牌已轮换",
+    rotateFailed: "轮换令牌失败",
+    rotatedAt: "轮换于 {date}",
+    expKeep: "保持当前到期时间",
+    expReset: "重置为原有效期",
+    expCustom: "自定义日期和时间…",
+    expCustomLabel: "到期时间",
+    expCustomRequired: "请选择到期时间",
+    expiresOn: "到期时间：{date}",
+    neverExpires: "永不过期",
+    scopeAll: "全部",
+    scopeSome: "{n} 项",
+    listSep: "、",
+    keysShort: "私钥",
+    permHint:
+      "不勾选任何一项即拥有此级别的全部权限；勾选后仅允许勾选的项目。带锁的项目必须单独勾选才会授予。",
+    explicitHint: "需单独授予，「全部」不包含此项",
+    perm: {
+      profile_read: "个人资料",
+      ssl_read: "查看 SSL 证书",
+      ca_read: "查看 CA 证书",
+      audit_read: "我的审计日志",
+      mcp: "连接 AI 客户端（MCP）",
+      ssl_issue: "签发 SSL 证书",
+      ssl_renew: "续期 SSL 证书",
+      ssl_comment: "修改 SSL 证书备注",
+      ssl_revoke: "吊销 SSL 证书",
+      ssl_delete: "删除 SSL 证书",
+      ssl_privkey: "导出 SSL 私钥",
+      tools: "证书工具",
+      ca_view: "查看管理的 CA",
+      ca_manage: "管理 CA",
+      ca_revoke: "吊销与删除 CA",
+      ca_privkey: "导出 CA 私钥",
+      ca_cross: "交叉签发 CA",
+      binding: "CA 绑定",
+      users_manage: "用户管理",
+      sessions_manage: "会话管理",
+      audit_all: "全站审计日志"
+    },
+    permDesc: {
+      profile_read: "读取账户信息",
+      ssl_read: "列出证书，下载证书与证书链",
+      ca_read: "列出已绑定的 CA，下载 CA 证书",
+      audit_read: "读取自己的操作记录",
+      mcp: "通过 MCP 让 AI 客户端代你操作；能做什么仍取决于其他权限，私钥不会经过 AI",
+      ssl_issue: "向已绑定的 CA 申请新证书",
+      ssl_renew: "续期已有证书，可同时吊销旧版本",
+      ssl_comment: "修改证书备注",
+      ssl_revoke: "将证书列入 CRL",
+      ssl_delete: "删除证书，可同时吊销",
+      ssl_privkey: "下载私钥、PFX 或含私钥的 Apple 描述文件（仍需账户密码）",
+      tools: "解析、检查与格式转换，不保存任何内容",
+      ca_view: "列出自己管理的 CA 及证书数量",
+      ca_manage: "创建、导入、续期 CA，修改备注与启停",
+      ca_revoke: "吊销中间 CA，删除 CA",
+      ca_privkey: "下载 CA 私钥（仍需账户密码）",
+      ca_cross: "交叉签发 CA、处理申请、吊销交叉证书（仍需账户密码）",
+      binding: "查看用户，为用户绑定或解绑 CA",
+      users_manage: "创建、修改、删除用户与角色",
+      sessions_manage: "查看并注销任意用户的登录会话",
+      audit_all: "读取与导出全部用户的审计日志"
+    },
     newToken: "新建令牌",
     empty: "还没有 API 令牌。创建一个以使用 CertVault CLI 或自动化。",
     name: "名称",
@@ -695,25 +1499,88 @@ const zh: typeof en = {
     create: "创建令牌"
   },
   tools: {
+    inspecting: "正在解析",
     inspectTitle: "解析",
     inspectDesc:
-      "粘贴 PEM 内容或选择文件（PEM 或 DER），查看其中的信息。不会保存任何内容。",
-    tabCert: "证书",
-    tabKey: "私钥",
-    pastePlaceholderCert: "-----BEGIN CERTIFICATE-----",
-    pastePlaceholderKey: "-----BEGIN PRIVATE KEY-----",
+      "粘贴或选择证书、证书链、私钥（PEM 或 DER）或 PFX 证书包，自动识别类型并解析。不会保存任何内容。",
+    pastePlaceholder: "粘贴证书、证书链（多段 PEM）或私钥；PFX 请选择文件",
+    binaryLoaded: "已载入二进制文件：{name}",
+    detect: {
+      looksLike: "看起来是{type}",
+      detected: "识别为",
+      cert: "证书",
+      chain: "证书链（{n} 张证书）",
+      key: "私钥",
+      pfx: "PFX / PKCS#12 证书包",
+      binary: "二进制（DER）文件"
+    },
     chooseFile: "选择文件",
     inspect: "解析",
     clear: "清空",
     inputEmpty: "请先粘贴 PEM 内容或选择文件",
     inspectFailed: "解析失败",
     result: "结果",
-    privateExponent: "RSA 私钥指数",
-    primes: "RSA 素数",
-    coefficient: "CRT 系数",
-    curve: "曲线",
-    eccD: "ECC 私钥值 d",
-    eccPublic: "ECC 公钥点",
+    pfx: {
+      password: "{name} 的密码",
+      passwordHint: "这个 PFX 文件设置了密码。密码只用于本次打开，不会保存。",
+      wrongPassword: "密码错误，请重试",
+      summary: "PFX 证书包",
+      certs: "证书",
+      keys: "私钥",
+      keyN: "私钥 {n}",
+      protection: "保护方式",
+      unencrypted: "未加密",
+      mac: "完整性：HMAC-{alg}，{n} 次迭代",
+      noMac: "无完整性校验",
+      legacy:
+        "该文件使用了过时的保护算法（RC2、RC4、3DES 或 SHA-1），建议改用 AES-256 与 SHA-256 重新导出。",
+      unprotected: "该文件中的私钥既未加密，也没有完整性保护。",
+      pairs: "与 {name} 配对",
+      noPair: "没有匹配的证书"
+    },
+    chain: {
+      paths: "可用的证书链",
+      pathsHint:
+        "这张证书可以通过 {n} 个根证书验证，因为其中有 CA 经过交叉签发。选择一个根查看对应的证书链。",
+      statusTrusted: "受信任的证书链：签名逐级验证通过，根证书在系统信任库中",
+      trusted: "系统信任",
+      addedFromStore: "来自系统信任库",
+      fromStore: "由系统信任库补全",
+      storeCount: "其中 {n} 张由系统信任库补全",
+      legendTrusted: "系统信任",
+      legendStore: "由信任库补全",
+      legendBroken: "签名不匹配",
+      statusPlatform: "证书链完整：签名逐级验证通过，根证书为本平台签发的 CA",
+      platformCa: "本平台 CA",
+      addedFromPlatform: "来自本平台",
+      fromPlatform: "由本平台的 CA 补全",
+      platformCount: "其中 {n} 张由本平台补全",
+      platformNote: "本平台 CA「{name}」",
+      platformHidden: "本平台的 CA，你没有访问权限",
+      platformDisabled: "已停用",
+      legendPlatform: "本平台 CA",
+      legendPlatformLink: "由本平台补全",
+      hierarchy: "证书层次结构",
+      statusComplete: "证书链完整：签名逐级验证通过，直至自签名根证书",
+      statusIncomplete:
+        "证书链不完整：最上层证书的签发者既未提供，也不在系统信任库中",
+      statusBroken: "证书链断裂：有证书的签名与其签发者不匹配",
+      count: "证书链共 {n} 张证书",
+      unrelatedCount: "{n} 张不属于此链",
+      duplicates: "已忽略 {n} 张重复证书",
+      root: "根 CA",
+      intermediate: "中间 CA",
+      leaf: "终端实体",
+      unrelated: "不属于此链",
+      unrelatedHint: "这些证书与上面的证书链之间没有签发关系。",
+      until: "{date} 到期",
+      expired: "已过期",
+      notYetValid: "尚未生效",
+      badSignature: "签名无效",
+      issuerMissing: "未提供签发者",
+      position: "输入中的第 {n} 张证书",
+      details: "{name} 的详细信息"
+    },
     convertTitle: "格式转换",
     convertDesc: "在 PEM、DER 和 PKCS#12（PFX）之间转换，私钥可不提供。",
     mode: "转换方式",
@@ -731,10 +1598,10 @@ const zh: typeof en = {
     converted: "转换完成，文件已下载",
     convertFailed: "转换失败"
   },
-  audit: {
+  sessionsAdmin: {
     sessionsTitle: "登录记录",
     sessionsDesc:
-      "所有用户的登录记录。可结束单个会话，或强制登出用户的全部会话。",
+      "所有用户的登录记录。可结束单个会话，或强制登出用户的全部会话。已结束的会话按服务器设置的天数自动清理。",
     tokensTitle: "API 令牌",
     tokensDesc: "所有用户的令牌。吊销后立即失效。",
     user: "用户",
@@ -759,6 +1626,150 @@ const zh: typeof en = {
     fetchTokensFailed: "加载 API 令牌失败",
     owner: "所有者",
     total: "共 {n} 条"
+  },
+  audit: {
+    title: "审计日志",
+    desc: "记录所有变更、私钥导出与登录事件。日志不可修改或删除。",
+    refresh: "刷新",
+    total: "共 {n} 条",
+    empty: "没有符合筛选条件的记录。",
+    fetchFailed: "加载审计日志失败",
+    range: "时间范围",
+    rangeCustom: "自定义",
+    rangePlaceholder: "选择日期",
+    ranges: {
+      d1: "24 小时",
+      d7: "7 天",
+      d30: "30 天",
+      d180: "180 天"
+    },
+    actor: "操作者",
+    actorPlaceholder: "操作者用户名",
+    ip: "IP 前缀",
+    keyword: "对象名称或 ID",
+    category: "类别",
+    anyCategory: "全部类别",
+    action: "操作",
+    anyAction: "全部操作",
+    risk: "风险",
+    anyRisk: "全部风险",
+    result: "结果",
+    anyResult: "全部结果",
+    anyClient: "全部客户端",
+    success: "成功",
+    failed: "失败",
+    clearFilters: "清除筛选",
+    filterBy: "按 {value} 筛选",
+    time: "时间",
+    target: "对象",
+    client: "客户端",
+    details: "记录详情",
+    close: "关闭",
+    export: "导出",
+    exportCsv: "导出 CSV",
+    exportJson: "导出 JSON",
+    exporting: "正在导出审计日志",
+    exported: "审计日志已导出",
+    exportFailed: "导出失败",
+    exportHint:
+      "按当前筛选条件导出，最新的在前，最多 100,000 条。导出操作本身也会被记录。",
+    message: "原因",
+    code: "结果码",
+    session: "会话",
+    apiToken: "API 令牌",
+    userAgent: "User Agent",
+    subject: "受影响用户",
+    detail: "详细信息",
+    unknownActor: "未知",
+    you: "你",
+    someone: "某位{role}",
+    anonymous: "未知访问者",
+    count: "{n} 次尝试",
+    riskLevels: {
+      NORMAL: "普通",
+      SENSITIVE: "敏感",
+      HIGH: "高危"
+    },
+    categories: {
+      AUTH: "身份认证",
+      SSL: "SSL 证书",
+      CA: "CA 证书",
+      USER: "用户",
+      SESSION: "会话",
+      TOKEN: "API 令牌",
+      AUDIT: "审计",
+      SYSTEM: "系统设置"
+    },
+    clients: {
+      WEB: "网页",
+      CLI: "命令行",
+      API: "API 令牌",
+      MCP: "AI 客户端（MCP）",
+      SYSTEM: "系统"
+    },
+    targetTypes: {
+      SSL: "SSL 证书",
+      CA: "CA",
+      USER: "用户",
+      SESSION: "会话",
+      TOKEN: "API 令牌",
+      APP: "已授权的应用"
+    },
+    actions: {
+      LOGIN: "登录",
+      LOGIN_FAILED: "登录失败",
+      LOGOUT: "退出登录",
+      REFRESH_REUSE: "刷新令牌被重复使用",
+      REFRESH_REJECTED: "刷新令牌被拒绝",
+      SSL_ISSUE: "签发 SSL 证书",
+      SSL_RENEW: "续期 SSL 证书",
+      SSL_COMMENT: "修改 SSL 证书备注",
+      SSL_DELETE: "删除 SSL 证书",
+      SSL_REVOKE: "吊销 SSL 证书",
+      SSL_PRIVKEY_EXPORT: "导出 SSL 私钥",
+      SSL_PRIVKEY_LINK: "生成私钥下载链接",
+      CA_CREATE: "创建 CA",
+      CA_RENEW: "续期 CA",
+      CA_IMPORT: "导入 CA",
+      CA_COMMENT: "修改 CA 备注",
+      CA_AVAILABILITY: "启用/停用 CA",
+      CA_DELETE: "删除 CA",
+      CA_REVOKE: "吊销 CA",
+      CA_PRIVKEY_EXPORT: "导出 CA 私钥",
+      CA_BIND: "为用户绑定 CA",
+      CA_UNBIND: "解除用户的 CA 绑定",
+      CA_CROSS_SIGN: "交叉签发 CA",
+      CA_CROSS_REQUEST: "申请交叉签发",
+      CA_CROSS_APPROVE: "批准交叉签发",
+      CA_CROSS_REJECT: "拒绝交叉签发",
+      CA_CROSS_CANCEL: "取消交叉签发申请",
+      CA_CERT_REVOKE: "吊销交叉证书",
+      CA_CERT_PUBLISH: "更改交叉证书发布状态",
+      USER_CREATE: "创建用户",
+      USER_UPDATE: "修改用户",
+      USER_PASSWORD_RESET: "重置用户密码",
+      USER_ROLE_CHANGE: "变更用户角色",
+      USER_DELETE: "删除用户",
+      PROFILE_UPDATE: "修改个人资料",
+      PASSWORD_CHANGE: "修改密码",
+      PASSKEY_ADD: "添加通行密钥",
+      PASSKEY_RENAME: "重命名通行密钥",
+      PASSKEY_REMOVE: "移除通行密钥",
+      SESSION_REVOKE: "结束会话",
+      SESSION_REVOKE_ALL: "退出所有设备",
+      TOKEN_CREATE: "创建 API 令牌",
+      TOKEN_UPDATE: "修改 API 令牌",
+      TOKEN_ROTATE: "轮换 API 令牌",
+      TOKEN_REVOKE: "吊销 API 令牌",
+      OAUTH_AUTHORIZE: "授权应用",
+      OAUTH_DENY: "拒绝授权应用",
+      OAUTH_REVOKE: "撤销应用授权",
+      OAUTH_REUSE: "检测到 OAuth 凭据重复使用",
+      AUDIT_EXPORT: "导出审计日志",
+      SETTINGS_UPDATE: "修改系统设置",
+      OIDC_PROVIDER_SAVE: "保存第三方登录提供商",
+      OIDC_PROVIDER_DELETE: "删除或恢复第三方登录提供商"
+    }
   }
 };
 

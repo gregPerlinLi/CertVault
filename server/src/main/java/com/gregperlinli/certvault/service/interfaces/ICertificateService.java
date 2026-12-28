@@ -1,5 +1,7 @@
 package com.gregperlinli.certvault.service.interfaces;
 
+import java.time.LocalDateTime;
+
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.entities.Certificate;
 import com.baomidou.mybatisplus.spring.service.IService;
@@ -41,20 +43,36 @@ public interface ICertificateService extends IService<Certificate> {
      * @param uuid  Certificate UUID
      * @param owner Owner of the Certificate
      * @param needRootCa  Whether to include the root CA certificate
+     * @param anchor root the chain ends at, null for the default chain
      * @return {@link String} BASE64 SSL Certificate Chain
      */
-    String getCertificateCertChain(String uuid, String owner, Boolean needRootCa);
+    String getCertificateCertChain(String uuid, String owner, Boolean needRootCa, String anchor) throws Exception;
+
+    /**
+     * Valid chains of a certificate, one per root
+     */
+    java.util.List<com.gregperlinli.certvault.domain.dto.ChainDTO> getCertificateChains(String uuid, String owner) throws Exception;
 
     /**
      * Get SSL Certificate Private Key
      *
      * @param uuid              Certificate UUID
-     * @param confirmPassword   Confirm password
+     * @param proof             password or passkey of the user
      * @param owner             Owner of the Certificate
      * @return {@link String} BASE64 SSL Certificate Private Key
      * @throws Exception Decryption error
      */
-    String getCertificatePrivkey(String uuid, String confirmPassword, String owner) throws Exception;
+    String getCertificatePrivkey(String uuid, com.gregperlinli.certvault.security.IdentityProof proof, String owner) throws Exception;
+
+    /**
+     * Get the private key of an SSL certificate without the password check, for callers that verified the user
+     * another way (one-time download links)
+     *
+     * @param uuid  certificate uuid
+     * @param owner username, under the same ownership rules as {@link #getCertificatePrivkey}
+     * @return Base64 of the PEM private key
+     */
+    String getCertificatePrivkeyOf(String uuid, String owner) throws Exception;
 
     /**
      * Update SSL Certificate Comment
@@ -88,6 +106,11 @@ public interface ICertificateService extends IService<Certificate> {
     ResponseCertDTO renewCert(String oldCertUuid, Integer expiry, String owner) throws Exception;
 
     /**
+     * Renew a certificate, optionally revoking the version it replaces (reason: superseded)
+     */
+    ResponseCertDTO renewCert(String oldCertUuid, Integer expiry, String owner, Boolean revokeOld) throws Exception;
+
+    /**
      * Delete a SSL Certificate
      *
      * @param uuid  Certificate UUID
@@ -95,6 +118,21 @@ public interface ICertificateService extends IService<Certificate> {
      * @return {@link Boolean}
      */
     Boolean deleteCert(String uuid, String owner);
+
+    /**
+     * Delete a certificate, revoking it first when it has not expired yet
+     *
+     * @param revokeReason RFC 5280 reason code, or {@code null} to delete without revoking
+     */
+    Boolean deleteCert(String uuid, String owner, Integer revokeReason);
+
+    /**
+     * Revoke an SSL certificate; same permission as deleting it
+     *
+     * @return serial numbers newly put on the CRL
+     */
+    java.util.List<String> revokeCert(String uuid, String owner, int reason, LocalDateTime invalidityDate,
+                                      boolean allVersions);
 
     /**
      * Count SSL Certificates

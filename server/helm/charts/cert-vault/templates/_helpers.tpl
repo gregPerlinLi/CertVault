@@ -136,6 +136,11 @@ Sensitive environment variables, stored in the Secret
 {{- $_ := set $env "AUTH_JWT_PUBLIC_KEY" .Values.auth.jwt.publicKey }}
 {{- end }}
 {{- end }}
+{{- with .Values.mcp }}
+{{- with .requestStateSecret }}
+{{- $_ := set $env "MCP_REQUEST_STATE_SECRET" . }}
+{{- end }}
+{{- end }}
 {{- toYaml $env }}
 {{- end }}
 

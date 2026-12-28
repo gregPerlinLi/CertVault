@@ -1,5 +1,7 @@
 server:
   port: ${SPRING_SERVER_PORT:1888}
+  # native: trust X-Forwarded-* from internal proxies, framework: trust any, none: ignore them
+  forward-headers-strategy: ${SERVER_FORWARD_HEADERS_STRATEGY:native}
 
 spring:
   datasource:
@@ -8,11 +10,20 @@ spring:
     url: ${SPRING_DATASOURCE_URL:jdbc:mysql://127.0.0.1:3306/cert_vault?useSSL=false&allowPublicKeyRetrieval=true&serverTimezone=UTC}
     username: ${SPRING_DATASOURCE_USERNAME:cert_vault}
     password: ${SPRING_DATASOURCE_PASSWORD:cert_2025_vault}
-  sql:
-    init:
-      platform: ${DATABASE_TYPE:mysql}
-      mode: always
-      schema-locations: classpath:/sql/schema-${spring.sql.init.platform}.sql
+  flyway:
+    # Versioned schema migrations in db/migration/<database>. Databases created by older releases (without a
+    # Flyway history table) are baselined at V1 on first start, then the later migrations are applied.
+    locations: classpath:db/migration/${DATABASE_TYPE:mysql}
+    baseline-on-migrate: true
+    baseline-version: 1
+    clean-disabled: true
+    validate-on-migrate: true
+    # Flyway uses its own plain connection: Druid's exception sorter would drop the pooled connection
+    # when Flyway probes MySQL session variables the database user may not be allowed to read
+    url: ${spring.datasource.url}
+    user: ${spring.datasource.username}
+    password: ${spring.datasource.password}
+    driver-class-name: ${spring.datasource.driver-class-name}
   security:
     oauth2:
       client:
@@ -110,7 +121,99 @@ auth:
     cookie-name: ${AUTH_REFRESH_COOKIE_NAME:CV_REFRESH}
     cookie-secure: ${AUTH_REFRESH_COOKIE_SECURE:false}
     cookie-same-site: ${AUTH_REFRESH_COOKIE_SAME_SITE:Strict}
+  session:
+    # Days to keep records of ended sessions (login history), 0 keeps them forever
+    retention-days: ${AUTH_SESSION_RETENTION_DAYS:90}
+  passkey:
+    # Sign in and confirm sensitive operations with passkeys (WebAuthn). Needs https and a host name (or localhost)
+    enabled: ${AUTH_PASSKEY_ENABLED:true}
+    # Domain passkeys belong to, default: the host of SERVER_BASE_URL. Changing it makes existing passkeys unusable
+    rp-id: ${AUTH_PASSKEY_RP_ID:}
+    rp-name: ${AUTH_PASSKEY_RP_NAME:CertVault}
+    # Comma separated origins, default: SERVER_BASE_URL
+    origins: ${AUTH_PASSKEY_ORIGINS:}
   oauth-success-redirect: ${AUTH_OAUTH_SUCCESS_REDIRECT:/}
   cors:
     # Comma separated origin patterns, e.g. https://certvault.example.com. Leave empty to disable CORS.
     allowed-origins: ${AUTH_CORS_ALLOWED_ORIGINS:}
+
+branding:
+  # Name of this installation on the sign-in page, in the sidebar and in the browser tab
+  name: ${BRANDING_NAME:CertVault}
+  # Its logo: an https address or a data URL, empty for the CertVault logo
+  logo: ${BRANDING_LOGO:}
+
+pki:
+  # Public base URL for the CA issuers link (Authority Information Access) in issued certificates;
+  # defaults to SERVER_BASE_URL, set to an empty value to omit AIA
+  base-url: ${PKI_BASE_URL:${SERVER_BASE_URL:}}
+  # Certificate policy OIDs of end-entity certificates, comma separated (default: CA/B Forum OV)
+  policy-oids: ${PKI_POLICY_OIDS:2.23.140.1.2.2}
+  # Certification Practice Statement URL added as a policy qualifier, empty for none
+  cps-url: ${PKI_CPS_URL:}
+  # Base URL written into the CRL Distribution Points of issued certificates, e.g. http://pki.example.com.
+  # It stays in each certificate until it expires: use a stable address, plain http, not redirected to https.
+  # Empty: CRLs are still published at /pki/crl/{uuid}.crl, but certificates do not point at them.
+  crl-base-url: ${PKI_CRL_BASE_URL:}
+  # Validity of each CRL; it is re-signed when less than half remains, and right after every revocation
+  crl-validity: ${PKI_CRL_VALIDITY:7d}
+  # Reverse-DNS prefix of Apple configuration profiles (.mobileconfig), e.g. com.example.certvault.
+  # Empty: the reversed host name of SERVER_BASE_URL. Keep it stable: iOS replaces a profile with the same identifier.
+  profile-identifier: ${PKI_PROFILE_IDENTIFIER:}
+  # Used for the default profile identifier only
+  server-base-url: ${SERVER_BASE_URL:}
+
+audit:
+  # Days to keep audit entries, 0 keeps them forever
+  retention-days: ${AUDIT_RETENTION_DAYS:180}
+  # Also print every audit entry to stdout as a JSON line
+  stdout: ${AUDIT_STDOUT:true}
+
+mcp:
+  # Model Context Protocol endpoint (/mcp) for AI clients, authenticated with API tokens that have the mcp permission
+  enabled: ${MCP_ENABLED:false}
+  # stateless: MCP 2025 revisions (most clients); modern: the 2026-07-28 revision
+  protocol: ${MCP_PROTOCOL:stateless}
+  # Calls per API token and minute on each replica; issuing and renewing have their own lower limit
+  rate-limit-per-minute: ${MCP_RATE_LIMIT_PER_MINUTE:60}
+  issue-rate-limit-per-minute: ${MCP_ISSUE_RATE_LIMIT_PER_MINUTE:10}
+  # Lifetime of the one-time private key download links handed out to AI clients
+  privkey-link-ttl: ${MCP_PRIVKEY_LINK_TTL:10m}
+  # Modern protocol only: seals multi round-trip state, at least 32 bytes, the same on every replica
+  request-state-secret: ${MCP_REQUEST_STATE_SECRET:}
+
+spring.ai.mcp.server:
+  enabled: ${mcp.enabled}
+  protocol: ${mcp.protocol}
+  name: CertVault
+  version: '@project.version@'
+  type: SYNC
+  annotation-scanner:
+    enabled: false
+  tool-callback-converter: false
+  capabilities:
+    resource: false
+    completion: false
+  request-timeout: 60s
+  modern:
+    mcp-endpoint: /mcp
+    request-state-secret: ${mcp.request-state-secret}
+  streamable-http:
+    mcp-endpoint: /mcp
+
+oauth-server:
+  # OAuth 2.1 authorization server for AI clients (MCP) and the CertVault CLI. Needs SERVER_BASE_URL (https, except on localhost)
+  enabled: ${OAUTH_SERVER_ENABLED:false}
+  # Public URL of this server: the issuer, and the base of the resources tokens are bound to
+  issuer: ${SERVER_BASE_URL:}
+  access-token-ttl: ${OAUTH_ACCESS_TOKEN_TTL:1h}
+  # A refresh token is replaced on every use; an application unused for this long has to be authorized again
+  refresh-token-ttl: ${OAUTH_REFRESH_TOKEN_TTL:30d}
+  cimd:
+    # Clients identified by an https URL that this server fetches (Client ID Metadata Documents); needs outbound access
+    enabled: ${OAUTH_CIMD_ENABLED:true}
+    # Comma separated host names, *.example.com for subdomains. Empty: any public host
+    allowed-hosts: ${OAUTH_CIMD_ALLOWED_HOSTS:}
+  dcr:
+    # Anonymous Dynamic Client Registration, for clients or networks where metadata documents do not work
+    enabled: ${OAUTH_DCR_ENABLED:true}

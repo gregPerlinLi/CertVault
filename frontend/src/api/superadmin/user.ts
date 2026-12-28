@@ -2,7 +2,8 @@ import type {
   BaseParams,
   LoginRecordDTO,
   PageParams,
-  PageVO
+  PageVO,
+  UserProfileDTO
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
@@ -57,6 +58,10 @@ export interface UpdateUsrInfoParams extends BaseParams {
   displayName?: string;
   email?: string;
   newPassword?: string;
+  /** Also remove every passkey of the user */
+  removePasskeys?: boolean;
+  /** Also revoke every API token and authorized application of the user */
+  revokeTokens?: boolean;
 }
 export const updateUsrInfo = (params: UpdateUsrInfoParams) =>
   callRestfulApi({
@@ -137,5 +142,20 @@ export const getAllUsrsLoginRecs = (params: GetAllUsrsLoginRecsParams = {}) =>
     method: "GET",
     baseUrl: "/api/v1/superadmin/user/session",
     searchParams: { ...params, abort: undefined },
+    abort: params.abort
+  });
+
+export interface CreateUsrParams extends BaseParams {
+  username: string;
+  displayName: string;
+  email: string;
+  password: string;
+  role: 1 | 2 | 3;
+}
+export const createUsr = (params: CreateUsrParams) =>
+  callRestfulApi<UserProfileDTO>({
+    method: "POST",
+    baseUrl: "/api/v1/superadmin/user",
+    payload: { ...params, abort: undefined },
     abort: params.abort
   });

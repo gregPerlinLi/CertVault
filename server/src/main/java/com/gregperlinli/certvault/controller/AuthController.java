@@ -1,5 +1,10 @@
 package com.gregperlinli.certvault.controller;
 
+import com.gregperlinli.certvault.audit.AuditAction;
+import com.gregperlinli.certvault.audit.AuditEvent;
+import com.gregperlinli.certvault.audit.AuditRecorder;
+import com.gregperlinli.certvault.audit.AuditTargetType;
+import com.gregperlinli.certvault.audit.AuditTargets;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.AccessTokenDTO;
 import com.gregperlinli.certvault.domain.dto.LoginDTO;
@@ -10,6 +15,7 @@ import com.gregperlinli.certvault.domain.vo.ResultVO;
 import com.gregperlinli.certvault.security.AccessTokenService;
 import com.gregperlinli.certvault.security.AuthSessionService;
 import com.gregperlinli.certvault.security.CertVaultPrincipal;
+import com.gregperlinli.certvault.security.PasskeyService;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -24,6 +30,9 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
+import tools.jackson.databind.JsonNode;
+
+import java.util.Map;
 
 /**
  * Authentication Controller
@@ -43,6 +52,12 @@ import org.springframework.web.bind.annotation.*;
 public class AuthController {
 
     @Resource
+    AuditRecorder auditRecorder;
+
+    @Resource
+    AuditTargets auditTargets;
+
+    @Resource
     IUserService userService;
 
     @Resource
@@ -50,6 +65,9 @@ public class AuthController {
 
     @Resource
     AccessTokenService accessTokenService;
+
+    @Resource
+    PasskeyService passkeyService;
 
     /**
      * Login
@@ -94,13 +112,53 @@ public class AuthController {
         User user = userService.authenticate(loginDTO.getUsername(), loginDTO.getPassword());
         if ( user == null ) {
             log.warn("Login failed for account: {}", loginDTO.getUsername());
+            auditRecorder.loginFailed(loginDTO.getUsername(), "Username or password error", "password");
             return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(),
                     "Login failed, username or password error");
         }
-        AuthSessionService.IssuedTokens tokens = authSessionService.createSession(user, request);
+        AuthSessionService.IssuedTokens tokens = authSessionService.createSession(user, request, "password");
         authSessionService.writeRefreshCookie(response, tokens.refreshToken());
         return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Login Success",
                 toDto(tokens));
+    }
+
+    /**
+     * Whether passkeys can be used, for the sign-in page
+     */
+    public record PasskeyInfo(boolean enabled, String rpId) {
+    }
+
+    @Operation(summary = "Passkey Availability", description = "Whether passkeys can be used here, and the domain they belong to")
+    @GetMapping(value = "/passkey")
+    public ResultVO<PasskeyInfo> passkeyInfo() {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
+                new PasskeyInfo(passkeyService.rpId() != null, passkeyService.rpId()));
+    }
+
+    @Operation(summary = "Start Passkey Login", description = "Options for navigator.credentials.get(), valid for 15 minutes")
+    @PostMapping(value = "/passkey/options")
+    public ResultVO<Map<String, Object>> passkeyOptions() {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", passkeyService.loginOptions());
+    }
+
+    @Operation(summary = "Login with a Passkey", description = "The browser's answer to the options, as "
+            + "AuthenticationResponseJSON. Returns an access token and sets the refresh token cookie, like a password login.")
+    @PostMapping(value = "/passkey/login")
+    public ResultVO<AccessTokenDTO> passkeyLogin(@RequestBody JsonNode credential, HttpServletRequest request,
+                                                 HttpServletResponse response) {
+        User user;
+        try {
+            user = passkeyService.login(credential);
+        } catch ( PasskeyService.PasskeyLoginException e ) {
+            // Without a known passkey there is no account to record it for
+            if ( e.username() != null ) {
+                auditRecorder.loginFailed(e.username(), "Passkey validation failed", "passkey");
+            }
+            return new ResultVO<>(ResultStatusCodeConstant.FAILED.getResultCode(), e.getMessage());
+        }
+        AuthSessionService.IssuedTokens tokens = authSessionService.createSession(user, request, "passkey");
+        authSessionService.writeRefreshCookie(response, tokens.refreshToken());
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Login Success", toDto(tokens));
     }
 
     /**
@@ -182,6 +240,13 @@ public class AuthController {
             sessionId = authSessionService.findSession(authSessionService.readRefreshCookie(request));
         }
         if ( sessionId != null ) {
+            AuditEvent.Actor actor = auditTargets.sessionActor(sessionId);
+            if ( actor != null ) {
+                auditRecorder.record(AuditEvent.of(AuditAction.LOGOUT)
+                        .actor(actor)
+                        .target(AuditTargetType.SESSION, sessionId, null)
+                        .subject(actor.uid()));
+            }
             authSessionService.revokeSession(sessionId);
             log.info("Session logout: {}", sessionId);
         }

@@ -16,6 +16,8 @@ const { success, info, error, remove } = useNotify();
 const invalid = ref(false);
 const busy = ref(false);
 const newPassword = ref("");
+const removePasskeys = ref(false);
+const revokeTokens = ref(false);
 
 /* Actions */
 const submit = async () => {
@@ -30,7 +32,9 @@ const submit = async () => {
   try {
     await updateUsrInfo({
       username: props.user.username,
-      newPassword: newPassword.value
+      newPassword: newPassword.value,
+      removePasskeys: removePasskeys.value || undefined,
+      revokeTokens: revokeTokens.value || undefined
     });
     visible.value = false;
     success(t("resetPasswd.done"));
@@ -48,6 +52,8 @@ watch(visible, () => {
     invalid.value = false;
     busy.value = false;
     newPassword.value = "";
+    removePasskeys.value = false;
+    revokeTokens.value = false;
   }
 });
 </script>
@@ -60,18 +66,54 @@ watch(visible, () => {
     :closable="!busy"
     :subtitle="t('resetPasswd.subtitle', { name: user?.displayName ?? '' })"
     :title="t('resetPasswd.title')">
-    <form id="reset-passwd-form" @submit.prevent="submit">
-      <Field for="reset-passwd" required :label="t('resetPasswd.label')">
+    <form
+      id="reset-passwd-form"
+      class="flex flex-col gap-4"
+      @submit.prevent="submit">
+      <Field
+        for="reset-passwd"
+        required
+        :hint="t('resetPasswd.hint')"
+        :label="t('resetPasswd.label')">
         <Password
           v-model="newPassword"
           input-class="w-full"
           input-id="reset-passwd"
           :disabled="busy"
+          :feedback="false"
           :input-props="{ autocomplete: 'new-password' }"
           :invalid="invalid"
           required
           toggle-mask />
       </Field>
+      <label
+        class="cursor-pointer flex gap-2.5 items-start"
+        for="reset-passkeys">
+        <Checkbox
+          v-model="removePasskeys"
+          binary
+          input-id="reset-passkeys"
+          :disabled="busy" />
+        <span class="flex flex-col">
+          <span class="text-ink text-sm">{{ t("resetPasswd.passkeys") }}</span>
+          <span class="text-ink-muted text-xs">{{
+            t("resetPasswd.passkeysHint")
+          }}</span>
+        </span>
+      </label>
+      <label class="cursor-pointer flex gap-2.5 items-start" for="reset-tokens">
+        <Checkbox
+          v-model="revokeTokens"
+          binary
+          input-id="reset-tokens"
+          :disabled="busy" />
+        <span class="flex flex-col">
+          <span class="text-ink text-sm">{{ t("resetPasswd.tokens") }}</span>
+          <span class="text-ink-muted text-xs">{{
+            t("resetPasswd.tokensHint")
+          }}</span>
+        </span>
+      </label>
     </form>
     <template #footer>
       <Button

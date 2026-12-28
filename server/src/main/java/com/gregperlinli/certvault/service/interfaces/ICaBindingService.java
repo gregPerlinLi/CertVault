@@ -20,35 +20,39 @@ public interface ICaBindingService extends IService<CaBinding> {
      * Create a new CA binding
      *
      * @param caBindingDTO CA binding information
+     * @param operator who asks: the owner of the CA or a superadmin
      * @return true if the CA binding is created successfully
      */
-    Boolean newBinding(CaBindingDTO caBindingDTO);
+    Boolean newBinding(CaBindingDTO caBindingDTO, String operator);
 
     /**
      * Create multiple CA bindings
      *
      * @param caBindingDTOs CA binding information
+     * @param operator who asks: the owner of the CA or a superadmin
      * @return true if the CA bindings are created successfully
      * @throws Exception if the CA binding information is invalid
      */
-    Boolean newBindings(List<CaBindingDTO> caBindingDTOs) throws Exception;
+    Boolean newBindings(List<CaBindingDTO> caBindingDTOs, String operator) throws Exception;
 
     /**
      * Delete a CA binding
      *
      * @param caBindingDTO CA binding information
+     * @param operator who asks: the owner of the CA or a superadmin
      * @return true if the CA binding is deleted successfully
      */
-    Boolean deleteBinding(CaBindingDTO caBindingDTO);
+    Boolean deleteBinding(CaBindingDTO caBindingDTO, String operator);
 
     /**
      * Delete multiple CA bindings
      *
      * @param caBindingDTOs CA binding information
+     * @param operator who asks: the owner of the CA or a superadmin
      * @return true if the CA bindings are deleted successfully
      * @throws Exception if the CA binding information is invalid
      */
-    Boolean deleteBindings(List<CaBindingDTO> caBindingDTOs) throws Exception;
+    Boolean deleteBindings(List<CaBindingDTO> caBindingDTOs, String operator) throws Exception;
 
 
     /**

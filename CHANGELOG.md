@@ -1,0 +1,432 @@
+# Changelog
+
+> **[中文](CHANGELOG_CN.md) | English**
+
+All notable changes to CertVault. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), newest version first. Versions that only changed the build, tests or documentation are left out.
+
+Before upgrading, back up the database and the RSA key, and read the entries marked **Upgrading**. See also [Backup and upgrade](https://github.com/gregPerlinLi/CertVault/wiki/Backup-and-Upgrade) in the wiki.
+
+## [Unreleased]
+
+## 3.12.2 - 2026-12-27
+
+### Added
+
+- This changelog.
+
+### Changed
+
+- The logo in the About dialog is drawn like the one on the loading screen.
+
+## 3.12.0 - 2026-12-27
+
+### Added
+
+- Name and logo of the installation can be changed under System settings, or with `BRANDING_NAME` and `BRANDING_LOGO`.
+- About dialog with the version, the license and links to the documentation.
+
+## 3.11.2 - 2026-12-27
+
+### Changed
+
+- Email addresses must be unique. An address that users change themselves has to be confirmed by a superadmin before it can link an external account.
+- Changing a password ends all other sessions. Resetting one ends all sessions of the user, and can also revoke their API tokens and applications.
+
+### Fixed
+
+- The expiry runway left out the most urgent certificates when there were more than 100.
+
+### Security
+
+- Importing the username of a deleted account restored that account with its certificates and private keys. Such usernames are now refused.
+- Users could enter the address of somebody else and receive that person's external sign-in.
+- Revoked certificates and CAs could be renewed, which kept the old key and removed the revoked status.
+
+**Upgrading:** all existing email addresses count as confirmed. Look through them once, above all those of admins and superadmins.
+
+## 3.11.1 - 2026-12-25
+
+### Added
+
+- The sidebar can be pinned or floating.
+
+## 3.11.0 - 2026-12-25
+
+### Added
+
+- Sign-in providers (OIDC / OAuth2) can be managed under System settings, including those from the environment.
+
+## 3.10.0 - 2026-12-25
+
+### Added
+
+- System settings: superadmins can change 23 settings in the web UI, without a restart.
+
+**Upgrading:** values saved there take precedence over environment variables and Helm values.
+
+## 3.9.1 - 2026-12-25
+
+### Changed
+
+- New CA binding page: CAs and users side by side, undo for single changes, and selections that are kept across pages.
+- Passkeys moved from Security to Profile.
+
+## 3.9.0 - 2026-12-25
+
+### Added
+
+- Passkeys (WebAuthn) for signing in, and instead of the password when exporting private keys, cross-signing or changing the password.
+
+## 3.8.9, 3.8.10 - 2026-12-25
+
+### Added
+
+- Records of ended sessions are deleted after 90 days (`AUTH_SESSION_RETENTION_DAYS`).
+
+### Fixed
+
+- The outline of selected token permissions was cut off.
+
+**Upgrading:** set `AUTH_SESSION_RETENTION_DAYS=0` before the first start to keep older records.
+
+## 3.8.1 to 3.8.8 - 2026-12-24
+
+### Added
+
+- Cross-signings in the trust constellation, the expiry runway and the chain analysis.
+- Certificate details show the whole chain as a constellation.
+- New loading screen.
+
+### Fixed
+
+- The Helm chart could not be published on GitHub.
+
+## 3.8.0 - 2026-12-24
+
+### Added
+
+- Cross-signing between CAs on the platform, with requests and approval when the CAs have different owners.
+- Certificate chains can be exported for the root that devices trust.
+
+## 3.7.2 to 3.7.4 - 2026-12-24
+
+### Changed
+
+- Only the owner of a CA and superadmins can change its bindings.
+- CAs issued outside the platform can no longer be renewed here; the button explains why.
+- The trust constellation runs from top to bottom on phones.
+
+### Fixed
+
+- Path lengths of sub-CAs, and issuer names that made clients such as Go reject a chain.
+
+## 3.7.0, 3.7.1 - 2026-12-23
+
+### Added
+
+- OAuth 2.1 authorization server for AI clients and the CLI, with a consent page, device codes and a list of authorized applications. Off by default (`OAUTH_SERVER_ENABLED`).
+
+## 3.6.0, 3.6.1 - 2026-12-22
+
+### Added
+
+- MCP endpoint for AI clients, with 12 tools. Private keys are only handed out through one-time links. Off by default (`MCP_ENABLED`).
+- "API & integrations" page with setup instructions for AI clients.
+
+## 3.5.0 to 3.5.3 - 2026-12-19
+
+### Added
+
+- Fine-grained permissions for API tokens.
+- API tokens can be edited, rotated and given any expiry date.
+- Loading and transition animations throughout the web UI.
+
+**Upgrading:** exporting private keys needs a separate permission. Existing tokens can no longer do so.
+
+## 3.4.1 to 3.4.4 - 2026-12-18
+
+### Added
+
+- Export of Apple configuration profiles (`.mobileconfig`).
+- Helm values for PKI, audit, reverse proxy and management endpoints.
+
+## 3.4.0 - 2026-12-17
+
+### Added
+
+- Revocation of SSL certificates and intermediate CAs, with a published revocation list (CRL) per CA. Set `PKI_CRL_BASE_URL` to write its address into new certificates.
+
+## 3.3.0 - 2026-12-17
+
+### Changed
+
+- The database schema is updated by Flyway. Existing databases are adopted at the first start.
+
+## 3.2.1 - 2026-12-17
+
+### Fixed
+
+- External sign-in failed with several replicas.
+
+## 3.2.0 - 2026-12-16
+
+### Added
+
+- New certificates carry key identifiers, the address of the issuing CA and certificate policies.
+
+## 3.1.0 to 3.1.2 - 2026-12-16
+
+### Added
+
+- The certificate tools read PFX / PKCS#12 files.
+- Compatibility mode for PFX exports, for old versions of Windows and macOS.
+
+### Security
+
+- PFX exports are encrypted with AES-256. Before, the certificate and private key in them were not encrypted, even with a password.
+
+## 3.0.31 to 3.0.33 - 2026-12-14
+
+### Added
+
+- Analysis of certificate chains, completed from the platform's CAs and the system trust store.
+- The certificate tools recognize the type of the input.
+
+## 3.0.25 to 3.0.30 - 2026-12-13
+
+### Added
+
+- Single users can be created in the web UI, and superadmins both there and by CSV import.
+
+### Fixed
+
+- Dialogs and background on phones, above all in Safari.
+
+## 3.0.23, 3.0.24 - 2026-12-11
+
+### Added
+
+- Audit log with filters and export, and "My activity" for every user.
+
+### Changed
+
+- New CAs can no longer use EC P-256.
+
+**Upgrading:** audit entries are deleted after 180 days (`AUDIT_RETENTION_DAYS`).
+
+## 3.0.20 to 3.0.22 - 2026-12-10
+
+### Added
+
+- Structured details of private keys in the certificate tools.
+- Leaf CAs and expiring certificates stand out in the trust constellation.
+
+### Fixed
+
+- Private keys in PKCS#1 and SEC1 format are accepted.
+
+## [3.0.19] - 2026-12-09
+
+### Added
+
+- Sorting and filters for all tables; superadmins can end single sessions.
+
+### Fixed
+
+- The search finds certificates by their owner.
+
+## 3.0.18 - 2026-12-08
+
+### Security
+
+- Updated frontend dependencies with known vulnerabilities.
+
+## 3.0.9 to [3.0.15] - 2026-12-06
+
+### Added
+
+- Certificate tools, and a page with the sessions and API tokens of all users.
+- DER and PFX in the export dialog.
+- Readable X.509 details.
+- The Helm chart generates missing encryption and signing keys.
+
+### Removed
+
+- Redis is no longer needed.
+
+## 3.0.1 to 3.0.8 - 2026-12-01
+
+### Added
+
+- Redesigned web UI with light and dark theme, English and Chinese, and a layout for phones.
+- Editor for alternative names with type and value.
+
+### Changed
+
+- The Helm chart keeps passwords and keys in a Secret, and restarts pods when the configuration changes.
+
+### Fixed
+
+- Private keys stored before 3.0.0 could not be decrypted. They are encrypted again with the configured key at startup.
+- Sign-in with OIDC providers that have no `user-name-attribute`.
+
+## 3.0.0 - 2026-11-30
+
+### Added
+
+- API tokens with the scopes `read`, `write` and `admin`.
+- External accounts are linked by verified email address.
+
+### Changed
+
+- **Breaking:** short-lived access tokens and a refresh cookie replace server-side sessions.
+
+**Upgrading:** everyone has to sign in again. Scripts need an API token instead of a session cookie. Set `AUTH_JWT_PRIVATE_KEY` when running several replicas.
+
+## 2.12.4 to 2.12.6 - 2026-11-30
+
+### Changed
+
+- Java 25 and Spring Boot 4.2.
+- A random superadmin password is generated when none is configured.
+
+### Fixed
+
+- Renewing an SSL certificate used the private key of the CA instead of its own.
+
+### Security
+
+- Searching bound CAs also returned CAs the user was not bound to.
+- Removed built-in secrets from the production configuration. **Upgrading:** an RSA key is required (`SPRING_RSA_PRIVATE_KEY`).
+
+## 2.12.0 to 2.12.3 - 2026-08-16
+
+### Added
+
+- Sessions of CertVault CLI and CLIX are recognized.
+
+## [2.11.0] - 2025-12-16
+
+### Changed
+
+- OIDC is off by default in the Helm chart.
+
+## [2.10.0] - 2025-12-06
+
+### Added
+
+- Development container.
+- Values schema, security context and image options in the Helm chart.
+- Container images are signed with cosign.
+
+### Removed
+
+- Images for `linux/arm/v7`.
+
+## [2.4.0] - 2025-05-03
+
+### Added
+
+- Published API documentation.
+
+### Fixed
+
+- Users without a password can set one.
+
+## [2.3.0] - 2025-04-29
+
+### Added
+
+- Analysis of private keys.
+- Certificate chains can be exported with the root CA.
+- Sorting of lists, and session control for superadmins.
+
+## [2.0.0] - 2025-04-21
+
+### Added
+
+- EC and Ed25519 keys for CAs and SSL certificates.
+
+## [1.9.0] - 2025-04-19
+
+### Added
+
+- Page for binding users to CAs.
+- Conversion between PEM and DER.
+- systemd unit.
+
+## [1.8.3] - 2025-04-16
+
+### Added
+
+- Conversion between PEM and PFX.
+
+## [1.8.1] - 2025-04-14
+
+### Added
+
+- Location of sign-ins (GeoIP).
+- Several OIDC providers at the same time.
+
+## [1.6.0] - 2025-04-11
+
+### Added
+
+- Sign-in with GitHub, logos of sign-in providers, and configurable scopes.
+
+## [1.5.0] - 2025-04-10
+
+### Fixed
+
+- Certificates could be valid for longer than the CA that issued them.
+
+## [1.4.1] - 2025-04-09
+
+### Added
+
+- Sign-in with the email address.
+
+### Fixed
+
+- Path length of sub-CAs.
+
+## [1.3.1] - 2025-04-07
+
+### Added
+
+- Sign-in records, and signing users out.
+
+## [1.2.0] - 2025-04-05
+
+### Added
+
+- OpenAPI documentation (Swagger UI).
+
+## [1.1.2] - 2025-04-01
+
+### Added
+
+- PostgreSQL support.
+
+## [1.0.0] - 2025-04-01
+
+First release: root and intermediate CAs, SSL certificates, import of CAs, user management with three roles, binding of users to CAs, OIDC sign-in, Docker Compose files and a Helm chart.
+
+[Unreleased]: https://github.com/gregPerlinLi/CertVault/commits/dev
+[3.0.19]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.19
+[3.0.15]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.15
+[2.11.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.11.0
+[2.10.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.10.0
+[2.4.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.4.0
+[2.3.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.3.0
+[2.0.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.0.0
+[1.9.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.9.0
+[1.8.3]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.8.3
+[1.8.1]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.8.1
+[1.6.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.6.0
+[1.5.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.5.0
+[1.4.1]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.4.1
+[1.3.1]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.3.1
+[1.2.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.2.0
+[1.1.2]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.1.2
+[1.0.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v1.0.0

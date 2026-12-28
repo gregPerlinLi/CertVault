@@ -1,5 +1,11 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertInfoDTO, LoginRecordDTO } from "@api/types";
+import type {
+  CaInfoDTO,
+  CertInfoDTO,
+  CrossLinkDTO,
+  LoginRecordDTO
+} from "@api/types";
+import { getCrossLinks } from "@api/admin/cert/cross";
 import type { MessageKey } from "@/composables/i18n";
 import { countAllUsrs, countRequestedCaCerts } from "@/api/admin/stats";
 import { getAllCaInfo } from "@/api/admin/cert/ca";
@@ -9,6 +15,7 @@ import { getAllBindedCaInfo } from "@/api/user/cert/ca";
 import { getAllSslCertInfo } from "@/api/user/cert/ssl";
 import { getUsrLoginRecs } from "@/api/user/user";
 import { parseIpRegion } from "@/utils";
+import type { RunwayItem } from "@utils/cert";
 import { RouterLink } from "vue-router";
 
 /* Constants */
@@ -36,6 +43,11 @@ const count = reactive({
 });
 const cas = ref<CaInfoDTO[]>([]);
 const certs = ref<CertInfoDTO[]>([]);
+const cross = ref<CrossLinkDTO[]>([]);
+/** Fetched on their own: the sample above starts with those that expire last */
+const due = reactive({ cas: [] as CaInfoDTO[], certs: [] as CertInfoDTO[] });
+/** Cross-signing to renew */
+const crossTarget = ref<CrossLinkDTO>();
 const caTotal = ref(0);
 const certTotal = ref(0);
 const sessions = ref<LoginRecordDTO[]>([]);
@@ -47,7 +59,8 @@ const dialog = reactive({
   renew: false,
   reqSsl: false,
   reqCa: false,
-  importCa: false
+  importCa: false,
+  cross: false
 });
 
 /* Computed */
@@ -97,9 +110,22 @@ const tiles = computed(() => {
   }
   return ret;
 });
-const runwayItems = computed(() => [
-  ...cas.value.map((data) => ({ variant: "ca" as const, data })),
-  ...certs.value.map((data) => ({ variant: "ssl" as const, data }))
+const runwayItems = computed<RunwayItem[]>(() => [
+  ...due.cas
+    .filter((c) => !c.revokedAt)
+    .map((data) => ({ variant: "ca" as const, data })),
+  ...due.certs
+    .filter((c) => !c.revokedAt)
+    .map((data) => ({ variant: "ssl" as const, data })),
+  ...cross.value.map(({ certificate: c, subject, issuer }) => ({
+    variant: "cross" as const,
+    data: {
+      uuid: c.uuid,
+      comment: `${issuer.comment} → ${subject.comment}`,
+      notBefore: c.notBefore,
+      notAfter: c.notAfter
+    }
+  }))
 ]);
 const truncated = computed(() =>
   caTotal.value > SAMPLE || certTotal.value > SAMPLE ? SAMPLE : null
@@ -146,7 +172,7 @@ const actions = computed(() => {
     {
       key: "dashboard.actions.apiTokens",
       icon: "pi-key",
-      run: () => router.push("/dashboard/account/security")
+      run: () => router.push("/dashboard/account/integrations")
     },
     {
       key: "dashboard.actions.profile",
@@ -158,7 +184,7 @@ const actions = computed(() => {
 });
 
 /* Actions */
-const canRenew = (variant: "ca" | "ssl") =>
+const canRenew = (variant: RunwayItem["variant"]) =>
   variant === "ssl" || isPrivileged.value;
 const openInfo = (variant: "ca" | "ssl", data: CaInfoDTO | CertInfoDTO) => {
   dialog.variant = variant;
@@ -169,6 +195,31 @@ const openRenew = (variant: "ca" | "ssl", data: CaInfoDTO | CertInfoDTO) => {
   dialog.variant = variant;
   dialog.target = data;
   dialog.renew = true;
+};
+const openRunway = (item: RunwayItem) => {
+  if (item.variant !== "cross") {
+    openInfo(item.variant, item.data);
+    return;
+  }
+  const link = cross.value.find((c) => c.certificate.uuid === item.data.uuid);
+  const ca = cas.value.find(
+    (c) => c.uuid === link?.subject.uuid || c.uuid === link?.issuer.uuid
+  );
+  if (ca) {
+    openInfo("ca", ca);
+  } else {
+    router.push("/dashboard/cross-signing");
+  }
+};
+const renewRunway = (item: RunwayItem) => {
+  if (item.variant !== "cross") {
+    openRenew(item.variant, item.data);
+    return;
+  }
+  crossTarget.value = cross.value.find(
+    (c) => c.certificate.uuid === item.data.uuid
+  );
+  dialog.cross = true;
 };
 
 const refresh = async () => {
@@ -182,15 +233,25 @@ const refresh = async () => {
     abort
   };
 
+  const dueParams = {
+    page: 1,
+    limit: SAMPLE,
+    status: "due" as const,
+    orderBy: "notAfter" as const,
+    isAsc: true,
+    abort
+  };
+  const getCas = isPrivileged.value ? getAllCaInfo : getAllBindedCaInfo;
+
   const jobs: Promise<unknown>[] = [
     countBindedCa({ abort }).then((v) => (count.bindedCa = v)),
     countRequestedSslCerts({ abort }).then((v) => (count.reqSsl = v)),
-    (isPrivileged.value ? getAllCaInfo : getAllBindedCaInfo)(listParams).then(
-      (p) => {
-        cas.value = p.list ?? [];
-        caTotal.value = p.total;
-      }
-    ),
+    getCas(listParams).then((p) => {
+      cas.value = p.list ?? [];
+      caTotal.value = p.total;
+    }),
+    getCas(dueParams).then((p) => (due.cas = p.list ?? [])),
+    getAllSslCertInfo(dueParams).then((p) => (due.certs = p.list ?? [])),
     getAllSslCertInfo(listParams).then((p) => {
       certs.value = p.list ?? [];
       certTotal.value = p.total;
@@ -206,7 +267,8 @@ const refresh = async () => {
   if (isPrivileged.value) {
     jobs.push(
       countAllUsrs({ abort }).then((v) => (count.allUsr = v)),
-      countRequestedCaCerts({ abort }).then((v) => (count.reqCa = v))
+      countRequestedCaCerts({ abort }).then((v) => (count.reqCa = v)),
+      getCrossLinks({ abort }).then((v) => (cross.value = v))
     );
   }
   if (isSuperadmin.value) {
@@ -278,11 +340,15 @@ onBeforeMount(() => refresh());
         :to="tile.to">
         <span class="text-ink-muted text-xs">{{ t(tile.key) }}</span>
         <span class="font-semibold num text-3xl text-ink tracking-tight">
-          <Skeleton
-            v-if="tile.value === null && !loaded"
-            height="2.25rem"
-            width="3.5rem" />
-          <template v-else>{{ fmtNumber(tile.value) }}</template>
+          <Transition mode="out-in" name="swap">
+            <Skeleton
+              v-if="tile.value === null && !loaded"
+              height="2.25rem"
+              width="3.5rem" />
+            <span v-else :key="tile.value ?? 'none'">{{
+              fmtNumber(tile.value)
+            }}</span>
+          </Transition>
         </span>
       </component>
     </section>
@@ -295,13 +361,19 @@ onBeforeMount(() => refresh());
         style="--i: 2"
         :description="t('dashboard.sky.subtitle')"
         :title="t('dashboard.sky.title')">
-        <Skeleton v-if="!loaded" height="18rem" border-radius="18px" />
-        <TrustConstellation
-          v-else
-          :cas="cas"
-          :certs="certs"
-          :truncated="truncated"
-          @open="openInfo" />
+        <Transition mode="out-in" name="fade">
+          <Skeleton
+            v-if="!loaded"
+            class="h-[26rem]! sm:h-72!"
+            border-radius="18px" />
+          <TrustConstellation
+            v-else
+            :cas="cas"
+            :certs="certs"
+            :cross="cross"
+            :truncated="truncated"
+            @open="openInfo" />
+        </Transition>
       </Island>
 
       <Island
@@ -309,20 +381,22 @@ onBeforeMount(() => refresh());
         style="--i: 3"
         :description="t('dashboard.runway.subtitle')"
         :title="t('dashboard.runway.title')">
-        <div v-if="!loaded" class="flex flex-col gap-3">
-          <Skeleton height="2.25rem" border-radius="12px" />
-          <Skeleton
-            v-for="i in 4"
-            :key="i"
-            height="2.5rem"
-            border-radius="12px" />
-        </div>
-        <ExpiryRunway
-          v-else
-          :can-renew="canRenew"
-          :items="runwayItems"
-          @open="openInfo"
-          @renew="openRenew" />
+        <Transition mode="out-in" name="fade">
+          <div v-if="!loaded" class="flex flex-col gap-3">
+            <Skeleton height="2.25rem" border-radius="12px" />
+            <Skeleton
+              v-for="i in 4"
+              :key="i"
+              height="2.5rem"
+              border-radius="12px" />
+          </div>
+          <ExpiryRunway
+            v-else
+            :can-renew="canRenew"
+            :items="runwayItems"
+            @open="openRunway"
+            @renew="renewRunway" />
+        </Transition>
       </Island>
     </div>
 
@@ -357,50 +431,53 @@ onBeforeMount(() => refresh());
             <i class="pi pi-angle-right text-xs"></i>
           </RouterLink>
         </template>
-        <div v-if="!loaded" class="flex flex-col gap-3">
-          <Skeleton
-            v-for="i in 4"
-            :key="i"
-            height="2.5rem"
-            border-radius="12px" />
-        </div>
-        <p
-          v-else-if="sessions.length === 0"
-          class="py-6 text-center text-ink-muted text-sm">
-          {{ t("dashboard.sessions.empty") }}
-        </p>
-        <ul v-else class="divide-hairline divide-y flex flex-col">
-          <li
-            v-for="s in sessions"
-            :key="s.uuid"
-            class="flex gap-3 items-center py-2.5">
-            <span
-              class="session-dot"
-              :data-online="s.isOnline || undefined"
-              aria-hidden="true"></span>
-            <div class="flex flex-col grow min-w-0">
-              <span class="text-ink text-sm truncate">
-                {{ s.browser }} · {{ s.platform }}
-              </span>
-              <span class="num text-ink-faint text-xs truncate">
-                {{ s.ipAddress }} · {{ parseIpRegion(s) }}
-              </span>
-            </div>
-            <div class="flex flex-col items-end shrink-0">
-              <StatusPill
-                v-if="s.isCurrentSession"
-                tone="success"
-                :label="t('dashboard.sessions.current')" />
-              <StatusPill
-                v-else-if="s.isOnline"
-                tone="accent"
-                :label="t('dashboard.sessions.online')" />
-              <span class="num text-ink-faint text-xs mt-0.5">
-                {{ fmtRelative(s.loginTime) }}
-              </span>
-            </div>
-          </li>
-        </ul>
+        <Transition mode="out-in" name="fade">
+          <div v-if="!loaded" class="flex flex-col gap-3">
+            <Skeleton
+              v-for="i in 4"
+              :key="i"
+              height="2.5rem"
+              border-radius="12px" />
+          </div>
+          <p
+            v-else-if="sessions.length === 0"
+            class="py-6 text-center text-ink-muted text-sm">
+            {{ t("dashboard.sessions.empty") }}
+          </p>
+          <ul v-else class="divide-hairline divide-y flex flex-col">
+            <li
+              v-for="(s, i) in sessions"
+              :key="s.uuid"
+              class="flex gap-3 items-center py-2.5 reveal"
+              :style="{ '--i': Math.min(i, 6) * 0.5 }">
+              <span
+                class="session-dot"
+                :data-online="s.isOnline || undefined"
+                aria-hidden="true"></span>
+              <div class="flex flex-col grow min-w-0">
+                <span class="text-ink text-sm truncate">
+                  {{ s.browser }} · {{ s.platform }}
+                </span>
+                <span class="num text-ink-faint text-xs truncate">
+                  {{ s.ipAddress }} · {{ parseIpRegion(s) }}
+                </span>
+              </div>
+              <div class="flex flex-col items-end shrink-0">
+                <StatusPill
+                  v-if="s.isCurrentSession"
+                  tone="success"
+                  :label="t('dashboard.sessions.current')" />
+                <StatusPill
+                  v-else-if="s.isOnline"
+                  tone="accent"
+                  :label="t('dashboard.sessions.online')" />
+                <span class="num text-ink-faint text-xs mt-0.5">
+                  {{ fmtRelative(s.loginTime) }}
+                </span>
+              </div>
+            </li>
+          </ul>
+        </Transition>
       </Island>
     </div>
 
@@ -422,6 +499,12 @@ onBeforeMount(() => refresh());
       v-if="isPrivileged"
       v-model:visible="dialog.reqCa"
       variant="ca"
+      @success="refresh" />
+    <CrossSignDlg
+      v-if="isPrivileged"
+      v-model:visible="dialog.cross"
+      :issuer="crossTarget?.issuer"
+      :subject="crossTarget?.subject"
       @success="refresh" />
     <ImCaDlg
       v-if="isPrivileged"

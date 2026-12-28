@@ -1,13 +1,14 @@
 package com.gregperlinli.certvault.config;
 
 import com.gregperlinli.certvault.config.properties.AuthProperties;
-import com.gregperlinli.certvault.config.properties.OidcProperties;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
 import com.gregperlinli.certvault.security.AccessTokenService;
 import com.gregperlinli.certvault.security.BearerTokenAuthenticationFilter;
+import com.gregperlinli.certvault.security.CookieAuthorizationRequestRepository;
 import com.gregperlinli.certvault.security.DefaultUserNameAttributes;
 import com.gregperlinli.certvault.security.OAuth2LoginHandlers;
+import com.gregperlinli.certvault.security.OidcProviderService;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -64,11 +65,18 @@ public class WebSecurityConfig {
                                                    AccessTokenService accessTokenService,
                                                    IApiTokenService apiTokenService,
                                                    OAuth2LoginHandlers oauth2LoginHandlers,
-                                                   OidcProperties oidcProperties,
-                                                   AuthProperties authProperties) throws Exception {
-        AuthenticationEntryPoint entryPoint = WebSecurityConfig::writeUnauthorized;
+                                                   OidcProviderService oidcProviderService,
+                                                   AuthProperties authProperties,
+                                                   com.gregperlinli.certvault.config.properties.McpProperties mcpProperties,
+                                                   com.gregperlinli.certvault.mcp.McpRateLimiter mcpRateLimiter,
+                                                   com.gregperlinli.certvault.oauth.OAuthGrantService oauthGrantService,
+                                                   com.gregperlinli.certvault.oauth.OAuthResources oauthResources,
+                                                   byte[] cookieEncryptionKey) throws Exception {
+        AuthenticationEntryPoint entryPoint = (request, response, e) -> writeUnauthorized(request, response, e,
+                // MCP clients find the authorization server through the challenge
+                com.gregperlinli.certvault.mcp.McpEndpointFilter.matches(request)
+                        ? oauthResources.mcpChallenge("invalid_token") : "Bearer");
         AccessDeniedHandler accessDeniedHandler = WebSecurityConfig::writeForbidden;
-        boolean oidcEnabled = oidcProperties.isEnabled();
 
         List<String> origins = authProperties.getCors().getAllowedOrigins();
         if ( origins == null || origins.isEmpty() ) {
@@ -77,18 +85,29 @@ public class WebSecurityConfig {
             http.cors(cors -> cors.configurationSource(corsConfigurationSource(origins)));
         }
 
+        BearerTokenAuthenticationFilter bearerFilter = new BearerTokenAuthenticationFilter(jwtDecoder,
+                accessTokenService, apiTokenService, oauthGrantService, entryPoint, accessDeniedHandler);
         http
                 .csrf(AbstractHttpConfigurer::disable)
                 .sessionManagement(sess -> sess.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
                         .requestMatchers(HttpMethod.OPTIONS).permitAll()
+                        // Public CA certificates linked from issued certificates (Authority Information Access)
+                        .requestMatchers(HttpMethod.GET, "/pki/**").permitAll()
                         .requestMatchers("/oauth2/**", "/api/v1/auth/oauth/callback/**")
                             .access((authentication, context) ->
-                                    new org.springframework.security.authorization.AuthorizationDecision(oidcEnabled))
+                                    new org.springframework.security.authorization.AuthorizationDecision(oidcProviderService.available()))
                         // Managing credentials and sessions requires an interactive login, not an API token
                         .requestMatchers("/api/*/user/token/**", "/api/*/user/token",
                                 "/api/*/superadmin/token/**", "/api/*/superadmin/token",
-                                "/api/*/user/session/**", "/api/*/user/logout")
+                                "/api/*/user/session/**", "/api/*/user/logout",
+                                // One-time private key links are for the person, never for the token that made them
+                                "/api/*/user/privkey-link/**",
+                                "/api/*/user/passkey", "/api/*/user/passkey/**",
+                                "/api/*/superadmin/settings",
+                                "/api/*/superadmin/oidc", "/api/*/superadmin/oidc/**",
+                                // Applications cannot authorize applications
+                                "/api/*/user/oauth/**", "/api/*/superadmin/oauth/**")
                             .hasAuthority(BearerTokenAuthenticationFilter.SESSION_AUTHORITY)
                         .requestMatchers(HttpMethod.PATCH, "/api/*/user/profile")
                             .hasAuthority(BearerTokenAuthenticationFilter.SESSION_AUTHORITY)
@@ -99,6 +118,11 @@ public class WebSecurityConfig {
                 )
                 .oauth2Login(oauth2 -> oauth2
                         .loginPage("/")
+                        // Keep the login state in an encrypted cookie, not the HTTP session, so any replica
+                        // can complete the flow
+                        .authorizationEndpoint(endpoint -> endpoint.authorizationRequestRepository(
+                                new CookieAuthorizationRequestRepository(cookieEncryptionKey,
+                                        authProperties.getRefreshToken().isCookieSecure())))
                         .redirectionEndpoint(endpoint -> endpoint.baseUri(OAUTH_CALLBACK_BASE_URI))
                         .userInfoEndpoint(userInfo -> userInfo
                                 .oidcUserService(DefaultUserNameAttributes.oidcUserService())
@@ -110,11 +134,10 @@ public class WebSecurityConfig {
                         .defaultAuthenticationEntryPointFor(entryPoint, request -> true)
                         .accessDeniedHandler(accessDeniedHandler)
                 )
-                .addFilterBefore(
-                        new BearerTokenAuthenticationFilter(jwtDecoder, accessTokenService, apiTokenService,
-                                entryPoint, accessDeniedHandler),
-                        LogoutFilter.class
-                )
+                .addFilterBefore(bearerFilter, LogoutFilter.class)
+                // Only API tokens with the mcp permission reach the MCP endpoint
+                .addFilterAfter(new com.gregperlinli.certvault.mcp.McpEndpointFilter(mcpProperties, mcpRateLimiter, oauthResources),
+                        BearerTokenAuthenticationFilter.class)
                 .requestCache(AbstractHttpConfigurer::disable)
                 .formLogin(AbstractHttpConfigurer::disable)
                 .httpBasic(AbstractHttpConfigurer::disable)
@@ -137,9 +160,10 @@ public class WebSecurityConfig {
     }
 
     private static void writeUnauthorized(HttpServletRequest request, HttpServletResponse response,
-                                          org.springframework.security.core.AuthenticationException e) throws IOException {
+                                          org.springframework.security.core.AuthenticationException e,
+                                          String challenge) throws IOException {
         log.debug("Unauthenticated request {} {}: {}", request.getMethod(), request.getRequestURI(), e.getMessage());
-        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, "Bearer");
+        response.setHeader(HttpHeaders.WWW_AUTHENTICATE, challenge);
         String msg = e instanceof org.springframework.security.authentication.BadCredentialsException
                 ? e.getMessage() : "Authentication required.";
         write(response, HttpServletResponse.SC_UNAUTHORIZED, ResultStatusCodeConstant.UNAUTHORIZED.getResultCode(), msg);
@@ -151,7 +175,12 @@ public class WebSecurityConfig {
         log.warn("User [{}] denied access to {} {}: {}",
                 authentication != null ? authentication.getName() : "anonymous",
                 request.getMethod(), request.getRequestURI(), e.getMessage());
-        write(response, HttpServletResponse.SC_FORBIDDEN, ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "Insufficient privileges.");
+        // API token scope and permission denials name what is missing, so the token can be fixed
+        // (raised by BearerTokenAuthenticationFilter before the security context is set)
+        boolean token = e.getMessage() != null && (e.getMessage().startsWith("The API token")
+                || e.getMessage().startsWith("The application ") || e.getMessage().startsWith("This API is not available"));
+        write(response, HttpServletResponse.SC_FORBIDDEN, ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
+                token ? e.getMessage() : "Insufficient privileges.");
     }
 
     private static void write(HttpServletResponse response, int status, int code, String msg) throws IOException {

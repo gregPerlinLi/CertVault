@@ -5,22 +5,27 @@ import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
 import com.gregperlinli.certvault.certificate.CaGenerator;
 import com.gregperlinli.certvault.certificate.CertAnalyzer;
+import com.gregperlinli.certvault.certificate.PlatformCaLookup;
 import com.gregperlinli.certvault.constant.AccountTypeConstant;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.entities.*;
-import com.gregperlinli.certvault.domain.exception.LoginException;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.CaMapper;
+import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
+import com.gregperlinli.certvault.service.CaCertificateService;
+import com.gregperlinli.certvault.service.CaPathFinder;
+import com.gregperlinli.certvault.service.RevocationService;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
 import com.baomidou.mybatisplus.spring.service.impl.ServiceImpl;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
-import com.gregperlinli.certvault.utils.AuthUtils;
 import com.gregperlinli.certvault.utils.CertUtils;
 import com.gregperlinli.certvault.utils.EncryptAndDecryptUtils;
 import com.gregperlinli.certvault.utils.QueryUtils;
 import jakarta.annotation.Resource;
+import lombok.extern.slf4j.Slf4j;
+import org.bouncycastle.cert.X509CertificateHolder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -37,8 +42,25 @@ import java.util.stream.Collectors;
  * @author gregPerlinLi
  * @since 2025-03-03
  */
+@Slf4j
 @Service
 public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaService {
+
+    @Resource
+    com.gregperlinli.certvault.security.IdentityVerifier identityVerifier;
+
+    @Resource
+    @org.springframework.context.annotation.Lazy
+    RevocationService revocationService;
+
+    @Resource
+    CaCertificateService caCertificateService;
+
+    @Resource
+    CaPathFinder pathFinder;
+
+    @Resource
+    com.gregperlinli.certvault.certificate.PkiExtensions pkiExtensions;
 
     @Resource
     IUserService userService;
@@ -127,14 +149,22 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                 .map(Ca::getOwner).collect(Collectors.toSet());
         Map<Integer, String> userMap = userService.listByIds(ownerIds)
                 .stream().collect(Collectors.toMap(User::getId, User::getUsername));
+        Map<String, Revocation> revoked = revocationService.statuses(RevocationService.CA, resultPage.getRecords()
+                .stream().collect(Collectors.toMap(Ca::getUuid, Ca::getCert, (a, b) -> a)));
         return new PageDTO<>(resultPage.getTotal(),
                 resultPage.getRecords().stream().map(ca -> {
                     CaInfoDTO dto = new CaInfoDTO();
+                    Revocation r = revoked.get(ca.getUuid());
+                    if ( r != null ) {
+                        dto.setRevokedAt(r.getRevokedAt());
+                        dto.setRevocationReason(r.getReason());
+                    }
                     dto.setUuid(ca.getUuid());
                     dto.setAlgorithm(ca.getAlgorithm());
                     dto.setKeySize(ca.getKeySize());
                     dto.setParentCa(ca.getParentCa());
                     dto.setAllowSubCa(ca.getAllowSubCa());
+                    dto.setExternalIssuer(issuedElsewhere(ca));
                     dto.setComment(ca.getComment());
                     dto.setAvailable(ca.getAvailable());
                     dto.setNotBefore(ca.getNotBefore());
@@ -258,7 +288,19 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     }
 
     @Override
-    public String getCaCertChain(String uuid, String owner, Boolean needRootCa) {
+    public String getCaCertChain(String uuid, String owner, Boolean needRootCa, String anchor) throws Exception {
+        requireReadable(uuid, owner);
+        return pathFinder.export(null, uuid, needRootCa, anchor);
+    }
+
+    @Override
+    public List<ChainDTO> getCaChains(String uuid, String owner) throws Exception {
+        requireReadable(uuid, owner);
+        return pathFinder.chains(uuid, null);
+    }
+
+    /** Owner, users it is bound to while it is available, and superadmins */
+    private void requireReadable(String uuid, String owner) {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
                 .eq("deleted", false);
@@ -284,65 +326,10 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                     ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The certificate is not yours."
             );
         }
-        // 收集证书链（处理二次编码）
-        List<String> certChain = new ArrayList<>();
-        // 处理当前证书
-        String certBase64 = currentCa.getCert();
-        if (certBase64 != null && !certBase64.isEmpty()) {
-            try {
-                // 解码二次编码的PEM字符串（原始PEM内容）
-                String pemContent = new String(
-                        Base64.getDecoder().decode(certBase64),
-                        StandardCharsets.UTF_8
-                );
-                certChain.add(pemContent);
-            } catch (IllegalArgumentException e) {
-                throw new ParamValidateException(
-                        ResultStatusCodeConstant.FAILED.getResultCode(),
-                        "Invalid certificate format in database."
-                );
-            }
-        }
-        // 向上查找CA链
-        String currentCaUuid = currentCa.getParentCa();
-        while (currentCaUuid != null && !currentCaUuid.isEmpty()) {
-            Ca ca = this.getOne(new QueryWrapper<Ca>()
-                    .eq("uuid", currentCaUuid)
-                    .eq("deleted", false));
-            if (ca == null) {
-                break;
-            }
-            String caCertBase64 = ca.getCert();
-            if (caCertBase64 != null && !caCertBase64.isEmpty()) {
-                try {
-                    String pemContent = new String(
-                            Base64.getDecoder().decode(caCertBase64),
-                            StandardCharsets.UTF_8
-                    );
-                    certChain.add(pemContent);
-                } catch (IllegalArgumentException e) {
-                    throw new ParamValidateException(
-                            ResultStatusCodeConstant.FAILED.getResultCode(),
-                            "Invalid CA certificate format in database."
-                    );
-                }
-            }
-            currentCaUuid = ca.getParentCa();
-        }
-        // 根据needRootCa参数决定是否移除根CA
-        if (!needRootCa && !certChain.isEmpty()) {
-            // 根CA是最后一个添加的证书，移除它
-            certChain.remove(certChain.size() - 1);
-        }
-        // 拼接证书链并Base64编码
-        String chainContent = String.join("\n", certChain);
-        return Base64.getEncoder().encodeToString(
-                chainContent.getBytes(StandardCharsets.UTF_8)
-        );
     }
 
     @Override
-    public String getCaPrivKey(String uuid, String confirmPassword, String owner) throws Exception {
+    public String getCaPrivKey(String uuid, IdentityProof proof, String owner) throws Exception {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
                         .eq("deleted", false);
@@ -350,9 +337,7 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         if ( user == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
         }
-        if ( !AuthUtils.matchesPassword(confirmPassword, user.getPassword()) ) {
-            throw new LoginException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "Password validation failed.");
-        }
+        identityVerifier.verify(user, proof);
         QueryWrapper<Ca> caQueryWrapper = new QueryWrapper<>();
         caQueryWrapper.eq("uuid", uuid)
                     .eq("deleted", false);
@@ -472,7 +457,8 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         ca.setKeySize(keySize);
         ca.setPrivkey(EncryptAndDecryptUtils.encrypt(importCertDTO.getPrivkey()));
         ca.setCert(importCertDTO.getCertificate());
-        ca.setAllowSubCa(true);
+        Integer pathLen = CertUtils.getPathLen(CertUtils.parseCertificate(importCertDTO.getCertificate()));
+        ca.setAllowSubCa(pathLen == null || pathLen > 0);
         ca.setOwner(user.getId());
         ca.setComment(importCertDTO.getComment());
         ca.setAvailable(true);
@@ -482,6 +468,8 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         ca.setModifiedAt(now);
         ca.setDeleted(false);
         if ( this.save(ca) ) {
+            revocationService.recordSerial(RevocationService.CA, ca.getUuid(), ca.getCert());
+            caCertificateService.sync(ca);
             CaBinding caBinding = new CaBinding();
             caBinding.setUid(user.getId());
             caBinding.setCaUuid(ca.getUuid());
@@ -507,7 +495,9 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         boolean result = false;
         GenResponse genResponse = null;
         if ( requestCertDTO.getCaUuid() == null || requestCertDTO.getCaUuid().isEmpty() ) {
-            genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, user.getEmail()));
+            checkCaKey(requestCertDTO.getAlgorithm(), requestCertDTO.getKeySize());
+            genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, user.getEmail())
+                    .setExtensions(pkiExtensions.options()));
             result = this.save(genResponse.toCa(user.getId(), now, now));
         } else {
             QueryWrapper<Ca> caQueryWrapper = new QueryWrapper<>();
@@ -521,6 +511,15 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             if ( !ca.getAllowSubCa() ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA does not allow sub CA.");
             }
+            int levels = pathFinder.levelsBelow(ca.getUuid());
+            if ( levels == 0 ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA does not allow sub CA.");
+            }
+            if ( levels == 1 && Boolean.TRUE.equals(requestCertDTO.getAllowSubCa()) ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                        "The CA only allows sub CAs that cannot issue further CAs.");
+            }
+            checkCaKey(ca.getAlgorithm(), requestCertDTO.getKeySize());
             QueryWrapper<CaBinding> caBindingQueryWrapper = new QueryWrapper<>();
             caBindingQueryWrapper.eq("uid", user.getId())
                     .eq("ca_uuid", requestCertDTO.getCaUuid());
@@ -529,13 +528,17 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
                     Objects.equals( ca.getOwner(), user.getId() ) ||
                     user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
             ) {
-                genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), requestCertDTO.getAllowSubCa(), user.getEmail()));
+                genResponse = CaGenerator.generateCaCertificate(new CaGenRequest(requestCertDTO, EncryptAndDecryptUtils.decrypt(ca.getPrivkey()), ca.getCert(), requestCertDTO.getAllowSubCa(), user.getEmail())
+                        .setExtensions(pkiExtensions.options())
+                        .setParentCaUuid(ca.getUuid()));
                 result = this.save(genResponse.toIntCa(ca.getUuid(), requestCertDTO.getAllowSubCa(), user.getId(), now, now));
             } else {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
             }
         }
         if ( result ) {
+            revocationService.recordSerial(RevocationService.CA, genResponse.getUuid(), genResponse.getCert());
+            caCertificateService.sync(this.getOne(new QueryWrapper<Ca>().eq("uuid", genResponse.getUuid())));
             CaBinding caBinding = new CaBinding();
             caBinding.setCaUuid(genResponse.getUuid());
             caBinding.setUid(user.getId());
@@ -568,7 +571,10 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         ) {
             throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
         }
-        CaRenewRequest caRenewRequest = new CaRenewRequest(ca, expiry);
+        revocationService.checkRenewable(RevocationService.CA, oldCaUuid);
+        CaRenewRequest caRenewRequest = new CaRenewRequest(ca, expiry)
+                .setExtensions(pkiExtensions.options())
+                .setParentCaUuid(ca.getParentCa());
         if ( ca.getParentCa() != null ) {
             caQueryWrapper.clear();
             caQueryWrapper.eq("uuid", ca.getParentCa())
@@ -577,10 +583,19 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             if ( parentCa == null ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The parent CA does not exist.");
             }
+            int levels = pathFinder.levelsBelow(parentCa.getUuid());
+            if ( levels == 0 ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The parent CA does not allow sub CA.");
+            }
+            // Issued by older versions one level too deep: its own certificates are valid, those of its sub CAs never were
+            caRenewRequest.setAllowSubCa(ca.getAllowSubCa() && levels > 1);
+            ca.setAllowSubCa(caRenewRequest.getAllowSubCa());
             caRenewRequest.setParentCa(parentCa.getCert());
             caRenewRequest.setParentCaPrivkey(EncryptAndDecryptUtils.decrypt(parentCa.getPrivkey()));
         }
         GenResponse genResponse = CaGenerator.renewCaCertificate(caRenewRequest);
+        // Keep the replaced version revocable even if it predates the serial table
+        revocationService.recordSerial(RevocationService.CA, oldCaUuid, ca.getCert());
         ca.setCert(genResponse.getCert());
         ca.setNotBefore(genResponse.getNotBefore());
         ca.setNotAfter(genResponse.getNotAfter());
@@ -589,10 +604,25 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
         caUpdateWrapper.eq("uuid", oldCaUuid);
         boolean result = this.update(ca, caUpdateWrapper);
         if ( result ) {
+            revocationService.recordSerial(RevocationService.CA, oldCaUuid, ca.getCert());
+            caCertificateService.sync(ca);
             genResponse.setPrivkey(null);
             return new ResponseCaDTO(genResponse, ca.getParentCa(), ca.getAllowSubCa());
         }
         return null;
+    }
+
+    /** Whether a CA was imported and its issuer is not on this platform */
+    private static boolean issuedElsewhere(Ca ca) {
+        if ( ca.getParentCa() != null ) {
+            return false;
+        }
+        try {
+            return !CertUtils.isSelfSigned(CertUtils.parseCertificate(ca.getCert()));
+        } catch ( Exception e ) {
+            // One unreadable certificate must not break the list
+            return false;
+        }
     }
 
     @Override
@@ -623,6 +653,33 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
     }
 
     @Override
+    public List<String> revokeCa(String uuid, String owner, int reason, LocalDateTime invalidityDate) {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", owner).eq("deleted", false));
+        if ( user == null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The user does not exist.");
+        }
+        Ca ca = this.getOne(new QueryWrapper<Ca>().eq("uuid", uuid).eq("deleted", false));
+        if ( ca == null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The CA does not exist.");
+        }
+        Ca parent = ca.getParentCa() == null ? null
+                : this.getOne(new QueryWrapper<Ca>().eq("uuid", ca.getParentCa()));
+        boolean allowed = user.getRole() == AccountTypeConstant.SUPERADMIN.getAccountType()
+                || Objects.equals(ca.getOwner(), user.getId())
+                || (parent != null && Objects.equals(parent.getOwner(), user.getId()));
+        if ( !allowed ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The CA is not yours.");
+        }
+        // Every version carries the same key, so all of them go on the parent's CRL
+        List<String> revoked = revocationService.revoke(RevocationService.CA, uuid, reason, invalidityDate,
+                user.getId(), true);
+        // A revoked CA must not issue any more
+        this.update(new UpdateWrapper<Ca>().eq("uuid", uuid).set("available", false)
+                .set("modified_at", LocalDateTime.now()));
+        return revoked;
+    }
+
+    @Override
     public Long countCa(String owner, Integer status) {
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         userQueryWrapper.eq("username", owner)
@@ -647,5 +704,106 @@ public class CaServiceImpl extends ServiceImpl<CaMapper, Ca> implements ICaServi
             return this.count(new QueryWrapper<Ca>().eq("deleted", false).eq("available", false));
         }
         return this.count(new QueryWrapper<Ca>().eq("deleted", false));
+    }
+
+    /**
+     * New CA keys on elliptic curves must use P-384 or P-521; P-256 is not offered for CAs
+     *
+     * @param algorithm key algorithm of the new CA
+     * @param keySize   requested key size
+     */
+    static void checkCaKey(String algorithm, Integer keySize) {
+        if ( "EC".equalsIgnoreCase(algorithm) && (keySize == null || keySize < 320) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                    "EC CA keys must use P-384 or P-521.");
+        }
+    }
+
+    @Override
+    public PlatformCaLookup platformCaLookup(String username) {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", username).eq("deleted", false));
+        if ( user == null ) {
+            return PlatformCaLookup.NONE;
+        }
+        boolean superadmin = Objects.equals(user.getRole(), AccountTypeConstant.SUPERADMIN.getAccountType());
+        return new PlatformCaLookup() {
+            private record Entry(X509CertificateHolder cert, Ca ca, boolean accessible) {
+            }
+
+            private List<Entry> entries;
+
+            private List<Entry> entries() {
+                if ( entries != null ) {
+                    return entries;
+                }
+                Set<String> bound = caBindingService.list(new QueryWrapper<CaBinding>().select("ca_uuid").eq("uid", user.getId()))
+                        .stream().map(CaBinding::getCaUuid).collect(Collectors.toSet());
+                entries = new ArrayList<>();
+                for (Ca ca : list(new QueryWrapper<Ca>()
+                        .select("uuid", "cert", "owner", "comment", "available")
+                        .eq("deleted", false))) {
+                    try {
+                        entries.add(new Entry(CertUtils.parseCertificate(ca.getCert()), ca,
+                                superadmin || Objects.equals(ca.getOwner(), user.getId())
+                                        || (Boolean.TRUE.equals(ca.getAvailable()) && bound.contains(ca.getUuid()))));
+                    } catch (Exception e) {
+                        log.warn("Skipping CA {} with an unreadable certificate", ca.getUuid());
+                    }
+                }
+                // After the usual certificates, which are preferred
+                Map<String, Entry> byUuid = entries.stream().collect(Collectors.toMap(e -> e.ca().getUuid(), e -> e));
+                for (CaCertificate c : caCertificateService.publishedCross()) {
+                    Entry e = byUuid.get(c.getCaUuid());
+                    try {
+                        if ( e != null ) {
+                            entries.add(new Entry(CertUtils.parseCertificate(c.getCert()), e.ca(), e.accessible()));
+                        }
+                    } catch (Exception ex) {
+                        log.warn("Skipping an unreadable cross certificate of CA {}", c.getCaUuid());
+                    }
+                }
+                return entries;
+            }
+
+            private Match match(Entry e) {
+                return new Match(e.cert(), e.accessible()
+                        ? new CertChainDTO.PlatformCa(true, e.ca().getUuid(), e.ca().getComment(), e.ca().getAvailable())
+                        : new CertChainDTO.PlatformCa(false, null, null, null));
+            }
+
+            @Override
+            public Match findIssuer(X509CertificateHolder cert) {
+                for (Entry e : entries()) {
+                    if ( e.cert().getSubject().equals(cert.getIssuer())
+                            && CertAnalyzer.verifySignature(cert, e.cert()) ) {
+                        return match(e);
+                    }
+                }
+                return null;
+            }
+
+            @Override
+            public List<Match> findIssuers(X509CertificateHolder cert) {
+                return entries().stream().filter(e -> e.cert().getSubject().equals(cert.getIssuer())
+                        && CertAnalyzer.verifySignature(cert, e.cert())).map(this::match).toList();
+            }
+
+            @Override
+            public List<Match> siblings(X509CertificateHolder cert) {
+                return entries().stream().filter(e -> !e.cert().equals(cert)
+                        && e.cert().getSubject().equals(cert.getSubject())
+                        && e.cert().getSubjectPublicKeyInfo().equals(cert.getSubjectPublicKeyInfo())).map(this::match).toList();
+            }
+
+            @Override
+            public Match identify(X509CertificateHolder cert) {
+                for (Entry e : entries()) {
+                    if ( e.cert().equals(cert) ) {
+                        return match(e);
+                    }
+                }
+                return null;
+            }
+        };
     }
 }

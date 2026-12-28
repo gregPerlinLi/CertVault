@@ -1,9 +1,14 @@
 <script setup lang="ts">
-import type { CaInfoDTO, CertDetailDTO, CertInfoDTO } from "@api/types";
-import { analyzeCert } from "@api/user/cert";
+import type { CaInfoDTO, CertChainDTO, CertInfoDTO } from "@api/types";
+import { analyzeCertChain } from "@api/user/cert";
 import { getCaCert } from "@api/user/cert/ca";
 import { getSslCert } from "@api/user/cert/ssl";
-import { certPhase, daysLeft, lifeLeft } from "@utils/cert";
+import {
+  certPhase,
+  daysLeft,
+  lifeLeft,
+  revocationReasonKey
+} from "@utils/cert";
 
 /* Models */
 const visible = defineModel<boolean>("visible");
@@ -14,6 +19,9 @@ const { variant, data } = defineProps<{
   data?: CaInfoDTO | CertInfoDTO;
 }>();
 
+/* Stores */
+const { username, isAdmin, isSuperadmin } = useUserStore();
+
 /* Services */
 const { t, fmtDateTime } = useI18n();
 const { error } = useNotify();
@@ -21,7 +29,8 @@ const { isActive, getSignal, reset, cancel } = useAsyncGuard();
 
 /* Reactive */
 const tab = ref("0");
-const details = ref<CertDetailDTO>();
+/** The certificate with the CAs above it, completed by the server */
+const details = ref<CertChainDTO>();
 const canRetry = ref(false);
 
 /* Computed */
@@ -33,6 +42,13 @@ const used = computed(() =>
 const left = computed(() => (data ? daysLeft(data) : 0));
 const caData = computed(() =>
   variant === "ca" ? (data as CaInfoDTO | undefined) : undefined
+);
+/** Owners and superadmins manage the certificates of a CA */
+const showCertificates = computed(
+  () =>
+    !!caData.value &&
+    (isSuperadmin.value ||
+      (isAdmin.value && caData.value.owner === username.value))
 );
 const basicRows = computed(() => {
   if (!data) {
@@ -48,14 +64,29 @@ const basicRows = computed(() => {
         }
       : {
           label: t("info.parentCa"),
-          value: (data as CaInfoDTO).parentCa ?? t("info.selfSigned"),
+          value:
+            (data as CaInfoDTO).parentCa ??
+            ((data as CaInfoDTO).externalIssuer
+              ? t("info.externalIssuer")
+              : t("info.selfSigned")),
           mono: (data as CaInfoDTO).parentCa !== null
         },
     { label: t("info.uuid"), value: data.uuid, mono: true },
     { label: t("info.algorithm"), value: data.algorithm },
     { label: t("info.keySize"), value: String(data.keySize) },
     { label: t("info.notBefore"), value: fmtDateTime(data.notBefore) },
-    { label: t("info.notAfter"), value: fmtDateTime(data.notAfter) }
+    { label: t("info.notAfter"), value: fmtDateTime(data.notAfter) },
+    ...(data.revokedAt
+      ? [
+          {
+            label: t("cert.status.revoked"),
+            value:
+              fmtDateTime(data.revokedAt) +
+              " · " +
+              t(revocationReasonKey(data.revocationReason))
+          }
+        ]
+      : [])
   ];
 });
 
@@ -77,8 +108,8 @@ const fetchDetails = async () => {
       return;
     }
 
-    const result = await analyzeCert({
-      cert: cert,
+    const result = await analyzeCertChain({
+      chain: cert,
       abort: { signal: getSignal() }
     });
     if (!isActive.value) {
@@ -111,7 +142,7 @@ watch(visible, (newValue) => {
 <template>
   <GlassDialog
     v-model:visible="visible"
-    width="40rem"
+    width="54rem"
     :icon="variant === 'ca' ? 'pi-building-columns' : 'pi-verified'"
     :subtitle="variant === 'ca' ? t('info.titleCa') : t('info.titleSsl')"
     :title="data?.comment ?? ''">
@@ -124,7 +155,11 @@ watch(visible, (newValue) => {
             tone="danger"
             :label="t('cert.status.disabled')" />
           <StatusPill
-            v-if="caData && caData.parentCa === null"
+            v-if="caData?.externalIssuer"
+            tone="muted"
+            :label="t('cert.status.external')" />
+          <StatusPill
+            v-else-if="caData && caData.parentCa === null"
             tone="accent"
             :label="t('cert.status.root')" />
           <StatusPill
@@ -132,7 +167,12 @@ watch(visible, (newValue) => {
             tone="muted"
             :label="t('cert.status.leaf')" />
           <StatusPill
-            v-if="phase === 'pending'"
+            v-if="data.revokedAt"
+            tone="danger"
+            dot
+            :label="t('cert.status.revoked')" />
+          <StatusPill
+            v-else-if="phase === 'pending'"
             tone="muted"
             dot
             :label="t('cert.status.notYet')" />
@@ -171,10 +211,13 @@ watch(visible, (newValue) => {
         </div>
       </div>
 
-      <Tabs v-model:value="tab">
+      <Tabs v-model:value="tab" lazy>
         <TabList>
           <Tab value="0">{{ t("info.basic") }}</Tab>
           <Tab value="1">{{ t("info.detailed") }}</Tab>
+          <Tab v-if="showCertificates" value="2">{{
+            t("cross.certificates")
+          }}</Tab>
         </TabList>
         <TabPanels class="px-0! pb-0!">
           <TabPanel value="0">
@@ -191,12 +234,22 @@ watch(visible, (newValue) => {
                 </dd>
               </div>
             </dl>
+            <a
+              v-if="caData"
+              class="crl-link"
+              download
+              :href="`/pki/crl/${caData.uuid}.crl`"
+              :title="t('revoke.crlHint')">
+              <i class="pi pi-download" aria-hidden="true"></i>
+              {{ t("revoke.crl") }}
+            </a>
           </TabPanel>
           <TabPanel value="1">
-            <div
-              v-if="details === undefined"
-              class="flex flex-col gap-3 items-center py-10 text-ink-muted text-sm">
-              <template v-if="canRetry">
+            <Transition mode="out-in" name="fade">
+              <div
+                v-if="details === undefined && canRetry"
+                key="failed"
+                class="flex flex-col gap-3 items-center py-10 text-ink-muted text-sm">
                 <i class="pi pi-exclamation-circle text-danger text-xl"></i>
                 {{ t("info.failed") }}
                 <Button
@@ -206,13 +259,28 @@ watch(visible, (newValue) => {
                   variant="outlined"
                   :label="t('common.retry')"
                   @click="fetchDetails"></Button>
-              </template>
-              <template v-else>
-                <i class="pi pi-spin pi-spinner text-accent text-xl"></i>
-                {{ t("info.loading") }}
-              </template>
-            </div>
-            <X509Details v-else :details="details" />
+              </div>
+              <!-- Shaped like the details, so the dialog does not jump when they arrive -->
+              <div
+                v-else-if="details === undefined"
+                key="loading"
+                class="flex flex-col gap-4 py-2"
+                role="status"
+                :aria-label="t('info.loading')">
+                <div v-for="n in 3" :key="n" class="flex flex-col gap-2">
+                  <Skeleton height="0.75rem" width="30%" />
+                  <Skeleton height="2.25rem" />
+                  <Skeleton height="2.25rem" width="85%" />
+                </div>
+              </div>
+              <CertChainView v-else key="details" :result="details" stored />
+            </Transition>
+          </TabPanel>
+          <TabPanel v-if="caData && showCertificates" value="2">
+            <CaCertificates
+              v-if="tab === '2'"
+              :key="caData.uuid"
+              :ca="caData" />
           </TabPanel>
         </TabPanels>
       </Tabs>
@@ -221,6 +289,22 @@ watch(visible, (newValue) => {
 </template>
 
 <style scoped>
+.crl-link {
+  display: inline-flex;
+  gap: 0.5rem;
+  align-items: center;
+  margin-top: 0.75rem;
+  font-size: 0.875rem;
+  color: var(--accent);
+  border-radius: 6px;
+}
+.crl-link:hover {
+  text-decoration: underline;
+}
+.crl-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
 .life-track {
   height: 6px;
   border-radius: 999px;

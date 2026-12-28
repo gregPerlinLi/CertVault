@@ -1,11 +1,14 @@
 import type {
   BaseParams,
+  ChainDTO,
   CertFilterParams,
   CertInfoDTO,
   CertOrderBy,
+  IdentityProof,
   PageParams,
   PageVO,
-  ResponseCertDTO
+  ResponseCertDTO,
+  RevocationReason
 } from "@api/types";
 import { callRestfulApi } from "@api/index";
 
@@ -23,6 +26,8 @@ export interface GetSslCertParams extends BaseParams {
   uuid: string;
   isChain?: boolean;
   needRootCa?: boolean;
+  /** Root the chain ends at (UUID), default: the usual one */
+  anchor?: string;
 }
 export const getSslCert = (params: GetSslCertParams) =>
   callRestfulApi<string>({
@@ -33,11 +38,10 @@ export const getSslCert = (params: GetSslCertParams) =>
     abort: params.abort
   });
 
-export interface GetSslPrivKeyParams extends BaseParams {
+export interface GetSslPrivKeyParams extends BaseParams, IdentityProof {
   uuid: string;
-  password: string;
 }
-export const getSslPrivKey = (params: GetSslCertParams) =>
+export const getSslPrivKey = (params: GetSslPrivKeyParams) =>
   callRestfulApi<string>({
     method: "POST",
     baseUrl: "/api/v1/user/cert/ssl/{uuid}/privkey",
@@ -73,6 +77,8 @@ export const requestSslCert = (params: RequestSslCertParams) =>
 export interface RenewSslCertParams extends BaseParams {
   uuid: string;
   expiry: number;
+  /** Revoke the version being replaced (reason: superseded) */
+  revokeOld?: boolean;
 }
 export const renewSslCert = (params: RenewSslCertParams) =>
   callRestfulApi<ResponseCertDTO>({
@@ -98,11 +104,58 @@ export const updateSslCertComment = (params: UpdateSslCertCommentParams) =>
 
 export interface DeleteSslCertParams extends BaseParams {
   uuid: string;
+  /** Also revoke the certificate if it has not expired, with this reason */
+  revokeReason?: number;
 }
 export const deleteSslCert = (params: DeleteSslCertParams) =>
   callRestfulApi({
     method: "DELETE",
     baseUrl: "/api/v1/user/cert/ssl/{uuid}",
     pathNames: params,
+    searchParams: { revokeReason: params.revokeReason },
+    abort: params.abort
+  });
+
+export interface RevokeCertParams extends BaseParams {
+  uuid: string;
+  reason: RevocationReason;
+  /** ISO date-time, key compromise only */
+  invalidityDate?: string;
+  /** Also revoke earlier versions sharing the key */
+  allVersions?: boolean;
+}
+/** Returns the serial numbers newly put on the CRL */
+export const revokeSslCert = (params: RevokeCertParams) =>
+  callRestfulApi<string[]>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/ssl/{uuid}/revoke",
+    pathNames: params,
+    payload: { ...params, uuid: undefined, abort: undefined },
+    abort: params.abort
+  });
+
+export interface GetSslProfileParams extends BaseParams, IdentityProof {
+  uuid: string;
+  /** Protects the private key; asked for on the device */
+  p12Password: string;
+  /** Also install the issuing CAs */
+  includeChain?: boolean;
+}
+/** Apple configuration profile (Base64) with the certificate and its private key */
+export const getSslProfile = (params: GetSslProfileParams) =>
+  callRestfulApi<string>({
+    method: "POST",
+    baseUrl: "/api/v1/user/cert/ssl/{uuid}/mobileconfig",
+    pathNames: params,
+    payload: { ...params, uuid: undefined, abort: undefined },
+    abort: params.abort
+  });
+
+/** Chains that can be exported, one per root */
+export const getSslChains = (params: BaseParams & { uuid: string }) =>
+  callRestfulApi<ChainDTO[]>({
+    method: "GET",
+    baseUrl: "/api/v1/user/cert/ssl/{uuid}/chains",
+    pathNames: { uuid: params.uuid },
     abort: params.abort
   });

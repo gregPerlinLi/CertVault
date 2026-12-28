@@ -1,15 +1,18 @@
 <script setup lang="ts">
+import type { IdentityProof } from "@api/types";
 import { updateProfile } from "@api/user/user";
 
 /* Services */
 const { t } = useI18n();
 const { success, info, warn, error, remove } = useNotify();
+const { canConfirm, ensure } = usePasskeys();
 
 /* Stores */
 const {
   username,
   displayName,
   email,
+  isEmailConfirmed,
   displayRole,
   getRoleClass,
   isPasswdInit
@@ -34,9 +37,18 @@ const initials = computed(() =>
   (displayName.value ?? username.value ?? "?").trim().slice(0, 1).toUpperCase()
 );
 
+/** An account with only a passkey confirms its first password with it */
+const passkeyOnly = computed(
+  () => isPasswdInit.value === false && canConfirm.value
+);
+
+/* Hooks */
+onMounted(ensure);
+
 /* Action */
-const onSubmitNewPassword = async () => {
-  passwd.oldInvalid = isPasswdInit.value === true && passwd.old.length === 0;
+const onSubmitNewPassword = async (proof?: IdentityProof) => {
+  passwd.oldInvalid =
+    !proof && isPasswdInit.value === true && passwd.old.length === 0;
   passwd.newInvalid = passwd.new.length === 0;
   if (passwd.oldInvalid) {
     warn(t("profile.oldRequired"));
@@ -50,7 +62,12 @@ const onSubmitNewPassword = async () => {
   passwd.busy = true;
   const msg = info(t("profile.progress"));
   try {
-    await updateProfile({ oldPassword: passwd.old, newPassword: passwd.new });
+    await updateProfile({
+      newPassword: passwd.new,
+      ...(proof?.passkey
+        ? { passkey: proof.passkey }
+        : { oldPassword: passwd.old })
+    });
     passwd.old = "";
     passwd.new = "";
     isPasswdInit.value = true;
@@ -71,9 +88,13 @@ const onSubmitNewPassword = async () => {
       <div class="flex gap-4 items-center mb-5">
         <span class="avatar" aria-hidden="true">{{ initials }}</span>
         <div class="flex flex-col min-w-0">
-          <p class="font-semibold text-ink text-xl tracking-tight truncate">
-            {{ displayName }}
-          </p>
+          <Transition mode="out-in" name="swap">
+            <p
+              :key="displayName ?? ''"
+              class="font-semibold text-ink text-xl tracking-tight truncate">
+              {{ displayName }}
+            </p>
+          </Transition>
           <p
             class="font-semibold text-sm"
             :class="getRoleClass() ?? 'text-ink-muted'">
@@ -89,7 +110,11 @@ const onSubmitNewPassword = async () => {
         <div class="row">
           <dt>{{ t("profile.displayName") }}</dt>
           <dd>
-            <span class="truncate">{{ displayName }}</span>
+            <Transition mode="out-in" name="swap">
+              <span :key="displayName ?? ''" class="truncate">{{
+                displayName
+              }}</span>
+            </Transition>
             <Button
               icon="pi pi-pen-to-square"
               severity="secondary"
@@ -103,7 +128,19 @@ const onSubmitNewPassword = async () => {
         <div class="row">
           <dt>{{ t("profile.email") }}</dt>
           <dd>
-            <span class="truncate">{{ email }}</span>
+            <Transition mode="out-in" name="swap">
+              <span :key="email ?? ''" class="truncate">{{ email }}</span>
+            </Transition>
+            <Transition name="fade">
+              <StatusPill
+                v-if="isEmailConfirmed === false"
+                v-tooltip.top="t('profile.emailUnconfirmedHint')"
+                class="mr-auto shrink-0"
+                tabindex="0"
+                tone="warn"
+                :aria-label="`${t('users.emailUnconfirmed')}: ${t('profile.emailUnconfirmedHint')}`"
+                :label="t('users.emailUnconfirmed')" />
+            </Transition>
             <Button
               icon="pi pi-pen-to-square"
               severity="secondary"
@@ -127,7 +164,7 @@ const onSubmitNewPassword = async () => {
           : t('profile.passwordHint')
       "
       :title="t('profile.passwordTitle')">
-      <form class="flex flex-col gap-3" @submit.prevent="onSubmitNewPassword">
+      <form class="flex flex-col gap-3" @submit.prevent="onSubmitNewPassword()">
         <!-- Lets password managers pair the credentials with this account -->
         <input
           autocomplete="username"
@@ -138,22 +175,6 @@ const onSubmitNewPassword = async () => {
           :value="username ?? ''"
           aria-hidden="true"
           readonly />
-        <Field
-          v-if="isPasswdInit !== false"
-          for="profile-old-passwd"
-          required
-          :label="t('profile.oldPassword')">
-          <Password
-            v-model="passwd.old"
-            input-class="w-full"
-            input-id="profile-old-passwd"
-            :disabled="passwd.busy"
-            :feedback="false"
-            :input-props="{ autocomplete: 'current-password' }"
-            :invalid="passwd.oldInvalid"
-            @focus="passwd.oldInvalid = false"
-            toggle-mask />
-        </Field>
         <Field
           for="profile-new-passwd"
           required
@@ -168,7 +189,21 @@ const onSubmitNewPassword = async () => {
             @focus="passwd.newInvalid = false"
             toggle-mask />
         </Field>
-        <Button
+        <Collapse class="-mt-3" :open="isPasswdInit !== false || passkeyOnly">
+          <div class="pt-3">
+            <IdentityField
+              v-model="passwd.old"
+              input-id="profile-old-passwd"
+              :disabled="passwd.busy"
+              :invalid="passwd.oldInvalid"
+              :label="t('profile.oldPassword')"
+              :passkey-disabled="passwd.new.length === 0"
+              @focus="passwd.oldInvalid = false"
+              @passkey="onSubmitNewPassword" />
+          </div>
+        </Collapse>
+        <SwapButton
+          v-if="!passkeyOnly"
           class="self-end"
           icon="pi pi-check"
           type="submit"
@@ -177,8 +212,17 @@ const onSubmitNewPassword = async () => {
               ? t('profile.confirmInit')
               : t('profile.setPassword')
           "
-          :loading="passwd.busy"></Button>
+          :loading="passwd.busy" />
       </form>
+    </Island>
+
+    <!-- Passkeys -->
+    <Island
+      class="rise xl:col-span-2"
+      style="--i: 2"
+      :description="t('passkey.desc')"
+      :title="t('passkey.title')">
+      <PasskeyList />
     </Island>
   </div>
 

@@ -84,6 +84,19 @@ public class UserProfileDTO {
     )
     private Boolean isPasswordInitialized = true;
 
+    /**
+     * Whether the email address was set by a superadmin or a sign-in provider
+     */
+    @Schema(
+            name = "emailConfirmed",
+            description = "Whether the email address was set by a superadmin or a sign-in provider. "
+                    + "An address the user changed is not used to link an external account until a superadmin confirms it",
+            example = "true",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+            type = "boolean"
+    )
+    private Boolean emailConfirmed = true;
+
     public UserProfileDTO(String testUser, String testDisplayName, String mail, int role) {
         this.username = testUser;
         this.displayName = testDisplayName;
@@ -96,6 +109,7 @@ public class UserProfileDTO {
         this.displayName = user.getDisplayName();
         this.email = user.getEmail();
         this.role = user.getRole();
+        this.emailConfirmed = !Boolean.FALSE.equals(user.getEmailConfirmed());
         if ( user.getPassword() == null || user.getPassword().isEmpty() ) {
             this.isPasswordInitialized = false;
         }

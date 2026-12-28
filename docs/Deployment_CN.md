@@ -221,6 +221,33 @@ make install
 | `SPRING_RSA_PUBLIC_KEY`  | RSA 加密公钥（可选，未配置时由私钥推导） | `SPRING_RSA_PUBLIC_KEY="$(cat rsa.pub)"`                                    |
 | `AUTH_JWT_PRIVATE_KEY`   | JWT 签名私钥（可选，缺失时生成临时密钥） | `AUTH_JWT_PRIVATE_KEY="$(cat jwt.key)"`                                     |
 | `AUTH_JWT_PUBLIC_KEY`    | JWT 签名公钥（可选，未配置时由私钥推导） | `AUTH_JWT_PUBLIC_KEY="$(cat jwt.pub)"`                                      |
+| `SERVER_BASE_URL` | 用户在浏览器中访问的外部地址，必须是真实的公网地址 | `SERVER_BASE_URL=https://certvault.example.com` |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | `X-Forwarded-*` 信任策略：`native`（默认）、`framework`、`none` | `SERVER_FORWARD_HEADERS_STRATEGY=native` |
+| `BRANDING_NAME` | 网页中显示的平台名称（默认 `CertVault`） | `BRANDING_NAME=示例证书平台` |
+| `BRANDING_LOGO` | 平台 Logo：https 地址或 data URL（默认使用 CertVault 的 Logo） | `BRANDING_LOGO=https://example.com/logo.svg` |
+| `PKI_BASE_URL` | AIA 中 CA 颁发者链接的基础地址（默认取 `SERVER_BASE_URL`，留空则不写） | `PKI_BASE_URL=http://pki.example.com` |
+| `PKI_CRL_BASE_URL` | CRL 分发点基础地址（留空则不写 CDP） | `PKI_CRL_BASE_URL=http://pki.example.com` |
+| `PKI_CRL_VALIDITY` | 每份 CRL 的有效期（默认 `7d`） | `PKI_CRL_VALIDITY=7d` |
+| `PKI_PROFILE_IDENTIFIER` | Apple 描述文件标识前缀（默认取 `SERVER_BASE_URL` 主机名的反转） | `PKI_PROFILE_IDENTIFIER=cn.edu.gdut.nic.certvault` |
+| `PKI_POLICY_OIDS / PKI_CPS_URL` | SSL 证书的证书策略与 CPS 地址 | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
+| `AUTH_SESSION_RETENTION_DAYS` | 已结束的登录会话保留天数，0 为永久保留（默认 90） | `AUTH_SESSION_RETENTION_DAYS=180` |
+| `AUTH_PASSKEY_ENABLED` | 允许用户用通行密钥登录和确认敏感操作（默认 `true`） | `AUTH_PASSKEY_ENABLED=false` |
+| `AUTH_PASSKEY_RP_ID` | 通行密钥所属的域名。更改后，已有的通行密钥全部失效（默认 `SERVER_BASE_URL` 的域名） | `AUTH_PASSKEY_RP_ID=example.com` |
+| `AUTH_PASSKEY_RP_NAME` | 浏览器显示的名称（默认 `CertVault`） | `AUTH_PASSKEY_RP_NAME=CertVault` |
+| `AUTH_PASSKEY_ORIGINS` | 允许使用通行密钥的网站来源，逗号分隔（默认 `SERVER_BASE_URL`） | `AUTH_PASSKEY_ORIGINS=https://cv.example.com` |
+| `AUDIT_RETENTION_DAYS` | 审计日志保留天数，0 为永久保留（默认 180） | `AUDIT_RETENTION_DAYS=365` |
+| `AUDIT_STDOUT` | 同时以 JSON 行输出审计日志到标准输出（默认 true） | `AUDIT_STDOUT=false` |
+| `MCP_ENABLED` | 在 `/mcp` 为 AI 客户端提供 MCP 端点（默认 false，见 [MCP](MCP_CN.md)） | `MCP_ENABLED=true` |
+| `MCP_PROTOCOL` | `stateless`（默认）或 `modern` | `MCP_PROTOCOL=stateless` |
+| `MCP_RATE_LIMIT_PER_MINUTE / MCP_ISSUE_RATE_LIMIT_PER_MINUTE` | 每个令牌每分钟的 MCP 请求数 / 签发证书数（默认 60 / 10） | `MCP_RATE_LIMIT_PER_MINUTE=120` |
+| `MCP_PRIVKEY_LINK_TTL` | 一次性私钥链接的有效期（默认 `10m`） | `MCP_PRIVKEY_LINK_TTL=15m` |
+| `MCP_REQUEST_STATE_SECRET` | 仅 `modern`：至少 32 字节，各副本必须相同 | `MCP_REQUEST_STATE_SECRET="$(openssl rand -hex 32)"` |
+| `OAUTH_SERVER_ENABLED` | 在 `/oauth/*` 提供 OAuth 2.1 授权服务器；`SERVER_BASE_URL` 必须是不带路径的 https 地址（默认 `false`） | `OAUTH_SERVER_ENABLED=true` |
+| `OAUTH_ACCESS_TOKEN_TTL` | 访问令牌的有效期（默认 `1h`） | `OAUTH_ACCESS_TOKEN_TTL=30m` |
+| `OAUTH_REFRESH_TOKEN_TTL` | 应用超过这段时间未使用，需要重新授权（默认 `30d`） | `OAUTH_REFRESH_TOKEN_TTL=7d` |
+| `OAUTH_CIMD_ENABLED` | 接受以 https 地址标识的客户端，由服务器读取其元数据（需要访问外网）（默认 `true`） | `OAUTH_CIMD_ENABLED=false` |
+| `OAUTH_CIMD_ALLOWED_HOSTS` | 允许读取元数据的主机，逗号分隔，子域名写作 `*.example.com`；为空则允许任何公网主机 | `OAUTH_CIMD_ALLOWED_HOSTS=claude.ai,*.example.com` |
+| `OAUTH_DCR_ENABLED` | 允许客户端自行注册（Dynamic Client Registration）（默认 `true`） | `OAUTH_DCR_ENABLED=false` |
 
 ## 验证部署
 

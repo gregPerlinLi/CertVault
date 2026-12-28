@@ -219,6 +219,33 @@ make install
 | `SPRING_RSA_PUBLIC_KEY`  | RSA encryption public key (optional, derived from the private key) | `SPRING_RSA_PUBLIC_KEY="$(cat rsa.pub)"`                          |
 | `AUTH_JWT_PRIVATE_KEY`   | JWT signing private key (optional, a temporary key is generated when missing) | `AUTH_JWT_PRIVATE_KEY="$(cat jwt.key)"`                |
 | `AUTH_JWT_PUBLIC_KEY`    | JWT signing public key (optional, derived from the private key) | `AUTH_JWT_PUBLIC_KEY="$(cat jwt.pub)"`                               |
+| `SERVER_BASE_URL` | External URL users open in the browser; must be the real public address | `SERVER_BASE_URL=https://certvault.example.com` |
+| `SERVER_FORWARD_HEADERS_STRATEGY` | Trust of `X-Forwarded-*`: `native` (default), `framework`, `none` | `SERVER_FORWARD_HEADERS_STRATEGY=native` |
+| `BRANDING_NAME` | Name of the installation in the web UI (default `CertVault`) | `BRANDING_NAME=Example PKI` |
+| `BRANDING_LOGO` | Its logo: an https address or a data URL (default: the CertVault logo) | `BRANDING_LOGO=https://example.com/logo.svg` |
+| `PKI_BASE_URL` | Base URL of the AIA CA Issuers link (default: `SERVER_BASE_URL`, empty omits it) | `PKI_BASE_URL=http://pki.example.com` |
+| `PKI_CRL_BASE_URL` | Base URL of the CRL Distribution Point (empty: no CDP) | `PKI_CRL_BASE_URL=http://pki.example.com` |
+| `PKI_CRL_VALIDITY` | Validity of each CRL (default `7d`) | `PKI_CRL_VALIDITY=7d` |
+| `PKI_PROFILE_IDENTIFIER` | Reverse-DNS prefix of Apple configuration profiles (default: reversed host of `SERVER_BASE_URL`) | `PKI_PROFILE_IDENTIFIER=cn.edu.gdut.nic.certvault` |
+| `PKI_POLICY_OIDS / PKI_CPS_URL` | Certificate policies and CPS URL of SSL certificates | `PKI_POLICY_OIDS=2.23.140.1.2.2` |
+| `AUTH_SESSION_RETENTION_DAYS` | Days to keep records of ended login sessions, 0 keeps them forever (default 90) | `AUTH_SESSION_RETENTION_DAYS=180` |
+| `AUTH_PASSKEY_ENABLED` | Let users sign in and confirm sensitive operations with passkeys (default `true`) | `AUTH_PASSKEY_ENABLED=false` |
+| `AUTH_PASSKEY_RP_ID` | Domain passkeys belong to. Changing it makes all existing passkeys unusable (default: host of `SERVER_BASE_URL`) | `AUTH_PASSKEY_RP_ID=example.com` |
+| `AUTH_PASSKEY_RP_NAME` | Name shown by the browser (default `CertVault`) | `AUTH_PASSKEY_RP_NAME=CertVault` |
+| `AUTH_PASSKEY_ORIGINS` | Comma separated web origins passkeys may be used on (default `SERVER_BASE_URL`) | `AUTH_PASSKEY_ORIGINS=https://cv.example.com` |
+| `AUDIT_RETENTION_DAYS` | Days to keep audit entries, 0 keeps them forever (default 180) | `AUDIT_RETENTION_DAYS=365` |
+| `AUDIT_STDOUT` | Print audit entries to stdout as JSON lines (default true) | `AUDIT_STDOUT=false` |
+| `MCP_ENABLED` | Serve the MCP endpoint `/mcp` for AI clients (default false, see [MCP](MCP.md)) | `MCP_ENABLED=true` |
+| `MCP_PROTOCOL` | `stateless` (default) or `modern` | `MCP_PROTOCOL=stateless` |
+| `MCP_RATE_LIMIT_PER_MINUTE / MCP_ISSUE_RATE_LIMIT_PER_MINUTE` | MCP requests / certificates issued per token and minute (default 60 / 10) | `MCP_RATE_LIMIT_PER_MINUTE=120` |
+| `MCP_PRIVKEY_LINK_TTL` | Lifetime of one-time private key links (default `10m`) | `MCP_PRIVKEY_LINK_TTL=15m` |
+| `MCP_REQUEST_STATE_SECRET` | `modern` only: at least 32 bytes, the same on every replica | `MCP_REQUEST_STATE_SECRET="$(openssl rand -hex 32)"` |
+| `OAUTH_SERVER_ENABLED` | Serve the OAuth 2.1 authorization server at `/oauth/*`; needs an https `SERVER_BASE_URL` without a path (default `false`) | `OAUTH_SERVER_ENABLED=true` |
+| `OAUTH_ACCESS_TOKEN_TTL` | Lifetime of access tokens (default `1h`) | `OAUTH_ACCESS_TOKEN_TTL=30m` |
+| `OAUTH_REFRESH_TOKEN_TTL` | An application unused for this long has to be authorized again (default `30d`) | `OAUTH_REFRESH_TOKEN_TTL=7d` |
+| `OAUTH_CIMD_ENABLED` | Accept clients identified by an https URL, which the server fetches (needs outbound access) (default `true`) | `OAUTH_CIMD_ENABLED=false` |
+| `OAUTH_CIMD_ALLOWED_HOSTS` | Comma separated hosts these documents may come from, `*.example.com` for subdomains; empty for any public host | `OAUTH_CIMD_ALLOWED_HOSTS=claude.ai,*.example.com` |
+| `OAUTH_DCR_ENABLED` | Let clients register themselves (Dynamic Client Registration) (default `true`) | `OAUTH_DCR_ENABLED=false` |
 
 ## Verification
 

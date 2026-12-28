@@ -38,8 +38,31 @@ These guidelines help maintain project quality and ensure contributions align wi
 - Maintain code style consistency (see `pom.xml` for Java conventions)
 - Ensure cross-platform compatibility (JVM 17+, Linux/macOS/Windows)
 - Document new features in `README.md` or `docs/`
+- Add an entry to `CHANGELOG.md` and `CHANGELOG_CN.md` under the new version, with an **Upgrading** note when something needs attention
+- Update the wiki with every change users or operators notice, see below
 
 ---
+
+### Database changes
+
+The schema is managed by Flyway (`server/src/main/resources/db/migration/`).
+
+- Never edit a migration that has been released; Flyway refuses to start when an applied script changes.
+  Add a new one instead: `V<next>__short_description.sql`.
+- Add the same version to all three folders: `mysql`, `postgresql` and `h2` (tests). Keep them equivalent.
+- Prefer additive, backwards-compatible changes (new tables, nullable or defaulted columns), so a rolling
+  update with replicas on the old and new version keeps working.
+
+### Wiki
+
+The [wiki](https://github.com/gregPerlinLi/CertVault/wiki) is the user documentation, in English (`Page.md`) and Chinese (`Page-CN.md`). The wikis on GitHub and GitLab have the same content.
+
+A change in behaviour is only finished when the wiki describes it:
+
+- Update both languages, retake the screenshots that changed (dark theme, demo data only, `images/<name>.<zh|en>.png`), and push to both wikis.
+- New settings go into `System-Settings` and `Configuration`, new error messages into `Troubleshooting`.
+- Raise the version on `Home` and in the deployment pages once the image and the chart are published. Add changes that matter when upgrading to `Backup-and-Upgrade`.
+- Never include production data, internal host names or secrets.
 
 ## Your First Contribution
 

@@ -44,14 +44,47 @@ The following table lists the configurable parameters of the CertVault chart and
 | `springBoot.logging.level`                  | Logging levels for different packages                                 | See `values.yaml`          |
 | `springBoot.javaOpts`                       | JVM options                                                           | See `values.yaml`          |
 | `service.ports.business`                    | Business port for the application                                     | `1888`                     |
-| `server.baseUrl`                            | The base URL of the server                                            | `http://127.0.0.1:1888`    |
+| `server.baseUrl` | External URL users open in the browser (OIDC callbacks, default AIA base); must be the real public address | `http://127.0.0.1:1888` |
+| `server.forwardHeadersStrategy` | Trust of `X-Forwarded-*`: `native` (internal proxies), `framework` (anyone), `none` | `native` |
+| `branding.name` | Name of the installation in the web UI | `CertVault` |
+| `branding.logo` | Its logo: an https address or a data URL; `""` shows the CertVault logo | `""` |
+| `pki.baseUrl` | Base URL of the CA Issuers link (AIA); `null` uses `server.baseUrl`, `""` omits AIA | `null` |
+| `pki.policyOids` | Certificate policy OIDs of SSL certificates, comma separated | `2.23.140.1.2.2` |
+| `pki.cpsUrl` | CPS URL added as a policy qualifier | `""` |
+| `pki.crlBaseUrl` | Base URL of the CRL Distribution Point; `""` writes no CDP (CRLs are still published) | `""` |
+| `pki.crlValidity` | Validity of each published CRL | `7d` |
+| `pki.profileIdentifier` | Reverse-DNS prefix of Apple configuration profiles; `""` uses the reversed host of `server.baseUrl` | `""` |
+| `audit.retentionDays` | Days to keep audit entries, `0` keeps them forever | `180` |
+| `audit.stdout` | Also print audit entries to stdout as JSON lines | `true` |
+| `mcp.enabled` | Serve the MCP endpoint (`/mcp`) for AI clients | `false` |
+| `mcp.protocol` | `stateless` (MCP 2025 revisions) or `modern` (2026-07-28 revision) | `stateless` |
+| `mcp.rateLimitPerMinute` | MCP requests per API token and minute on each replica (`0`: unlimited) | `60` |
+| `mcp.issueRateLimitPerMinute` | Certificates issued or renewed through MCP per token and minute on each replica | `10` |
+| `mcp.privkeyLinkTtl` | Lifetime of one-time private key download links | `10m` |
+| `mcp.requestStateSecret` | Modern protocol only: at least 32 bytes, the same on every replica; stored in the Secret | `""` |
+| `oauthServer.enabled` | OAuth sign-in for AI clients and the CLI; needs an https `server.baseUrl` | `false` |
+| `oauthServer.accessTokenTtl` | Lifetime of access tokens | `1h` |
+| `oauthServer.refreshTokenTtl` | An application unused for this long has to be authorized again | `30d` |
+| `oauthServer.cimd.enabled` | Accept clients identified by an https URL, which the server fetches (outbound access) | `true` |
+| `oauthServer.cimd.allowedHosts` | Hosts these documents may be fetched from; `[]` for any public host | `[]` |
+| `oauthServer.dcr.enabled` | Let clients register themselves; needed when the server has no outbound access | `true` |
+| `management.endpointsInclude` | Actuator endpoints exposed on the management port | `health,info,prometheus` |
+| `management.healthShowDetails` | Health details visibility (`never`, `when-authorized`, `always`) | `when-authorized` |
 | `oidc.enabled`                              | Enable OIDC authentication                                            | `false`                    |
 | `oidc.providers`                            | OIDC providers configuration                                          | See `values.yaml`          |
 | `geoip.type`                                | How to get GeoIP data (ip-api.com or mmdb)                            | `ip-api.com`               |
 | `geoip.mmdb`                                | GeoIP database file configuration                                     | See `values.yaml`          |
 | `init.superadmin`                           | Superadmin account configuration                                      | See `values.yaml`          |
 | `encrypt.rsa.key`                           | RSA encryption configuration                                          | See `values.yaml`          |
-| `auth.jwt`                                  | Access token signing key and lifetime                                 | See `values.yaml`          |
+| `auth.jwt` | Access token signing key, lifetime and issuer | See `values.yaml` |
+| `auth.refreshToken` | Refresh token lifetime and cookie (`cookieSecure`, `cookieName`, `cookieSameSite`) | See `values.yaml` |
+| `auth.session.retentionDays` | Days to keep records of ended login sessions, `0` keeps them forever | `90` |
+| `auth.passkey.enabled` | Sign in and confirm sensitive operations with passkeys (WebAuthn); needs an https `server.baseUrl` with a host name | `true` |
+| `auth.passkey.rpId` | Domain passkeys belong to, empty for the host of `server.baseUrl`. Changing it makes existing passkeys unusable | `""` |
+| `auth.passkey.rpName` | Name shown by the browser | `CertVault` |
+| `auth.passkey.origins` | Comma separated web origins passkeys may be used on, empty for `server.baseUrl` | `""` |
+| `auth.cors.allowedOrigins` | Comma separated allowed CORS origins, empty disables CORS | `""` |
+| `auth.oauthSuccessRedirect` | Where the browser goes after a successful OIDC login | `/` |
 | `apiDocs.enabled`                           | Enable Swagger UI                                                     | `true`                     |
 | `service.ports.management`                  | Management port for the application                                   | `1999`                     |
 | `serviceMonitor.enabled`                    | Enable Prometheus service monitor                                     | `true`                     |
@@ -98,6 +131,24 @@ The following table lists the configurable parameters of the CertVault chart and
 ### OIDC providers
 
 Only providers with `enabled: true` are rendered; removing or disabling a provider removes it on the next `helm upgrade`. The OIDC configuration and all passwords/keys are stored in a Secret, and the Deployment carries a checksum of it, so pods restart automatically whenever they change.
+
+### PKI links and revocation
+
+`pki.baseUrl` (AIA) and `pki.crlBaseUrl` (CRL Distribution Point) are written into every issued certificate and stay there until it expires. Use a stable host name served over plain **http**, without a redirect to https: clients download CA certificates and CRLs before they can trust any TLS certificate. Both paths are public (`/pki/ca/{uuid}.crt`, `/pki/crl/{uuid}.crl`), so you can route only `/pki/` of a dedicated host to the service, e.g. with a second ingress rule without TLS redirection.
+
+The health indicator `/actuator/health/crl` on the management port reports DOWN when a CRL expires within 24 hours.
+
+### OAuth sign-in for AI clients and the CLI
+
+`oauthServer.enabled: true` lets AI clients (with `mcp.enabled`) and the CertVault CLI sign in through the browser. `server.baseUrl` must be the public **https** address without a path, otherwise the pod does not start. The default ingress path `/` is enough; if you route single paths, add `/mcp`, `/oauth`, `/device` and `/.well-known`. When the pods cannot reach the clients' websites directly (e.g. `claude.ai`, `chatgpt.com`; proxy variables are not used), set `oauthServer.cimd.enabled: false` and keep `oauthServer.dcr.enabled: true`.
+
+### Several replicas
+
+`replicaCount` above 1 is supported without extra components: sessions are stateless (JWT plus refresh tokens in the database), the OIDC login state travels in an encrypted cookie, and scheduled jobs (CRL refresh, audit retention, serial backfill) take a database lock so only one replica runs each. Flyway migrations also run under a database lock. Requirements:
+
+- every replica must use the same JWT key: leave it to the chart (`<fullname>-keys`) or set `auth.jwt.privateKey`; never rely on the temporary key
+- `server.baseUrl` must be the real external URL, the same for all replicas
+- behind an ingress keep `server.forwardHeadersStrategy: native` so client addresses in audit logs and login records are correct
 
 ### Encryption and JWT keys
 

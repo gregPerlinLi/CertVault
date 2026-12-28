@@ -9,7 +9,9 @@ defineProps<{
 <template>
   <span class="pill" :data-tone="tone">
     <span v-if="dot" class="dot" aria-hidden="true"></span>
-    {{ label }}
+    <Transition mode="out-in" name="swap">
+      <span :key="label">{{ label }}</span>
+    </Transition>
   </span>
 </template>
 
@@ -24,6 +26,10 @@ defineProps<{
   font-weight: 600;
   line-height: 1.25rem;
   white-space: nowrap;
+  /* Tone changes (e.g. valid → revoked) blend instead of flashing */
+  transition:
+    color var(--dur) var(--ease-out),
+    background-color var(--dur) var(--ease-out);
 }
 .dot {
   width: 0.4rem;

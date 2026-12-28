@@ -1,153 +1,113 @@
 <script setup lang="ts">
-import type { CaInfoDTO, UserProfileDTO } from "@api/types";
-import { getAllCaBindedUsrs, unbindCaFromUsrs } from "@api/admin/cert/binding";
-import { useConfirm } from "primevue/useconfirm";
+// Who may issue from which CA: the CAs on one side, the users of the chosen one on the other. Below lg only one
+// side shows at a time. The chosen CA is in the address, so reloading and the back button keep it.
+import type { CaInfoDTO } from "@api/types";
+import { getAllCaInfo } from "@api/admin/cert/ca";
+
+const PATH = "/dashboard/binding";
 
 /* Services */
-const confirm = useConfirm();
+const route = useRoute();
+const router = useRouter();
 const { t } = useI18n();
-const { success, info, error, remove } = useNotify();
+const { error } = useNotify();
+const isWide = useMediaQuery("(min-width: 1024px)");
 
-/* Reactives */
-const refUsrTable = useTemplateRef("usr-table");
-const busyUnbind = ref(false);
-const caSelection = ref<CaInfoDTO | null>(null);
+/* Reactive */
+const ca = ref<CaInfoDTO | null>(null);
+const cas = ref<CaInfoDTO[]>([]);
+const info = ref(false);
 
-const usrTable = reactive({
-  search: "",
-  selection: [] as UserProfileDTO[],
-  loading: false
-});
-const dialog = reactive({
-  bind: false,
-  info: false
-});
+/* Computed */
+const chosen = computed(() =>
+  typeof route.query.ca === "string" ? route.query.ca : undefined
+);
 
 /* Actions */
-const tryUnbind = () =>
-  confirm.require({
-    header: t("binding.unbindHeader"),
-    message: t("binding.unbindMessage", { n: usrTable.selection.length }),
-    icon: "pi pi-link",
-    modal: true,
-    acceptProps: { severity: "danger", label: t("binding.unbind") },
-    rejectProps: { severity: "secondary", variant: "outlined" },
-    accept: async () => {
-      busyUnbind.value = true;
-      const msg = info(t("binding.unbindProgress"));
-
-      try {
-        await unbindCaFromUsrs({
-          caUuid: caSelection.value!.uuid,
-          usernames: usrTable.selection.map(({ username }) => username)
-        });
-
-        usrTable.selection = [];
-        refUsrTable.value?.refresh();
-        success(t("binding.unbindDone"));
-      } catch (err: unknown) {
-        error((err as Error).message, t("binding.unbindFailed"));
-      }
-
-      remove(msg);
-      busyUnbind.value = false;
-    }
-  });
+const pick = (c: CaInfoDTO) => {
+  if (c.uuid === chosen.value) {
+    return;
+  }
+  ca.value = c;
+  const to = { path: PATH, query: { ca: c.uuid } };
+  if (isWide.value) {
+    router.replace(to);
+  } else {
+    router.push(to);
+  }
+};
+const back = () => router.replace(PATH);
+/** Beside the list there is always room for one */
+const pickFirst = () => {
+  if (isWide.value && !chosen.value && cas.value[0]) {
+    pick(cas.value[0]);
+  }
+};
+const onLoaded = (list: CaInfoDTO[]) => {
+  cas.value = list;
+  pickFirst();
+};
 
 /* Watches */
-watch(caSelection, async () => {
-  usrTable.search = "";
-  await nextTick();
-  refUsrTable.value?.refresh();
-});
+watch(isWide, pickFirst);
+watch(
+  chosen,
+  async (uuid) => {
+    if (route.path !== PATH || uuid === ca.value?.uuid) {
+      return;
+    }
+    ca.value = cas.value.find((c) => c.uuid === uuid) ?? null;
+    if (!uuid || ca.value) {
+      return;
+    }
+    try {
+      const page = await getAllCaInfo({ page: 1, limit: 1, keyword: uuid });
+      if (chosen.value !== uuid) {
+        return;
+      }
+      ca.value = page.list?.find((c) => c.uuid === uuid) ?? null;
+      if (!ca.value) {
+        await back();
+        pickFirst();
+      }
+    } catch (err: unknown) {
+      error((err as Error).message, t("selectCa.failed"));
+    }
+  },
+  { immediate: true }
+);
 </script>
 
 <template>
-  <div class="flex flex-col gap-4">
-    <!-- CA picker -->
-    <section
-      class="flex flex-col gap-4 glass p-5 rise lg:flex-row lg:items-end">
-      <Field
-        class="grow"
-        :hint="t('binding.pickHint')"
-        :label="t('binding.caLabel')">
-        <SelectCa
-          v-model:selection="caSelection"
-          option-label="comment"
-          variant="binding"
-          :visible="true" />
-      </Field>
-      <Button
-        class="self-start lg:mb-6 lg:self-end"
-        icon="pi pi-info-circle"
-        severity="secondary"
-        variant="outlined"
-        :disabled="caSelection === null"
-        :label="t('binding.caInfo')"
-        @click="dialog.info = true"></Button>
-    </section>
-
-    <!-- Bound users -->
-    <Transition name="fade" mode="out-in">
+  <div
+    class="gap-4 grid grid-cols-[minmax(0,1fr)] items-start lg:grid-cols-[minmax(16rem,20rem)_minmax(0,1fr)]">
+    <BindingCaList
+      v-show="isWide || !chosen"
+      class="rise"
+      :selected="chosen"
+      @loaded="onLoaded"
+      @pick="pick" />
+    <Transition mode="out-in" name="fade">
+      <BindingUsers
+        v-if="ca && chosen"
+        :key="ca.uuid"
+        :ca="ca"
+        @back="back"
+        @info="info = true" />
       <section
-        v-if="caSelection === null"
+        v-else-if="isWide && !chosen"
         class="flex flex-col gap-3 glass items-center px-6 py-20 text-center">
         <span
           class="bg-accent-soft grid h-12 place-items-center rounded-2xl text-accent w-12">
-          <i class="pi pi-link text-lg"></i>
+          <i class="pi pi-link text-lg" aria-hidden="true"></i>
         </span>
-        <p class="font-semibold text-ink">{{ t("binding.pick") }}</p>
-      </section>
-      <section v-else v-auto-height class="glass overflow-hidden">
-        <UsrTbl
-          v-model:search="usrTable.search"
-          v-model:selection="usrTable.selection"
-          v-model:loading="usrTable.loading"
-          ref="usr-table"
-          :refresh-fn="
-            (params) =>
-              getAllCaBindedUsrs({ uuid: caSelection!.uuid, ...params })
-          "
-          selectable>
-          <template #actions>
-            <Button
-              v-tooltip.bottom="t('common.refresh')"
-              icon="pi pi-refresh"
-              severity="secondary"
-              size="small"
-              variant="text"
-              rounded
-              :aria-label="t('common.refresh')"
-              :loading="usrTable.loading"
-              @click="refUsrTable?.refresh()"></Button>
-            <Button
-              icon="pi pi-times"
-              severity="danger"
-              size="small"
-              variant="text"
-              :disabled="usrTable.loading || usrTable.selection.length === 0"
-              :label="t('binding.unbind')"
-              :loading="busyUnbind"
-              @click="tryUnbind"></Button>
-            <Button
-              icon="pi pi-link"
-              size="small"
-              :disabled="usrTable.loading"
-              :label="t('binding.bind')"
-              @click="dialog.bind = true"></Button>
-          </template>
-        </UsrTbl>
+        <p class="text-ink-muted text-sm">{{ t("binding.pick") }}</p>
       </section>
     </Transition>
   </div>
 
-  <!-- Dialogs -->
-  <BindUsrsDlg
-    v-model:visible="dialog.bind"
-    :ca="caSelection"
-    @success="refUsrTable?.refresh()" />
   <DispCertInfoDlg
-    v-model:visible="dialog.info"
+    v-model:visible="info"
     variant="ca"
-    :data="caSelection ?? undefined" />
+    :data="ca ?? undefined" />
 </template>

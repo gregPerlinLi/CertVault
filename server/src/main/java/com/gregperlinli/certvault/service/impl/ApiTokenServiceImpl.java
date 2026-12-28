@@ -1,5 +1,12 @@
 package com.gregperlinli.certvault.service.impl;
 
+import com.gregperlinli.certvault.domain.dto.RotateApiTokenDTO;
+import com.gregperlinli.certvault.domain.dto.UpdateApiTokenDTO;
+import java.time.Duration;
+import java.time.OffsetDateTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
+import java.time.temporal.ChronoUnit;
 import com.baomidou.mybatisplus.core.conditions.query.QueryWrapper;
 import com.baomidou.mybatisplus.core.conditions.update.UpdateWrapper;
 import com.baomidou.mybatisplus.extension.plugins.pagination.Page;
@@ -18,6 +25,8 @@ import com.gregperlinli.certvault.mapper.ApiTokenMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
 import com.gregperlinli.certvault.security.CertVaultAuthenticationToken;
 import com.gregperlinli.certvault.security.CertVaultPrincipal;
+import com.gregperlinli.certvault.security.TokenPermission;
+import com.gregperlinli.certvault.security.TokenPermission;
 import com.gregperlinli.certvault.security.TokenScope;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import com.gregperlinli.certvault.utils.AuthUtils;
@@ -53,48 +62,204 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
     @Override
     public CreatedApiTokenDTO createToken(String username, CreateApiTokenDTO dto) {
         User user = getActiveUser(username);
-        if ( dto == null || dto.getName() == null || dto.getName().isBlank() || dto.getName().length() > 100 ) {
-            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The token name must be 1-100 characters.");
+        if ( dto == null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The request is empty.");
         }
-        if ( dto.getScopes() == null || dto.getScopes().isEmpty() ) {
-            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "At least one scope is required.");
-        }
-        for ( String scope : dto.getScopes() ) {
-            if ( !TokenScope.isValid(scope) ) {
-                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Unknown scope: " + scope);
-            }
-        }
-        if ( dto.getScopes().contains(TokenScope.ADMIN.getValue())
-                && user.getRole() < AccountTypeConstant.ADMIN.getAccountType() ) {
-            throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The admin scope requires an admin account.");
-        }
-        Integer days = dto.getExpiresInDays();
-        if ( days != null && (days < 0 || days > MAX_EXPIRES_IN_DAYS) ) {
-            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "expiresInDays must be between 0 and " + MAX_EXPIRES_IN_DAYS + ".");
-        }
+        String name = validName(dto.getName());
+        Set<String> scopes = validScopes(user, dto.getScopes());
+        Set<String> permissions = validPermissions(user, scopes, dto.getPermissions());
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiresAt = expiry(now, dto.getExpiresAt(), dto.getExpiresInDays());
         long active = this.count(new QueryWrapper<ApiToken>().eq("uid", user.getId()).eq("revoked", false));
         if ( active >= MAX_TOKENS_PER_USER ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Too many API tokens, revoke unused tokens first.");
         }
 
-        String raw = TOKEN_PREFIX + AuthUtils.randomToken(32);
-        LocalDateTime now = LocalDateTime.now();
+        String raw = newRawToken();
         ApiToken token = new ApiToken();
         token.setUuid(UUID.randomUUID().toString());
         token.setUid(user.getId());
-        token.setName(dto.getName().trim());
-        token.setTokenPrefix(raw.substring(0, TOKEN_PREFIX.length() + 4));
+        token.setName(name);
+        token.setTokenPrefix(prefixOf(raw));
         token.setTokenHash(AuthUtils.sha256(raw));
-        token.setScopes(Arrays.stream(TokenScope.values())
-                .map(TokenScope::getValue)
-                .filter(dto.getScopes()::contains)
-                .collect(Collectors.joining(",")));
-        token.setExpiresAt(days == null || days == 0 ? null : now.plusDays(days));
+        token.setScopes(joinScopes(scopes));
+        token.setPermissions(TokenPermission.join(permissions));
+        token.setExpiresAt(expiresAt);
         token.setCreatedAt(now);
         token.setRevoked(false);
         this.save(token);
         log.info("User [{}] created API token: {} ({})", username, token.getName(), token.getUuid());
         return new CreatedApiTokenDTO(raw, new ApiTokenDTO(token, user.getUsername()));
+    }
+
+    @Override
+    public ApiTokenDTO updateToken(String username, String uuid, UpdateApiTokenDTO dto) {
+        User user = getActiveUser(username);
+        ApiToken token = ownedLiveToken(user, uuid);
+        if ( dto == null ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The request is empty.");
+        }
+        UpdateWrapper<ApiToken> update = new UpdateWrapper<ApiToken>().eq("id", token.getId()).eq("revoked", false);
+        if ( dto.getName() != null ) {
+            token.setName(validName(dto.getName()));
+            update.set("name", token.getName());
+        }
+        if ( dto.getScopes() != null ) {
+            Set<String> scopes = validScopes(user, dto.getScopes());
+            Set<String> permissions = validPermissions(user, scopes, dto.getPermissions());
+            token.setScopes(joinScopes(scopes));
+            token.setPermissions(TokenPermission.join(permissions));
+            update.set("scopes", token.getScopes()).set("permissions", token.getPermissions());
+        } else if ( dto.getPermissions() != null ) {
+            Set<String> permissions = validPermissions(user, TokenScope.parse(token.getScopes()), dto.getPermissions());
+            token.setPermissions(TokenPermission.join(permissions));
+            update.set("permissions", token.getPermissions());
+        }
+        if ( dto.getExpiresAt() != null || dto.getExpiresInDays() != null ) {
+            token.setExpiresAt(expiry(LocalDateTime.now(), dto.getExpiresAt(), dto.getExpiresInDays()));
+            update.set("expires_at", token.getExpiresAt());
+        }
+        if ( !this.update(update) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The API token does not exist.");
+        }
+        log.info("User [{}] updated API token: {} ({})", username, token.getName(), token.getUuid());
+        return new ApiTokenDTO(token, user.getUsername());
+    }
+
+    @Override
+    public CreatedApiTokenDTO rotateToken(String username, String uuid, RotateApiTokenDTO dto) {
+        User user = getActiveUser(username);
+        ApiToken token = ownedLiveToken(user, uuid);
+        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime expiresAt;
+        if ( dto != null && (dto.getExpiresAt() != null || dto.getExpiresInDays() != null) ) {
+            expiresAt = expiry(now, dto.getExpiresAt(), dto.getExpiresInDays());
+        } else if ( token.getExpiresAt() == null ) {
+            expiresAt = null;
+        } else {
+            // The same lifetime as before, counted from now
+            LocalDateTime start = token.getRotatedAt() != null ? token.getRotatedAt() : token.getCreatedAt();
+            Duration lifetime = Duration.between(start, token.getExpiresAt());
+            if ( lifetime.isNegative() || lifetime.isZero() ) {
+                lifetime = Duration.ofDays(1);
+            }
+            expiresAt = now.plus(lifetime).truncatedTo(ChronoUnit.SECONDS);
+        }
+        String raw = newRawToken();
+        boolean updated = this.update(new UpdateWrapper<ApiToken>()
+                .eq("id", token.getId()).eq("revoked", false).eq("token_hash", token.getTokenHash())
+                .set("token_hash", AuthUtils.sha256(raw))
+                .set("token_prefix", prefixOf(raw))
+                .set("expires_at", expiresAt)
+                .set("rotated_at", now)
+                .set("last_used_at", null));
+        if ( !updated ) {
+            // Revoked or rotated concurrently
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The API token does not exist.");
+        }
+        token.setTokenHash(AuthUtils.sha256(raw));
+        token.setTokenPrefix(prefixOf(raw));
+        token.setExpiresAt(expiresAt);
+        token.setRotatedAt(now);
+        token.setLastUsedAt(null);
+        log.info("User [{}] rotated API token: {} ({})", username, token.getName(), token.getUuid());
+        return new CreatedApiTokenDTO(raw, new ApiTokenDTO(token, user.getUsername()));
+    }
+
+    /** A token of the user that is not revoked (expired tokens may still be edited and rotated) */
+    private ApiToken ownedLiveToken(User user, String uuid) {
+        ApiToken token = this.getOne(new QueryWrapper<ApiToken>().eq("uuid", uuid));
+        if ( token == null || !Objects.equals(token.getUid(), user.getId()) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The API token does not exist.");
+        }
+        if ( Boolean.TRUE.equals(token.getRevoked()) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The API token is revoked.");
+        }
+        return token;
+    }
+
+    private static String validName(String name) {
+        if ( name == null || name.isBlank() || name.trim().length() > 100 ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The token name must be 1-100 characters.");
+        }
+        return name.trim();
+    }
+
+    private static Set<String> validScopes(User user, Set<String> scopes) {
+        if ( scopes == null || scopes.isEmpty() ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "At least one scope is required.");
+        }
+        for ( String scope : scopes ) {
+            if ( !TokenScope.isValid(scope) ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Unknown scope: " + scope);
+            }
+        }
+        if ( scopes.contains(TokenScope.ADMIN.getValue())
+                && user.getRole() < AccountTypeConstant.ADMIN.getAccountType() ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The admin scope requires an admin account.");
+        }
+        return scopes;
+    }
+
+    private static Set<String> validPermissions(User user, Set<String> scopes, Set<String> requested) {
+        Set<String> permissions = requested == null ? Set.of() : requested;
+        for ( String value : permissions ) {
+            TokenPermission permission = TokenPermission.of(value);
+            if ( permission == null ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Unknown permission: " + value);
+            }
+            if ( !scopes.contains(permission.scope().getValue()) ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                        "The " + value + " permission requires the " + permission.scope().getValue() + " scope.");
+            }
+            if ( user.getRole() < permission.minRole().getAccountType() ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
+                        "Your account cannot grant the " + value + " permission.");
+            }
+        }
+        return permissions;
+    }
+
+    /**
+     * The expiry from an exact time or a number of days; null means never
+     */
+    static LocalDateTime expiry(LocalDateTime now, String expiresAt, Integer days) {
+        if ( expiresAt != null && !expiresAt.isBlank() ) {
+            LocalDateTime at;
+            try {
+                String v = expiresAt.trim();
+                at = v.endsWith("Z") || v.matches(".*[+-]\\d\\d:\\d\\d$")
+                        ? OffsetDateTime.parse(v).atZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime()
+                        : LocalDateTime.parse(v);
+            } catch ( DateTimeParseException e ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Invalid expiresAt.");
+            }
+            if ( !at.isAfter(now) ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "expiresAt must be in the future.");
+            }
+            if ( at.isAfter(now.plusDays(MAX_EXPIRES_IN_DAYS)) ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                        "expiresAt must be within " + MAX_EXPIRES_IN_DAYS + " days.");
+            }
+            return at.truncatedTo(ChronoUnit.SECONDS);
+        }
+        if ( days != null && (days < 0 || days > MAX_EXPIRES_IN_DAYS) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "expiresInDays must be between 0 and " + MAX_EXPIRES_IN_DAYS + ".");
+        }
+        return days == null || days == 0 ? null : now.plusDays(days).truncatedTo(ChronoUnit.SECONDS);
+    }
+
+    private static String newRawToken() {
+        return TOKEN_PREFIX + AuthUtils.randomToken(32);
+    }
+
+    private static String prefixOf(String raw) {
+        return raw.substring(0, TOKEN_PREFIX.length() + 4);
+    }
+
+    private static String joinScopes(Set<String> scopes) {
+        return Arrays.stream(TokenScope.values()).map(TokenScope::getValue).filter(scopes::contains)
+                .collect(Collectors.joining(","));
     }
 
     @Override
@@ -197,7 +362,8 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
             this.update(new UpdateWrapper<ApiToken>().eq("id", token.getId()).set("last_used_at", now));
         }
         CertVaultPrincipal principal = new CertVaultPrincipal(
-                user.getId(), user.getUsername(), effectiveRole, null, token.getUuid(), scopes
+                user.getId(), user.getUsername(), effectiveRole, null, token.getUuid(), scopes,
+                TokenPermission.parse(token.getPermissions())
         );
         return new CertVaultAuthenticationToken(principal, authorities);
     }

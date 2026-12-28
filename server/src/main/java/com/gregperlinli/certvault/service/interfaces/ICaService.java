@@ -87,20 +87,26 @@ public interface ICaService extends IService<Ca> {
      * @param uuid ca certificate uuid
      * @param owner owner of the ca certificate
      * @param needRootCa whether to include root ca
+     * @param anchor root the chain ends at, null for the default chain
      * @return ca certificate chain
      */
-    String getCaCertChain(String uuid, String owner, Boolean needRootCa);
+    String getCaCertChain(String uuid, String owner, Boolean needRootCa, String anchor) throws Exception;
+
+    /**
+     * Valid chains of a CA, one per root
+     */
+    java.util.List<com.gregperlinli.certvault.domain.dto.ChainDTO> getCaChains(String uuid, String owner) throws Exception;
 
     /**
      * Get ca private key
      *
      * @param uuid              ca certificate uuid
-     * @param confirmPassword   confirm password
+     * @param proof             password or passkey of the user
      * @param owner             owner of the ca private key
      * @return ca private key
      * @throws Exception decryption error
      */
-    String getCaPrivKey(String uuid, String confirmPassword, String owner) throws Exception;
+    String getCaPrivKey(String uuid, com.gregperlinli.certvault.security.IdentityProof proof, String owner) throws Exception;
 
     /**
      * Update ca comment
@@ -162,6 +168,14 @@ public interface ICaService extends IService<Ca> {
     Boolean deleteCa(String uuid, String owner);
 
     /**
+     * Revoke an intermediate CA: every version of it goes on its parent's CRL, and it can no longer issue.
+     * Allowed for the owner of the parent CA, the owner of the CA, and superadmins.
+     *
+     * @return serial numbers newly put on the CRL
+     */
+    java.util.List<String> revokeCa(String uuid, String owner, int reason, java.time.LocalDateTime invalidityDate);
+
+    /**
      * Count ca certificates
      *
      * @param owner owner of the ca certificates
@@ -178,4 +192,13 @@ public interface ICaService extends IService<Ca> {
      */
     Long countAllCa(Integer status);
 
+
+    /**
+     * Platform CAs for certificate chain analysis. Every CA is matched, but its UUID and comment are only
+     * disclosed when the user owns it, is bound to it while it is enabled, or is a superadmin.
+     *
+     * @param username current user
+     * @return lookup that loads the CAs on first use
+     */
+    com.gregperlinli.certvault.certificate.PlatformCaLookup platformCaLookup(String username);
 }

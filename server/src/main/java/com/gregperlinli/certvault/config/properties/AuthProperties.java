@@ -25,6 +25,10 @@ public class AuthProperties {
 
     private RefreshToken refreshToken = new RefreshToken();
 
+    private Session session = new Session();
+
+    private Passkey passkey = new Passkey();
+
     private Cors cors = new Cors();
 
     /**
@@ -82,6 +86,42 @@ public class AuthProperties {
          * still yields an access token; after it, reuse revokes the whole session
          */
         private Duration reuseGrace = Duration.ofSeconds(30);
+    }
+
+    @Data
+    public static class Session {
+        /**
+         * Days to keep records of ended sessions, counted from sign-in, 0 to keep forever
+         */
+        private int retentionDays = 90;
+
+        /**
+         * Cron expression of the cleanup of expired sessions
+         */
+        private String cleanupCron = "0 45 * * * *";
+    }
+
+    @Data
+    public static class Passkey {
+        /**
+         * Let users sign in and confirm sensitive operations with passkeys (WebAuthn)
+         */
+        private boolean enabled = true;
+
+        /**
+         * Domain passkeys belong to, default: the host of the first origin. Changing it makes all passkeys unusable.
+         */
+        private String rpId = "";
+
+        /**
+         * Name shown by the browser
+         */
+        private String rpName = "CertVault";
+
+        /**
+         * Web origins passkeys may be used on, default: SERVER_BASE_URL
+         */
+        private List<String> origins = new ArrayList<>();
     }
 
     @Data

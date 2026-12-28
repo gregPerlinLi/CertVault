@@ -98,7 +98,8 @@ public class AccessTokenService {
                 role == null ? null : role.intValue(),
                 jwt.getClaimAsString(CLAIM_SESSION),
                 null,
-                TokenScope.all()
+                TokenScope.all(),
+                java.util.Set.of()
         );
     }
 

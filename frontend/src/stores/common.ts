@@ -12,6 +12,10 @@ export const useCommonStore = createGlobalState(() => {
   /* Getters */
 
   /* Actions */
+  const loadOidcProviders = async () => {
+    oidcProviders.value =
+      (await getOidcProviders({ abort: { timeout: -1 } })) ?? [];
+  };
   const initialize = async (toast?: ToastServiceMethods) => {
     const { t } = useI18n();
 
@@ -20,12 +24,9 @@ export const useCommonStore = createGlobalState(() => {
       return;
     }
 
-    // Try to get OIDC providers
+    // Try to get OIDC providers, and the name and logo
     try {
-      const provider = await getOidcProviders({ abort: { timeout: -1 } });
-      if (Array.isArray(provider)) {
-        oidcProviders.value = provider;
-      }
+      await Promise.all([loadOidcProviders(), useBranding().load()]);
     } catch (err: unknown) {
       toast?.add({
         severity: "error",
@@ -57,6 +58,7 @@ export const useCommonStore = createGlobalState(() => {
     initialized,
     oidcProviders,
 
-    initialize
+    initialize,
+    loadOidcProviders
   };
 });

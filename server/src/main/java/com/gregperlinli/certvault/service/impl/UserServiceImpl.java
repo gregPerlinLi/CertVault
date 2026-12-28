@@ -12,6 +12,7 @@ import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.UserIdentityMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
 import com.gregperlinli.certvault.security.AuthSessionService;
+import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
 import com.gregperlinli.certvault.service.interfaces.IUserService;
 import com.gregperlinli.certvault.utils.*;
@@ -51,6 +52,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     @Lazy
     IApiTokenService apiTokenService;
 
+    @Resource
+    @Lazy
+    com.gregperlinli.certvault.oauth.OAuthGrantService oauthGrantService;
+
     /**
      * End the sessions of users whose role or status changed, so the change takes effect immediately
      */
@@ -59,9 +64,19 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             authSessionService.revokeUserSessions(u.getId());
             if ( revokeApiTokens ) {
                 apiTokenService.revokeUserTokens(u.getId());
+                oauthGrantService.revokeUser(u.getId());
+                passkeyService.removeAll(u.getId());
             }
         }
     }
+
+    @Resource
+    @Lazy
+    com.gregperlinli.certvault.security.PasskeyService passkeyService;
+
+    @Resource
+    @Lazy
+    com.gregperlinli.certvault.security.IdentityVerifier identityVerifier;
 
     private static final int BATCH_SIZE = 500;
 
@@ -126,7 +141,17 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             if ( !emailVerified ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The email address of the external account is not verified.");
             }
-            user = this.getOne(new QueryWrapper<User>().eq("email", email).eq("deleted", false), false);
+            List<User> matches = this.list(withEmail(List.of(email)));
+            if ( matches.size() > 1 ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
+                        "Several accounts use this email address. Ask a superadmin to correct them.");
+            }
+            user = matches.isEmpty() ? null : matches.getFirst();
+            // Whoever changed it may have entered somebody else's address
+            if ( user != null && Boolean.FALSE.equals(user.getEmailConfirmed()) ) {
+                throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
+                        "An account uses this email address, but it has not been confirmed. Ask a superadmin to confirm it.");
+            }
         }
         // 3. Create a new account
         if ( user == null ) {
@@ -137,6 +162,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             user = new User();
             user.setUsername(uniqueUsername(preferredUsername, email));
             user.setEmail(email);
+            user.setEmailConfirmed(true);
             user.setDisplayName(displayName == null || displayName.isBlank() ? user.getUsername() : displayName);
             user.setRole(AccountTypeConstant.USER.getAccountType());
             user.setCreatedAt(now);
@@ -152,6 +178,29 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         link.setCreatedAt(LocalDateTime.now());
         userIdentityMapper.insert(link);
         return user;
+    }
+
+    /** Accounts with one of these email addresses, whatever their case */
+    private static QueryWrapper<User> withEmail(Collection<String> emails) {
+        return new QueryWrapper<User>().eq("deleted", false)
+                .in("LOWER(email)", emails.stream().map(e -> e.toLowerCase(Locale.ROOT)).toList());
+    }
+
+    private static ParamValidateException emailTaken(String email) {
+        return new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                "The email address is already used by another account: " + email);
+    }
+
+    /**
+     * Refuse usernames of deleted accounts: their certificates, private keys and CAs still belong to them
+     */
+    private void checkNotDeleted(List<String> usernames) {
+        List<String> deleted = this.list(new QueryWrapper<User>().in("username", usernames).eq("deleted", true))
+                .stream().map(User::getUsername).toList();
+        if ( !deleted.isEmpty() ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                    "The following usernames belong to deleted accounts and cannot be used again: " + deleted);
+        }
     }
 
     private String uniqueUsername(String preferred, String email) {
@@ -186,7 +235,8 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     }
 
     @Override
-    public Boolean updateUserProfile(String username, UpdateUserProfileDTO updateUserProfileDTO, boolean isSuperadmin) {
+    public Boolean updateUserProfile(String username, UpdateUserProfileDTO updateUserProfileDTO, boolean isSuperadmin,
+                                     String currentSession) {
         QueryWrapper<User> queryWrapper = new QueryWrapper<>();
         queryWrapper.eq("username", username)
                 .eq("deleted", false);
@@ -195,7 +245,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user does not exist.");
         }
         if ( GenericUtils.ofNullable(updateUserProfileDTO.getOldPassword()) || GenericUtils.ofNullable(updateUserProfileDTO.getNewPassword()) ) {
-            if ( isSuperadmin || AuthUtils.matchesPassword(updateUserProfileDTO.getOldPassword(), user.getPassword()) || ( user.getPassword() == null || user.getPassword().isEmpty() ) ) {
+            IdentityProof proof = new IdentityProof(null, updateUserProfileDTO.getPasskey());
+            // An account that only has a passkey confirms its first password with it
+            boolean firstPassword = ( user.getPassword() == null || user.getPassword().isEmpty() )
+                    && ( passkeyService.rpId() == null || passkeyService.count(user.getId()) == 0 );
+            if ( !isSuperadmin && proof.usesPasskey() ) {
+                identityVerifier.verify(user, proof);
+                user.setPassword(AuthUtils.encryptPassword(updateUserProfileDTO.getNewPassword()));
+            } else if ( isSuperadmin || AuthUtils.matchesPassword(updateUserProfileDTO.getOldPassword(), user.getPassword()) || firstPassword ) {
                 user.setPassword(AuthUtils.encryptPassword(updateUserProfileDTO.getNewPassword()));
             } else {
                 throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The old password is incorrect.");
@@ -205,10 +262,32 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             user.setDisplayName(updateUserProfileDTO.getDisplayName());
         }
         if ( GenericUtils.ofNullable(updateUserProfileDTO.getEmail()) ) {
-            user.setEmail(updateUserProfileDTO.getEmail());
+            String email = updateUserProfileDTO.getEmail();
+            if ( !email.equalsIgnoreCase(user.getEmail()) ) {
+                if ( this.exists(withEmail(List.of(email)).ne("id", user.getId())) ) {
+                    throw emailTaken(email);
+                }
+                user.setEmailConfirmed(false);
+            }
+            if ( isSuperadmin ) {
+                user.setEmailConfirmed(true);
+            }
+            user.setEmail(email);
+        }
+        if ( isSuperadmin && Boolean.TRUE.equals(updateUserProfileDTO.getRemovePasskeys()) ) {
+            passkeyService.removeAll(user.getId());
         }
         user.setModifiedAt(LocalDateTime.now());
-        return this.updateById(user);
+        boolean ok = this.updateById(user);
+        if ( ok && GenericUtils.ofNullable(updateUserProfileDTO.getNewPassword()) ) {
+            // Whoever knew the old password must not stay signed in
+            authSessionService.revokeUserSessions(user.getId(), currentSession);
+        }
+        if ( ok && isSuperadmin && Boolean.TRUE.equals(updateUserProfileDTO.getRevokeTokens()) ) {
+            apiTokenService.revokeUserTokens(user.getId());
+            oauthGrantService.revokeUser(user.getId());
+        }
+        return ok;
     }
 
     //////////////////////////////////////////////////
@@ -232,24 +311,26 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if ( !GenericUtils.allOfNullable(createUserDTO) ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The parameter of the entity cannot be null.");
         }
+        checkRole(createUserDTO.getRole());
+        String username = createUserDTO.getUsername();
+        checkNotDeleted(List.of(username));
+        if ( this.exists(new QueryWrapper<User>().eq("username", username)) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user already exists.");
+        }
+        if ( this.exists(withEmail(List.of(createUserDTO.getEmail()))) ) {
+            throw emailTaken(createUserDTO.getEmail());
+        }
         User user = createUserDTO.toUser();
-        if ( this.save(user) ) {
-            return new UserProfileDTO(user);
+        this.save(user);
+        return new UserProfileDTO(user);
+    }
+
+    private static void checkRole(Integer role) {
+        if ( role == null
+                || role < AccountTypeConstant.USER.getAccountType()
+                || role > AccountTypeConstant.SUPERADMIN.getAccountType() ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Invalid role: " + role);
         }
-        QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
-        userQueryWrapper.eq("username", createUserDTO.getUsername())
-                        .eq("deleted", true);
-        User exist = this.getOne(userQueryWrapper);
-        if ( exist != null ) {
-            if ( createUserDTO.getUsername().length() > 14 ) {
-                throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The username is too long.");
-            }
-            exist = createUserDTO.updateUser(exist);
-            if ( this.updateById(exist) ) {
-                return new UserProfileDTO(exist);
-            }
-        }
-        throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user already exists.");
     }
 
     @Transactional(rollbackFor = Exception.class)
@@ -260,6 +341,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             if ( !GenericUtils.allOfNullable(dto) ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The parameter of the entity cannot be null.");
             }
+            checkRole(dto.getRole());
         }
 
         // 2. Pre-check username existence
@@ -278,39 +360,25 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                     "The following users already exist: " + existingUsers.stream().map(User::getUsername).toList());
         }
 
-        // 4. Check deleted users (for update)
-        QueryWrapper<User> deletedCheck = new QueryWrapper<>();
-        deletedCheck.in("username", usernames)
-                .eq("deleted", true);
-        List<User> deletedUsers = list(deletedCheck);
-        Map<String, User> deletedUserMap = deletedUsers.stream()
-                .collect(Collectors.toMap(User::getUsername, user -> user));
+        checkNotDeleted(usernames);
 
-        // 5. Process user data
-        List<User> usersToInsert = new ArrayList<>();
-        List<User> usersToUpdate = new ArrayList<>();
-
-        for (CreateUserDTO dto : createUserDTOs) {
-            User existingDeletedUser = deletedUserMap.get(dto.getUsername());
-            if  ( dto.getUsername().length() > 14 ) {
+        // 4. Email addresses are unique, within the list too
+        Set<String> emails = new HashSet<>();
+        for ( CreateUserDTO dto : createUserDTOs ) {
+            if ( !emails.add(dto.getEmail().toLowerCase(Locale.ROOT)) ) {
+                throw emailTaken(dto.getEmail());
+            }
+            if ( dto.getUsername().length() > 14 ) {
                 throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The username is too long.");
             }
-            if (existingDeletedUser != null) {
-                // Cover deleted users
-                User updateUser = dto.updateUser(existingDeletedUser);
-                usersToUpdate.add(updateUser);
-            } else {
-                // New users
-                User newUser = dto.toUser();
-                usersToInsert.add(newUser);
-            }
+        }
+        List<User> sameEmail = emails.isEmpty() ? List.of() : this.list(withEmail(emails));
+        if ( !sameEmail.isEmpty() ) {
+            throw emailTaken(String.join(", ", sameEmail.stream().map(User::getEmail).toList()));
         }
 
-        // 6. Batch insert new users
-        BatchProcessingUtils.batchProcess(usersToInsert, BATCH_SIZE, this::saveBatch);
-
-        // 7. Batch update deleted users
-        BatchProcessingUtils.batchProcess(usersToUpdate, BATCH_SIZE, this::updateBatchById);
+        // 5. Batch insert
+        BatchProcessingUtils.batchProcess(createUserDTOs.stream().map(CreateUserDTO::toUser).toList(), BATCH_SIZE, this::saveBatch);
         return true;
     }
 

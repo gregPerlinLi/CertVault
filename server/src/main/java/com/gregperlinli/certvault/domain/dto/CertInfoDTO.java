@@ -144,4 +144,10 @@ public class CertInfoDTO {
     )
     private LocalDateTime modifiedAt;
 
+
+    @Schema(description = "Revocation time of the current version, null when not revoked", example = "2026-12-17T10:00:00")
+    private LocalDateTime revokedAt;
+
+    @Schema(description = "RFC 5280 CRLReason code of the revocation, null when not revoked", example = "5")
+    private Integer revocationReason;
 }

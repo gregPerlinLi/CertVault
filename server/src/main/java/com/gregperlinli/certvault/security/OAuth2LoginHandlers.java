@@ -1,5 +1,8 @@
 package com.gregperlinli.certvault.security;
 
+import com.gregperlinli.certvault.audit.AuditAction;
+import com.gregperlinli.certvault.audit.AuditEvent;
+import com.gregperlinli.certvault.audit.AuditRecorder;
 import com.gregperlinli.certvault.config.properties.AuthProperties;
 import com.gregperlinli.certvault.domain.entities.User;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
@@ -43,6 +46,9 @@ public class OAuth2LoginHandlers implements AuthenticationSuccessHandler, Authen
     @Resource
     AuthProperties authProperties;
 
+    @Resource
+    AuditRecorder auditRecorder;
+
     @Override
     public void onAuthenticationSuccess(HttpServletRequest request, HttpServletResponse response,
                                         Authentication authentication) throws IOException {
@@ -78,10 +84,11 @@ public class OAuth2LoginHandlers implements AuthenticationSuccessHandler, Authen
             }
         } catch ( ParamValidateException e ) {
             log.warn("OIDC login rejected for provider {}: {}", provider, e.getMessage());
+            auditOidcFailure(provider, e.getMessage());
             redirectError(response, e.getMessage());
             return;
         }
-        AuthSessionService.IssuedTokens tokens = authSessionService.createSession(user, request);
+        AuthSessionService.IssuedTokens tokens = authSessionService.createSession(user, request, "oidc:" + provider);
         authSessionService.writeRefreshCookie(response, tokens.refreshToken());
         response.sendRedirect(UriComponentsBuilder.fromUriString(authProperties.getOauthSuccessRedirect())
                 .queryParam("oauth", "success")
@@ -93,7 +100,15 @@ public class OAuth2LoginHandlers implements AuthenticationSuccessHandler, Authen
                                         AuthenticationException exception) throws IOException {
         endFlowSession(request);
         log.warn("OIDC login failed: {}", exception.getMessage());
+        auditOidcFailure(null, exception.getMessage());
         redirectError(response, exception.getMessage());
+    }
+
+    private void auditOidcFailure(String provider, String message) {
+        auditRecorder.record(AuditEvent.of(AuditAction.LOGIN_FAILED)
+                .failed(444, message)
+                .actor(new AuditEvent.Actor(null, null, null, null))
+                .detail("method", provider == null ? "oidc" : "oidc:" + provider));
     }
 
     private void redirectError(HttpServletResponse response, String message) throws IOException {

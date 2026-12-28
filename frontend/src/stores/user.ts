@@ -13,6 +13,7 @@ export const useUserStore = createGlobalState(() => {
   const username = ref<string | null>(null);
   const displayName = ref<string | null>(null);
   const email = ref<string | null>(null);
+  const isEmailConfirmed = ref<boolean | null>(null);
   const role = ref<UserRole | null>(null);
   const isPasswdInit = ref<boolean | null>(null);
 
@@ -57,6 +58,7 @@ export const useUserStore = createGlobalState(() => {
     username.value = dto.username;
     displayName.value = dto.displayName;
     email.value = dto.email;
+    isEmailConfirmed.value = dto.emailConfirmed;
     role.value = dto.role;
     isPasswdInit.value = dto.isPasswordInitialized;
   };
@@ -66,6 +68,7 @@ export const useUserStore = createGlobalState(() => {
     username,
     displayName,
     email,
+    isEmailConfirmed,
     role,
     isPasswdInit,
 

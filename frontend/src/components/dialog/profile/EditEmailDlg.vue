@@ -71,7 +71,11 @@ watch(visible, (newValue) => {
     :closable="!busy"
     :title="t('profile.editEmail')">
     <form id="email-form" @submit.prevent="submit">
-      <Field for="email-input" required :label="t('profile.email')">
+      <Field
+        for="email-input"
+        required
+        :hint="t('profile.emailHint')"
+        :label="t('profile.email')">
         <InputText
           id="email-input"
           v-model.trim="draft"

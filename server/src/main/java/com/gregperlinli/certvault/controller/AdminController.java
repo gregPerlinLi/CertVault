@@ -1,10 +1,14 @@
 package com.gregperlinli.certvault.controller;
 
 import tools.jackson.databind.JsonNode;
+import com.gregperlinli.certvault.audit.AuditAction;
+import com.gregperlinli.certvault.audit.AuditTargetType;
+import com.gregperlinli.certvault.audit.Audited;
 import com.gregperlinli.certvault.annotation.*;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
+import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.security.SecurityUtils;
 import com.gregperlinli.certvault.service.interfaces.ICaBindingService;
 import com.gregperlinli.certvault.service.interfaces.ICaService;
@@ -107,7 +111,7 @@ public class AdminController {
     @GetMapping(value = "/cert/ca")
     public ResultVO<PageDTO<CaInfoDTO>> getCas(@Parameter(name = "keyword", description = "Search keywords (Can be UUID, comments)", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                    @RequestParam(value = "keyword", required = false) String keyword,
-                                               @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired", example = "active")
+                                               @Parameter(name = "status", description = "Validity filter: pending, active, expiring, expired, due (expires within 90 days or expired in the last 30)", example = "active")
                                                    @RequestParam(value = "status", required = false) String status,
                                                @Parameter(name = "algorithm", description = "Key algorithm filter: RSA, EC, Ed25519", example = "RSA")
                                                    @RequestParam(value = "algorithm", required = false) String algorithm,
@@ -252,11 +256,11 @@ public class AdminController {
                                           @RequestParam(value = "isChain", defaultValue = "false", required = false) Boolean isChain,
                                       @Parameter(name = "needRootCa", description = "Whether to get the root CA certificate in the chain", example = "true")
                                           @RequestParam(value = "needRootCa", defaultValue = "true", required = false) Boolean needRootCa,
-                                      HttpServletRequest request) {
+                                      HttpServletRequest request) throws Exception {
         String result = null;
         if ( isChain ) {
             result = caService.getCaCertChain(uuid,
-                    SecurityUtils.currentUsername(), needRootCa);
+                    SecurityUtils.currentUsername(), needRootCa, null);
         } else {
             result = caService.getCaCert(uuid,
                     SecurityUtils.currentUsername());
@@ -283,11 +287,13 @@ public class AdminController {
     @NotYourResourceApiResponse
     @DoesNotExistApiResponse
     @SuccessApiResponse
+    @Audited(value = AuditAction.CA_PRIVKEY_EXPORT, type = AuditTargetType.CA, target = "#uuid", required = true,
+            detail = "confirm=T(com.gregperlinli.certvault.security.IdentityProof).method(#confirmPassword.get('passkey'))")
     @PostMapping(value = "/cert/ca/{uuid}/privkey")
     public ResultVO<String> getCaPrivkey(@Parameter(name = "uuid", description = "CA UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                              @PathVariable("uuid") String uuid,
                                          @io.swagger.v3.oas.annotations.parameters.RequestBody(
-                                                 description = "Confirm password",
+                                                 description = "Account password, or the answer of a passkey as `passkey`",
                                                  content = @Content(
                                                          examples = {@ExampleObject(value =
                                                                  """
@@ -301,7 +307,7 @@ public class AdminController {
                                              @RequestBody JsonNode confirmPassword,
                                          HttpServletRequest request) throws Exception {
         String result = caService.getCaPrivKey(uuid,
-                confirmPassword.path("password").asString(),
+                IdentityProof.of(confirmPassword),
                 SecurityUtils.currentUsername());
         if ( result != null ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
@@ -324,6 +330,8 @@ public class AdminController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.CA_COMMENT, type = AuditTargetType.CA, target = "#uuid",
+            detail = {"from=#target?.name()", "to=#updateComment.get('comment')"})
     @PatchMapping(value = "/cert/ca/{uuid}/comment")
     public ResultVO<Void> updateCaComment(@Parameter(name = "uuid", description = "CA UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                               @PathVariable("uuid") String uuid,
@@ -364,6 +372,7 @@ public class AdminController {
     @NotYourResourceApiResponse
     @DoesNotExistApiResponse
     @SuccessApiResponse
+    @Audited(value = AuditAction.CA_AVAILABILITY, type = AuditTargetType.CA, target = "#uuid", detail = "available=#result?.data")
     @PatchMapping(value = "/cert/ca/{uuid}/available")
     public ResultVO<Boolean> modifyCaAvailable(@Parameter(name = "uuid", description = "CA UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
                                                    @PathVariable("uuid") String uuid,
@@ -453,6 +462,8 @@ public class AdminController {
             }
     )
     @FailedApiResponse
+    @Audited(value = AuditAction.CA_IMPORT, type = AuditTargetType.CA, targetAfter = "#result.data?.uuid",
+            detail = {"parent=#result?.data?.parentCa", "algorithm=#result?.data?.algorithm"})
     @PostMapping(value = "/cert/ca/import")
     public ResultVO<ResponseCaDTO> importCa(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "Import certificate entity")
                                                 @RequestBody ImportCertDTO importCertDTO,
@@ -498,6 +509,9 @@ public class AdminController {
     )
     @SuccessAndFailedApiResponse
     @DoesNotExistApiResponse
+    @Audited(value = AuditAction.CA_CREATE, type = AuditTargetType.CA, targetAfter = "#result.data?.uuid",
+            detail = {"parent=#requestCertDTO.caUuid", "commonName=#requestCertDTO.commonName", "algorithm=#requestCertDTO.algorithm",
+                    "keySize=#requestCertDTO.keySize", "expiry=#requestCertDTO.expiry", "allowSubCa=#requestCertDTO.allowSubCa"})
     @PostMapping(value = "/cert/ca")
     public ResultVO<ResponseCaDTO> requestCa(@io.swagger.v3.oas.annotations.parameters.RequestBody(
                                                      description = "Request certificate entity",
@@ -576,6 +590,8 @@ public class AdminController {
     @NotYourResourceApiResponse
     @DoesNotExistApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.CA_RENEW, type = AuditTargetType.CA, target = "#uuid", targetAfter = "#result.data?.uuid",
+            detail = {"renewedFrom=#uuid", "expiry=#expiry.get('expiry')"})
     @PutMapping(value = "/cert/ca/{uuid}")
     public ResultVO<ResponseCaDTO> renewCa(@Parameter(name = "uuid", description = "CA UUID", example = "bf35ecb1-9b67-4083-9476-e264ba153188")
                                                @PathVariable("uuid") String uuid,
@@ -602,6 +618,41 @@ public class AdminController {
     }
 
     /**
+     * Revoke an intermediate CA
+     */
+    @Operation(
+            summary = "Revoke CA",
+            description = "Put every version of the intermediate CA on its parent CA's CRL and disable it. Root CAs "
+                    + "cannot be revoked. Reasons (RFC 5280): 0 unspecified, 1 keyCompromise, 2 cACompromise, "
+                    + "3 affiliationChanged, 4 superseded, 5 cessationOfOperation, 9 privilegeWithdrawn."
+    )
+    @SuccessAndFailedApiResponse
+    @NotYourResourceApiResponse
+    @DoesNotExistApiResponse
+    @Audited(value = AuditAction.CA_REVOKE, type = AuditTargetType.CA, target = "#uuid",
+            detail = {"reason=#body.get('reason')", "serials=#result.data"})
+    @PostMapping(value = "/cert/ca/{uuid}/revoke")
+    public ResultVO<java.util.List<String>> revokeCa(@Parameter(name = "uuid", description = "CA UUID", example = "bf35ecb1-9b67-4083-9476-e264ba153188")
+                                                         @PathVariable("uuid") String uuid,
+                                                     @io.swagger.v3.oas.annotations.parameters.RequestBody(
+                                                             description = "Revocation",
+                                                             content = @Content(examples = {@ExampleObject(value =
+                                                                     """
+                                                                     {
+                                                                         "reason": 2,
+                                                                         "invalidityDate": "2026-12-01T08:00:00"
+                                                                     }
+                                                                     """
+                                                             )})
+                                                     )
+                                                         @RequestBody JsonNode body) {
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Revoked",
+                caService.revokeCa(uuid, SecurityUtils.currentUsername(),
+                        body.hasNonNull("reason") ? body.get("reason").asInt() : 0,
+                        UserController.invalidityDate(body)));
+    }
+
+    /**
      * Delete a CA certificate
      *
      * @param uuid the uuid of the CA
@@ -616,6 +667,7 @@ public class AdminController {
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.CA_DELETE, type = AuditTargetType.CA, target = "#uuid")
     @DeleteMapping(value = "/cert/ca/{uuid}")
     public ResultVO<Void> deleteCa(@Parameter(name = "uuid", description = "CA UUID", example = "bf35ecb1-9b67-4083-9476-e264ba153188")
                                        @PathVariable("uuid") String uuid,
@@ -636,15 +688,17 @@ public class AdminController {
      */
     @Operation(
             summary = "Bind CA Certificate to User",
-            description = "Bind a specified CA for user to sign SSL certificates"
+            description = "Bind a specified CA for user to sign SSL certificates (CA owner or superadmin)"
     )
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.CA_BIND, type = AuditTargetType.CA, target = "#caBindingDTO.caUuid",
+            subject = "#caBindingDTO.username", detail = "user=#caBindingDTO.username")
     @PostMapping(value = "/cert/ca/bind/create")
     public ResultVO<Void> bindCaToUser(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "CA-User binding entity")
                                            @RequestBody CaBindingDTO caBindingDTO) {
-        Boolean result = caBindingService.newBinding(caBindingDTO);
+        Boolean result = caBindingService.newBinding(caBindingDTO, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -660,16 +714,18 @@ public class AdminController {
      */
     @Operation(
             summary = "Bind CA Certificate to Users",
-            description = "Batch bind users to specified CA certificate"
+            description = "Batch bind users to specified CA certificate (CA owner or superadmin)"
     )
     @ParamNotNullApiResponse
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.CA_BIND, type = AuditTargetType.CA, each = "#caBindingDTOs", target = "#it.caUuid",
+            subject = "#it.username", detail = "user=#it.username")
     @PostMapping(value = "/cert/ca/binds/create")
     public ResultVO<Void> bindCasToUsers(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "List of CA-User binding entities")
                                              @RequestBody List<CaBindingDTO> caBindingDTOs) throws Exception {
-        Boolean result = caBindingService.newBindings(caBindingDTOs);
+        Boolean result = caBindingService.newBindings(caBindingDTOs, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -684,15 +740,17 @@ public class AdminController {
      */
     @Operation(
             summary = "Unbind CA Certificate from User",
-            description = "Unbind a specified CA certificate from a user"
+            description = "Unbind a specified CA certificate from a user (CA owner or superadmin)"
     )
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.CA_UNBIND, type = AuditTargetType.CA, target = "#caBindingDTO.caUuid",
+            subject = "#caBindingDTO.username", detail = "user=#caBindingDTO.username")
     @PostMapping(value = "/cert/ca/bind/delete")
     public ResultVO<Void> unbindCaFromUser(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "CA-User binding entity")
                                                @RequestBody CaBindingDTO caBindingDTO) {
-        Boolean result = caBindingService.deleteBinding(caBindingDTO);
+        Boolean result = caBindingService.deleteBinding(caBindingDTO, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }
@@ -708,16 +766,18 @@ public class AdminController {
      */
     @Operation(
             summary = "Unbind CA Certificate from Users",
-            description = "Batch unbind users from specified CA certificate"
+            description = "Batch unbind users from specified CA certificate (CA owner or superadmin)"
     )
     @ParamNotNullApiResponse
     @DoesNotExistApiResponse
     @NullSuccessApiResponse
     @FailedApiResponse
+    @Audited(value = AuditAction.CA_UNBIND, type = AuditTargetType.CA, each = "#caBindingDTOs", target = "#it.caUuid",
+            subject = "#it.username", detail = "user=#it.username")
     @PostMapping(value = "/cert/ca/binds/delete")
     public ResultVO<Void> unbindCasFromUsers(@io.swagger.v3.oas.annotations.parameters.RequestBody(description = "List of CA-User binding entities")
                                                  @RequestBody List<CaBindingDTO> caBindingDTOs) throws Exception {
-        Boolean result = caBindingService.deleteBindings(caBindingDTOs);
+        Boolean result = caBindingService.deleteBindings(caBindingDTOs, SecurityUtils.currentUsername());
         if ( result ) {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success");
         }

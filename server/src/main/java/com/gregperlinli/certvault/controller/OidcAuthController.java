@@ -1,10 +1,10 @@
 package com.gregperlinli.certvault.controller;
 
 import com.gregperlinli.certvault.annotation.OidcDisabledApiResponse;
-import com.gregperlinli.certvault.config.properties.OidcProperties;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.OidcProviderDTO;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
+import com.gregperlinli.certvault.security.OidcProviderService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.Parameter;
 import io.swagger.v3.oas.annotations.media.Content;
@@ -34,7 +34,7 @@ import java.util.*;
 public class OidcAuthController {
 
     @Resource
-    OidcProperties oidcProperties;
+    OidcProviderService oidcProviderService;
 
     /**
      * Get OIDC provider
@@ -73,8 +73,8 @@ public class OidcAuthController {
     @OidcDisabledApiResponse
     @GetMapping(value = "/provider")
     public ResultVO<List<OidcProviderDTO>> getOidcProvider() {
-        if ( oidcProperties.isEnabled() ) {
-            return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "OIDC Enabled", oidcProperties.toDtoList());
+        if ( oidcProviderService.available() ) {
+            return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "OIDC Enabled", oidcProviderService.login());
         } else {
             return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "OIDC Disabled");
         }
@@ -116,13 +116,13 @@ public class OidcAuthController {
                                     @PathVariable(value = "provider", required = false) String provider,
                                 HttpServletResponse response) throws Exception {
         // 这里直接重定向到 Spring Security 的 OAuth2 登录页面
-        if ( !oidcProperties.isEnabled() ) {
+        if ( !oidcProviderService.available() ) {
             return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "OIDC Disabled");
         }
         if ( provider == null ) {
             provider = "oidc";
         }
-        if ( !provider.matches("[A-Za-z0-9_-]{1,64}") ) {
+        if ( !provider.matches("[A-Za-z0-9_-]{1,64}") || oidcProviderService.findByRegistrationId(provider) == null ) {
             return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "Unknown OIDC provider");
         }
         response.sendRedirect("/oauth2/authorization/" + provider);

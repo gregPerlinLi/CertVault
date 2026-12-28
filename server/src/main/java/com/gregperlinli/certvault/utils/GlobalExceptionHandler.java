@@ -91,6 +91,11 @@ public class GlobalExceptionHandler {
         }
         if ( e instanceof NoResourceFoundException) {
             // response.setStatus(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode());
+            if ( request.getRequestURI().startsWith("/.well-known/") ) {
+                // Discovery documents that do not exist must not look like pages
+                response.setStatus(404);
+                return null;
+            }
             if ( !request.getRequestURI().startsWith("/api/") ) {
                 request.getRequestDispatcher("/index.html").forward(request, response);
                 return null;
