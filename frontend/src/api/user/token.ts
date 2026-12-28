@@ -6,6 +6,7 @@ import type {
   ApiTokenStatus,
   BaseParams,
   CreatedApiTokenDTO,
+  IdentityProof,
   PageParams,
   PageVO
 } from "@api/types";
@@ -23,7 +24,7 @@ export const getApiTokens = (params: GetApiTokensParams = {}) =>
     abort: params.abort
   });
 
-export interface CreateApiTokenParams extends BaseParams {
+export interface CreateApiTokenParams extends BaseParams, IdentityProof {
   name: string;
   scopes: ApiTokenScope[];
   /** Narrow the scopes; a scope without any keeps all of its permissions */
@@ -52,7 +53,7 @@ export const revokeApiToken = (params: RevokeApiTokenParams) =>
     abort: params.abort
   });
 
-export interface UpdateApiTokenParams extends BaseParams {
+export interface UpdateApiTokenParams extends BaseParams, IdentityProof {
   uuid: string;
   name?: string;
   /** Replaced together with permissions */
@@ -72,7 +73,7 @@ export const updateApiToken = (params: UpdateApiTokenParams) =>
     abort: params.abort
   });
 
-export interface RotateApiTokenParams extends BaseParams {
+export interface RotateApiTokenParams extends BaseParams, IdentityProof {
   uuid: string;
   /** Omit both to reset the expiry to the token's lifetime */
   expiresAt?: string;

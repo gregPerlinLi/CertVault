@@ -38,7 +38,9 @@ public class McpServerConfig {
     static final String INSTRUCTIONS = """
             CertVault issues and manages SSL certificates from private CAs. The tools act as the owner of the API \
             token and only list what the token may do. Private keys are never sent through MCP: when a key is \
-            needed, give the user the one-time link that issue_ssl_cert or create_privkey_link returns, for them \
+            needed on a machine you can run commands on and the CertVault CLI (cvcli) is installed there, prefer \
+            `cvcli cert export <uuid> --out <directory>`: the user approves it in the web UI and the key is written \
+            to a file, which you must not read. Otherwise give the user the one-time link that issue_ssl_cert or create_privkey_link returns, for them \
             to open while signed in to CertVault. Confirm with the user before issuing or renewing.""";
 
     // ---- stateless (2025 revisions) ----

@@ -3,10 +3,16 @@
 import type {
   ApiTokenDTO,
   ApiTokenPermission,
-  ApiTokenScope
+  ApiTokenScope,
+  IdentityProof
 } from "@/api/types";
 import type { TokenExpiry } from "./TokenExpiryField.vue";
-import { TOKEN_PERMISSIONS, permissionKey } from "@utils/token-permissions";
+import {
+  TOKEN_PERMISSIONS,
+  UNATTENDED,
+  UNATTENDED_MAX_DAYS,
+  permissionKey
+} from "@utils/token-permissions";
 import { createApiToken, updateApiToken } from "@/api/user/token";
 
 /* Models */
@@ -33,6 +39,7 @@ const { isAdmin, isSuperadmin } = useUserStore();
 /* Reactive */
 const busy = ref(false);
 const nameInvalid = ref(false);
+const password = ref("");
 const form = reactive({
   name: "",
   scopes: ["read"] as ApiTokenScope[],
@@ -76,6 +83,18 @@ const narrowing = (scope: ApiTokenScope) =>
     (p) => !p.explicit && form.permissions.includes(p.value)
   ).length;
 
+const unattended = computed(
+  () => form.scopes.includes("write") && form.permissions.includes(UNATTENDED)
+);
+/** Whether the server asks who is there: granting the permission, or a new expiry of such a token */
+const needsProof = computed(
+  () =>
+    unattended.value &&
+    (!token?.permissions.includes(UNATTENDED) ||
+      form.expiry.custom ||
+      form.expiry.days >= 0)
+);
+
 /* Actions */
 /** Request fields for the chosen lifetime; nothing when kept (editing) */
 const expiryParams = () => {
@@ -85,7 +104,7 @@ const expiryParams = () => {
   }
   return e.days < 0 ? {} : { expiresInDays: e.days };
 };
-const onSubmit = async () => {
+const onSubmit = async (proof?: IdentityProof) => {
   if (form.name.length === 0) {
     nameInvalid.value = true;
     warn(t("tokens.nameRequired"));
@@ -100,6 +119,9 @@ const onSubmit = async () => {
     warn(t("tokens.expCustomRequired"));
     return;
   }
+  const confirmation = needsProof.value
+    ? (proof ?? { password: password.value })
+    : {};
   // Only permissions of selected scopes
   const permissions = form.permissions.filter((v) =>
     form.scopes.includes(TOKEN_PERMISSIONS.find((p) => p.value === v)!.scope)
@@ -113,6 +135,7 @@ const onSubmit = async () => {
         scopes: form.scopes,
         permissions,
         ...expiry,
+        ...confirmation,
         abort: { timeout: 20000 }
       });
       success(t("tokens.saved"));
@@ -124,6 +147,7 @@ const onSubmit = async () => {
         scopes: form.scopes,
         permissions,
         ...expiry,
+        ...confirmation,
         abort: { timeout: 20000 }
       });
       emits("created", created.token);
@@ -135,16 +159,25 @@ const onSubmit = async () => {
       token ? t("tokens.saveFailed") : t("tokens.createFailed")
     );
   }
+  password.value = "";
   busy.value = false;
 };
 
 /* Watch */
+// "Never" and long lifetimes are not offered with this permission
+watch(unattended, (on) => {
+  const { days, custom } = form.expiry;
+  if (on && !custom && (days === 0 || days > UNATTENDED_MAX_DAYS)) {
+    form.expiry = { days: 90, at: null, custom: false };
+  }
+});
 watch(visible, (open) => {
   if (!open) {
     return;
   }
   busy.value = false;
   nameInvalid.value = false;
+  password.value = "";
   form.name = token?.name ?? "";
   form.scopes = token ? [...token.scopes] : ["read"];
   form.permissions = token ? [...token.permissions] : [];
@@ -171,7 +204,7 @@ watch(visible, (open) => {
     <form
       id="api-token-form"
       class="flex flex-col gap-5"
-      @submit.prevent="onSubmit">
+      @submit.prevent="onSubmit()">
       <Field for="api-token-name" required :label="t('tokens.name')">
         <InputText
           id="api-token-name"
@@ -289,8 +322,25 @@ watch(visible, (open) => {
           v-model="form.expiry"
           input-id="api-token-expiry"
           :disabled="busy"
-          :keep-option="editing" />
+          :keep-option="editing"
+          :max-days="unattended ? UNATTENDED_MAX_DAYS : undefined" />
       </Field>
+      <Collapse class="-mt-3" :open="needsProof">
+        <div class="flex flex-col gap-3 pt-3">
+          <p class="flex gap-2 items-start text-ink-muted text-xs" role="note">
+            <i
+              class="mt-0.5 pi pi-exclamation-triangle text-warn"
+              aria-hidden="true"></i>
+            {{ t("tokens.unattendedNote") }}
+          </p>
+          <IdentityField
+            v-model="password"
+            input-id="api-token-password"
+            :disabled="busy"
+            :passkey-disabled="form.name.length === 0"
+            @passkey="onSubmit" />
+        </div>
+      </Collapse>
       <p v-if="editing" class="flex gap-2 items-start text-ink-muted text-xs">
         <i class="mt-0.5 pi pi-info-circle" aria-hidden="true"></i>
         {{ t("tokens.editNote") }}
@@ -308,6 +358,7 @@ watch(visible, (open) => {
         form="api-token-form"
         type="submit"
         :icon="editing ? 'pi pi-check' : 'pi pi-key'"
+        :disabled="needsProof && !password"
         :label="editing ? t('common.save') : t('tokens.create')"
         :loading="busy"></Button>
     </template>

@@ -13,13 +13,16 @@ const {
   inputId,
   disabled = false,
   keepOption = false,
-  keepLabel
+  keepLabel,
+  maxDays
 } = defineProps<{
   inputId: string;
   disabled?: boolean;
   /** Offer an option meaning "no change" (days = -1) */
   keepOption?: boolean;
   keepLabel?: string;
+  /** Longest lifetime; also rules out never */
+  maxDays?: number;
 }>();
 
 /* Services */
@@ -30,17 +33,22 @@ const MAX_DAYS = 3650;
 const CUSTOM = -2;
 
 /* Computed */
-const options = computed(() => [
-  ...(keepOption
-    ? [{ label: keepLabel ?? t("tokens.expKeep"), value: -1 }]
-    : []),
-  { label: t("tokens.exp7"), value: 7 },
-  { label: t("tokens.exp30"), value: 30 },
-  { label: t("tokens.exp90"), value: 90 },
-  { label: t("tokens.exp365"), value: 365 },
-  { label: t("tokens.exp0"), value: 0 },
-  { label: t("tokens.expCustom"), value: CUSTOM }
-]);
+const options = computed(() =>
+  [
+    ...(keepOption
+      ? [{ label: keepLabel ?? t("tokens.expKeep"), value: -1 }]
+      : []),
+    { label: t("tokens.exp7"), value: 7 },
+    { label: t("tokens.exp30"), value: 30 },
+    { label: t("tokens.exp90"), value: 90 },
+    { label: t("tokens.exp365"), value: 365 },
+    { label: t("tokens.exp0"), value: 0 },
+    { label: t("tokens.expCustom"), value: CUSTOM }
+  ].filter(
+    ({ value }) =>
+      maxDays === undefined || value < 0 || (value > 0 && value <= maxDays)
+  )
+);
 const selected = computed({
   get: () => (model.value.custom ? CUSTOM : model.value.days),
   set: (v: number) => {
@@ -61,7 +69,9 @@ const selected = computed({
   }
 });
 const minDate = computed(() => new Date(Date.now() + 60_000));
-const maxDate = computed(() => new Date(Date.now() + MAX_DAYS * 86_400_000));
+const maxDate = computed(
+  () => new Date(Date.now() + (maxDays ?? MAX_DAYS) * 86_400_000)
+);
 /** What the selection means, e.g. "Expires 2027-03-19 10:00" */
 const preview = computed(() => {
   const v = model.value;

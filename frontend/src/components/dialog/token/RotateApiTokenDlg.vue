@@ -1,8 +1,9 @@
 <script setup lang="ts">
 // Replace the value of an API token; the old value stops working at once
-import type { ApiTokenDTO } from "@/api/types";
+import type { ApiTokenDTO, IdentityProof } from "@/api/types";
 import type { TokenExpiry } from "./TokenExpiryField.vue";
 import { rotateApiToken } from "@/api/user/token";
+import { UNATTENDED, UNATTENDED_MAX_DAYS } from "@utils/token-permissions";
 
 /* Models */
 const visible = defineModel<boolean>("visible");
@@ -19,10 +20,14 @@ const { warn, error } = useNotify();
 
 /* Reactive */
 const busy = ref(false);
+const password = ref("");
 /** days = -1: reset to the token's own lifetime */
 const expiry = ref<TokenExpiry>({ days: -1, at: null, custom: false });
 
 /* Computed */
+const unattended = computed(
+  () => token?.permissions.includes(UNATTENDED) ?? false
+);
 /** The token's lifetime, from its creation or last rotation to its expiry */
 const lifetime = computed(() => {
   if (!token || token.expiresAt === null) {
@@ -40,7 +45,9 @@ const resetPreview = computed(() =>
 );
 
 /* Actions */
-const onSubmit = async () => {
+const onSubmit = async (
+  proof: IdentityProof = unattended.value ? { password: password.value } : {}
+) => {
   if (!token) {
     return;
   }
@@ -58,6 +65,7 @@ const onSubmit = async () => {
         : e.days >= 0
           ? { expiresInDays: e.days }
           : {}),
+      ...proof,
       abort: { timeout: 20000 }
     });
     emits("rotated", rotated.token);
@@ -65,6 +73,7 @@ const onSubmit = async () => {
   } catch (err: unknown) {
     error((err as Error).message, t("tokens.rotateFailed"));
   }
+  password.value = "";
   busy.value = false;
 };
 
@@ -72,6 +81,7 @@ const onSubmit = async () => {
 watch(visible, (open) => {
   if (open) {
     busy.value = false;
+    password.value = "";
     expiry.value = { days: -1, at: null, custom: false };
   }
 });
@@ -89,7 +99,7 @@ watch(visible, (open) => {
     <form
       id="api-token-rotate"
       class="flex flex-col gap-4"
-      @submit.prevent="onSubmit">
+      @submit.prevent="onSubmit()">
       <p class="rotate-note text-sm" role="note">
         <i class="pi pi-exclamation-triangle" aria-hidden="true"></i>
         <span>{{ t("tokens.rotateNote") }}</span>
@@ -100,13 +110,20 @@ watch(visible, (open) => {
           input-id="api-token-rotate-expiry"
           keep-option
           :keep-label="t('tokens.expReset')"
-          :disabled="busy" />
+          :disabled="busy"
+          :max-days="unattended ? UNATTENDED_MAX_DAYS : undefined" />
       </Field>
       <Collapse class="-mt-2" :open="!expiry.custom && expiry.days < 0">
         <p class="num text-ink-muted text-xs">
           {{ t("tokens.rotateReset") }} · {{ resetPreview }}
         </p>
       </Collapse>
+      <IdentityField
+        v-if="unattended"
+        v-model="password"
+        input-id="api-token-rotate-password"
+        :disabled="busy"
+        @passkey="onSubmit" />
     </form>
     <template #footer>
       <Button
@@ -120,6 +137,7 @@ watch(visible, (open) => {
         icon="pi pi-sync"
         severity="danger"
         type="submit"
+        :disabled="unattended && !password"
         :label="t('tokens.rotate')"
         :loading="busy"></Button>
     </template>

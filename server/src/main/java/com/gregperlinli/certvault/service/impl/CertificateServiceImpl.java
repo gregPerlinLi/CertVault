@@ -249,6 +249,16 @@ public class CertificateServiceImpl extends ServiceImpl<CertificateMapper, Certi
         return privkeyOf(uuid, user);
     }
 
+    @Override
+    public String getOwnCertificatePrivkey(String uuid, String owner) throws Exception {
+        User user = userService.getOne(new QueryWrapper<User>().eq("username", owner).eq("deleted", false));
+        if ( user == null || !this.exists(new QueryWrapper<Certificate>().eq("uuid", uuid)
+                .eq("owner", user.getId()).eq("deleted", false)) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(), "The certificate is not yours.");
+        }
+        return privkeyOf(uuid, user);
+    }
+
     private String privkeyOf(String uuid, User user) throws Exception {
         QueryWrapper<Certificate> certificateQueryWrapper = new QueryWrapper<>();
         certificateQueryWrapper.eq("uuid", uuid)

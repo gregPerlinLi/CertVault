@@ -11,6 +11,9 @@ import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.*;
 import com.gregperlinli.certvault.domain.vo.ResultVO;
 import com.gregperlinli.certvault.security.IdentityProof;
+import com.gregperlinli.certvault.security.CertVaultPrincipal;
+import com.gregperlinli.certvault.security.TokenPermission;
+import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.security.SecurityUtils;
 import com.gregperlinli.certvault.service.interfaces.*;
 import io.swagger.v3.oas.annotations.Operation;
@@ -497,6 +500,30 @@ public class UserController {
             return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success", result);
         }
         return new ResultVO<>(ResultStatusCodeConstant.NOT_FIND.getResultCode(), "No data");
+    }
+
+    /**
+     * Private key without a password, for automation
+     */
+    @Operation(
+            summary = "Get SSL Certificate Private Key Unattended",
+            description = "The private key of an SSL certificate of the token's owner, without a password. Only for API "
+                    + "tokens with the ssl:privkey:unattended permission."
+    )
+    @NotYourResourceApiResponse
+    @SuccessApiResponse
+    @Audited(value = AuditAction.SSL_PRIVKEY_EXPORT, type = AuditTargetType.SSL, target = "#uuid", required = true,
+            detail = "confirm='unattended'")
+    @PostMapping(value = "/cert/ssl/{uuid}/privkey/unattended")
+    public ResultVO<String> getCertificatePrivkeyUnattended(@Parameter(name = "uuid", description = "SSL certificate UUID", example = "3885be11-4084-4538-9fa0-70ffe4c4cbe0")
+                                                            @PathVariable("uuid") String uuid) throws Exception {
+        CertVaultPrincipal principal = SecurityUtils.currentPrincipal();
+        if ( !principal.isApiToken() || !principal.allows(TokenPermission.SSL_PRIVKEY_UNATTENDED) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.FORBIDDEN.getResultCode(),
+                    "Only API tokens with the ssl:privkey:unattended permission can export private keys without a password.");
+        }
+        return new ResultVO<>(ResultStatusCodeConstant.SUCCESS.getResultCode(), "Success",
+                certificateService.getOwnCertificatePrivkey(uuid, principal.username()));
     }
 
     /**
