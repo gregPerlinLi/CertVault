@@ -42,6 +42,15 @@ watch(
   { immediate: true }
 );
 
+/* Private keys the CLI asked for; new ones also show up while staying on a page */
+const { waiting: cliWaiting, refresh: refreshCli } = useCliRequests();
+watch(() => route.path, refreshCli, { immediate: true });
+useIntervalFn(() => {
+  if (!document.hidden) {
+    void refreshCli();
+  }
+}, 30_000);
+
 /* Actions */
 const openAbout = () => {
   emit("navigate");
@@ -68,7 +77,13 @@ const groups = computed<NavGroup[]>(() => {
           label: "nav.sslCerts",
           icon: "pi-verified"
         },
-        { to: "/dashboard/tools", label: "nav.tools", icon: "pi-wrench" }
+        { to: "/dashboard/tools", label: "nav.tools", icon: "pi-wrench" },
+        {
+          to: "/dashboard/cli-requests",
+          label: "nav.cliRequests",
+          icon: "pi-code",
+          badge: cliWaiting.value
+        }
       ]
     }
   ];
@@ -183,7 +198,7 @@ useResizeObserver(listEl, syncPill);
           <Transition name="fade">
             <span v-if="item.badge" class="ml-auto nav-badge num">
               {{ item.badge }}
-              <span class="sr-only">{{ t("cross.waiting") }}</span>
+              <span class="sr-only">{{ t("nav.waiting") }}</span>
             </span>
           </Transition>
         </RouterLink>

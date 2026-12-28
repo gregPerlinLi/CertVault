@@ -177,6 +177,7 @@ claude mcp add --transport http certvault https://certvault.example.com/mcp \
 
 - 链接打开的是网页界面中的一个页面。令牌所属用户登录后，可以下载 PEM 私钥，或带密码的 PFX。
 - 链接只能使用一次，在 `MCP_PRIVKEY_LINK_TTL` 后过期；其他账户和 API 令牌都无法使用它。
+- 如果 AI 能在需要私钥的机器上运行命令，并且那里装有 CertVault CLI，工具会建议改用 `cvcli cert export`：你在网页的“CLI 请求”中批准，私钥直接写入文件。
 - 生成链接（`SSL_PRIVKEY_LINK`）和下载私钥（`SSL_PRIVKEY_EXPORT`）都会记入审计日志。
 
 ## 安全说明

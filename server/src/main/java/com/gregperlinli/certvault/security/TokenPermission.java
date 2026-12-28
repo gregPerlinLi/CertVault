@@ -51,7 +51,14 @@ public enum TokenPermission {
     SSL_DELETE("ssl:delete", TokenScope.WRITE, AccountTypeConstant.USER, false,
             route("DELETE", "/api/*/user/cert/ssl/*")),
     SSL_PRIVKEY("ssl:privkey", TokenScope.WRITE, AccountTypeConstant.USER, true,
-            route("POST", "/api/*/user/cert/ssl/*/privkey"), route("POST", "/api/*/user/cert/ssl/*/mobileconfig")),
+            route("POST", "/api/*/user/cert/ssl/*/privkey"), route("POST", "/api/*/user/cert/ssl/*/mobileconfig"),
+            // The CLI asks, the user approves in the web UI
+            route("POST", "/api/*/user/cli/privkey-request"), route("GET", "/api/*/user/cli/privkey-request/*"),
+            route("POST", "/api/*/user/cli/privkey-request/*/collect"),
+            route("DELETE", "/api/*/user/cli/privkey-request/*")),
+    /** Without a password: only for API tokens, only for the owner's own certificates, see ApiTokenServiceImpl */
+    SSL_PRIVKEY_UNATTENDED("ssl:privkey:unattended", TokenScope.WRITE, AccountTypeConstant.USER, true,
+            route("POST", "/api/*/user/cert/ssl/*/privkey/unattended")),
     TOOLS("tools", TokenScope.WRITE, AccountTypeConstant.USER, false,
             route("POST", "/api/*/user/cert/analyze"), route("POST", "/api/*/user/cert/inspect"),
             route("POST", "/api/*/user/cert/chain/analyze"), route("POST", "/api/*/user/cert/privkey/analyze"),

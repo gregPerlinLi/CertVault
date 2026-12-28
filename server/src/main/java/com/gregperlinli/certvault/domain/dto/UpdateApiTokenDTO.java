@@ -4,6 +4,8 @@ import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.AllArgsConstructor;
 import lombok.Data;
 import lombok.NoArgsConstructor;
+import lombok.ToString;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Set;
 
@@ -36,4 +38,12 @@ public class UpdateApiTokenDTO {
 
     @Schema(name = "expiresInDays", description = "Lifetime in days from now; 0 for never. Ignored when expiresAt is given", example = "90", nullable = true)
     private Integer expiresInDays;
+
+    @ToString.Exclude
+    @Schema(name = "password", description = "Account password, only needed for the ssl:privkey:unattended permission", nullable = true)
+    private String password;
+
+    @ToString.Exclude
+    @Schema(name = "passkey", description = "Answer of a passkey, instead of the password", nullable = true)
+    private JsonNode passkey;
 }

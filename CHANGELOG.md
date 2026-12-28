@@ -8,6 +8,20 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.0.0 - 2026-12-28
+
+The server side of CertVault CLI 4.0, which is released separately.
+
+### Added
+
+- **CLI requests**: the CLI can ask for the private keys of up to 20 SSL certificates, and you approve or reject the request in the web UI with your password or a passkey. Both show the same code. The keys are encrypted for the CLI process that asked and can be collected once.
+- Token permission `ssl:privkey:unattended` for CI and scheduled jobs: exports the private keys of the owner's own certificates without a password. Such tokens must expire within one year, and creating, extending or rotating one needs the password or a passkey.
+- Audit actions for requested, approved and rejected private key exports.
+
+### Changed
+
+- The MCP tools and instructions recommend the CLI for putting a private key on a machine, so that the key does not pass through the AI.
+
 ## [3.12.2] - 2026-12-27
 
 ### Added

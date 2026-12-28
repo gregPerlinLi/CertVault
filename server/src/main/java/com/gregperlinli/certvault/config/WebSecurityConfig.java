@@ -103,6 +103,8 @@ public class WebSecurityConfig {
                                 "/api/*/user/session/**", "/api/*/user/logout",
                                 // One-time private key links are for the person, never for the token that made them
                                 "/api/*/user/privkey-link/**",
+                                // Requests of the CLI are answered by the person, never by the CLI
+                                "/api/*/user/cli-request", "/api/*/user/cli-request/**",
                                 "/api/*/user/passkey", "/api/*/user/passkey/**",
                                 "/api/*/superadmin/settings",
                                 "/api/*/superadmin/oidc", "/api/*/superadmin/oidc/**",

@@ -93,6 +93,12 @@ const router = createRouter({
           meta: { title: "nav.privkeyLink" }
         },
         {
+          // Private key exports the CLI asked for; ?request= opens one
+          path: "cli-requests",
+          component: () => import("@views/dashboard/CliRequests.vue"),
+          meta: { title: "nav.cliRequests" }
+        },
+        {
           path: "audit",
           component: () => import("@views/dashboard/Audit.vue"),
           meta: { title: "nav.audit", minRole: UserRole.Superadmin }
@@ -113,10 +119,10 @@ const router = createRouter({
 });
 
 const AFTER_SIGN_IN = "certvault-after-sign-in";
-/** Only these pages of this app are returned to after signing in: private key links and OAuth requests */
+/** Only these pages of this app are returned to after signing in: private key links, CLI and OAuth requests */
 const safeRedirect = (value: unknown) =>
   typeof value === "string" &&
-  /^\/(dashboard\/privkey\/[\w-]+|oauth\/consent\?state=[\w-]+|device(\?user_code=[\w-]+)?)$/.test(
+  /^\/(dashboard\/privkey\/[\w-]+|dashboard\/cli-requests(\?request=[\w-]+)?|oauth\/consent\?state=[\w-]+|device(\?user_code=[\w-]+)?)$/.test(
     value
   )
     ? value

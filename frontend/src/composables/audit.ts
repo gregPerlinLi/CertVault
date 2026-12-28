@@ -41,7 +41,10 @@ export const auditActions: Record<AuditCategory, AuditAction[]> = {
     "SSL_DELETE",
     "SSL_REVOKE",
     "SSL_PRIVKEY_EXPORT",
-    "SSL_PRIVKEY_LINK"
+    "SSL_PRIVKEY_LINK",
+    "SSL_PRIVKEY_REQUEST",
+    "SSL_PRIVKEY_APPROVE",
+    "SSL_PRIVKEY_REJECT"
   ],
   CA: [
     "CA_CREATE",

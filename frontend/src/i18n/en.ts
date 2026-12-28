@@ -59,7 +59,6 @@ const en = {
     superadmin: "Superadmin"
   },
   cross: {
-    waiting: "waiting",
     intro:
       "Devices that trust one root also trust certificates of another CA, without installing a new root or reissuing certificates.",
     uses: {
@@ -164,6 +163,8 @@ const en = {
       "Certificate from the parent and published cross certificates (PKCS#7)"
   },
   nav: {
+    cliRequests: "CLI requests",
+    waiting: "waiting",
     cross: "Cross-signing",
     integrations: "API & integrations",
     privkeyLink: "Download private key",
@@ -1382,6 +1383,51 @@ const en = {
     safetyAudit:
       "Every certificate the AI issues, renews or changes is in the audit log, with the client it came from."
   },
+  cli: {
+    pending: "Waiting for you",
+    intro:
+      "The CertVault CLI asks here before it exports a private key. Only you can answer the requests made with your account.",
+    loading: "Loading requests",
+    nonePending: "No request is waiting.",
+    review: "Review",
+    history: "Last 30 days",
+    historyDesc:
+      "Requests that were answered, cancelled or not answered in time.",
+    empty: "No requests yet.",
+    details: "Details",
+    loadFailed: "Could not load the requests",
+    notFound: "Request not found",
+    failed: "Could not answer the request",
+    dlgTitle: "Export private keys",
+    dlgSubtitle: "The CertVault CLI is asking for your approval",
+    code: "Code",
+    codeHint: "Approve only if your terminal shows the same code.",
+    certificates: "Certificates ({n})",
+    colCertificates: "Certificates",
+    validUntil: "until {date}",
+    host: "Computer",
+    ip: "IP address",
+    signIn: "Signed in with",
+    signInKind: { TOKEN: "API token", OAUTH: "Browser" },
+    version: "CLI version",
+    createdAt: "Requested",
+    timeLeft: "Time left",
+    statusLabel: "Status",
+    warning:
+      "If you did not start this yourself, reject it. The computer name and version are reported by the CLI and are not verified.",
+    approve: "Approve",
+    reject: "Reject",
+    approved: "Approved, the CLI can now collect the private keys",
+    rejected: "Request rejected",
+    status: {
+      PENDING: "Waiting",
+      APPROVED: "Approved, not collected",
+      REJECTED: "Rejected",
+      COLLECTED: "Exported",
+      CANCELLED: "Cancelled",
+      EXPIRED: "Expired"
+    }
+  },
   privkeyLink: {
     title: "Download private key",
     desc: "An AI client created a one-time link for you. The key can be downloaded once; the link stops working right after.",
@@ -1437,6 +1483,8 @@ const en = {
     empty: "No sessions."
   },
   tokens: {
+    unattendedNote:
+      "This token exports the private keys of your own certificates without asking. Confirm your identity, and use it only for automation; it expires within one year.",
     edit: "Edit",
     editTitle: "Edit API token",
     editNote:
@@ -1478,6 +1526,7 @@ const en = {
       ssl_revoke: "Revoke SSL certificates",
       ssl_delete: "Delete SSL certificates",
       ssl_privkey: "Export SSL private keys",
+      ssl_privkey_unattended: "Export SSL private keys without a password",
       tools: "Certificate tools",
       ca_view: "View managed CAs",
       ca_manage: "Manage CAs",
@@ -1502,6 +1551,8 @@ const en = {
       ssl_delete: "Delete certificates, optionally revoking them",
       ssl_privkey:
         "Download private keys, PFX or Apple profiles with keys (account password still required)",
+      ssl_privkey_unattended:
+        "For CI and scheduled jobs: private keys of your own certificates only, every export is recorded",
       tools: "Analyze, inspect and convert; nothing is stored",
       ca_view: "List the CAs you manage and their certificate counts",
       ca_manage:
@@ -1794,6 +1845,9 @@ const en = {
       SSL_REVOKE: "Revoked SSL certificate",
       SSL_PRIVKEY_EXPORT: "Exported SSL private key",
       SSL_PRIVKEY_LINK: "Created a private key download link",
+      SSL_PRIVKEY_REQUEST: "Asked for a private key",
+      SSL_PRIVKEY_APPROVE: "Approved a private key export",
+      SSL_PRIVKEY_REJECT: "Rejected a private key export",
       CA_CREATE: "Created CA",
       CA_RENEW: "Renewed CA",
       CA_IMPORT: "Imported CA",
