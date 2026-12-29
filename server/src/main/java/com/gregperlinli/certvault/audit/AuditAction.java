@@ -30,6 +30,10 @@ public enum AuditAction {
     SSL_PRIVKEY_EXPORT(SSL, HIGH),
     /** A one-time private key download link was handed out (MCP) */
     SSL_PRIVKEY_LINK(SSL, SENSITIVE),
+    /** The CLI asked for a private key; the collection is an SSL_PRIVKEY_EXPORT */
+    SSL_PRIVKEY_REQUEST(SSL, SENSITIVE),
+    SSL_PRIVKEY_APPROVE(SSL, HIGH),
+    SSL_PRIVKEY_REJECT(SSL, NORMAL),
 
     // CA certificates
     CA_CREATE(CA, NORMAL),

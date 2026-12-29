@@ -64,28 +64,11 @@ jobs:
       - name: Rename JAR File
         run: mv server/target/*.jar server/target/certvault.jar
 
-      # 新增步骤：获取最后一次合并的 PR 号码
-      - name: Find Last Merged PR Number
-        continue-on-error: true
-        id: find_pr
-        run: |          # 通过 GitHub API 查询最近合并的 PR（按时间排序）
-          response=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-            "https://api.github.com/repos/${{ github.repository }}/pulls?state=closed&sort=updated&direction=desc&per_page=1")
-          pr_number=$(echo $response | jq -r '.[0].number')
-          echo "PR_NUMBER=$pr_number" >> $GITHUB_ENV
-
-      # 新增步骤：获取 PR 的评论内容
-      - name: Get PR Comments
-        continue-on-error: true
-        id: get_comments
+      # 从 CHANGELOG.md 提取上次发布之后的内容作为发布说明
+      - name: Write Release Notes
         run: |
-          comments=$(curl -s -H "Authorization: token ${{ secrets.GITHUB_TOKEN }}" \
-          "https://api.github.com/repos/${{ github.repository }}/pulls/${{ env.PR_NUMBER }}" | jq '.body')
-          formatted_comments=$(echo -e $comments | sed 's/^"//; s/"$//')
-          echo -e $formatted_comments > comments.md
-          sed -i 's/Pull Request/Release/g' comments.md
-          sed -i 's/pull request/release/g' comments.md
-          cat comments.md
+          sh scripts/release-notes.sh "$VERSION" > release-notes.md
+          cat release-notes.md
 
       - name: Create and Upload Release
         uses: softprops/action-gh-release@v2
@@ -95,4 +78,4 @@ jobs:
           draft: false
           prerelease: false
           files: server/target/certvault.jar
-          body_path: comments.md
+          body_path: release-notes.md

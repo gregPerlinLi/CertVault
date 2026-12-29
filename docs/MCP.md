@@ -177,6 +177,7 @@ Private keys never pass through MCP, because the model provider would see them. 
 
 - It opens a page of the web UI. The token's owner signs in there and downloads the key as PEM or as a password-protected PFX.
 - It works once, expires after `MCP_PRIVKEY_LINK_TTL`, and is refused for every other account and for API tokens.
+- If the AI can run commands on the machine that needs the key, the tools recommend `cvcli cert export` of the CertVault CLI instead: you approve the export under *CLI requests* in the web UI, and the key is written to a file. If the CLI is missing, the AI is told to ask you before installing it, and to offer the CLI's skill for AI agents along with it.
 - Creating the link (`SSL_PRIVKEY_LINK`) and downloading the key (`SSL_PRIVKEY_EXPORT`) are both audited.
 
 ## Security notes

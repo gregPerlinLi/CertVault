@@ -107,6 +107,7 @@ class McpStatelessFlowTest extends McpTestSupport {
                 "clientInfo", Map.of("name", "test", "version", "1")));
         assertEquals("CertVault", init.at("/result/serverInfo/name").asString());
         assertTrue(init.at("/result/instructions").asString().contains("Private keys are never sent"));
+        assertTrue(init.at("/result/instructions").asString().contains("never install it on your own"));
         // A read-only token can still POST to /mcp: it is not a write by itself
         assertFalse(toolNames(t).isEmpty());
     }

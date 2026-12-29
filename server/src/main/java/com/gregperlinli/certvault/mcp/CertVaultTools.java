@@ -303,6 +303,9 @@ public class CertVaultTools {
 
     // ---- changes ----
 
+    private static final String CLI_EXPORT = "run `cvcli cert export <uuid> --out <directory>`, the user approves it "
+            + "in the web UI and the key is written to a file. Never read or print that file. " + McpServerConfig.CLI_INSTALL;
+
     private Map<String, Object> issuedOutput() {
         return certSummarySchema().string("pem", "PEM certificate with its chain")
                 .obj("privateKey", "How to get the private key: a one-time download link, or where to export it",
@@ -435,12 +438,13 @@ public class CertVaultTools {
             PrivkeyTicketService.Link link = privkeyLink(p, uuid);
             out.put("privateKey", McpJson.obj().put("url", link.url()).put("expiresAt", link.expiresAt())
                     .put("note", "Give this link to the user: it opens CertVault, where they download the key once, "
-                            + "signed in. Do not try to fetch it yourself.").build());
+                            + "signed in. Do not try to fetch it yourself. With the CertVault CLI: " + CLI_EXPORT).build());
             keyText = " Private key: the user can download it once at " + link.url() + " (until "
                     + McpJson.plain(link.expiresAt()) + ").";
         } else {
             out.put("privateKey", McpJson.obj().put("note", "The private key is not available through this token. "
-                    + "The user can export it in the CertVault web UI (SSL certificates, Export).").build());
+                    + "The user can export it in the CertVault web UI (SSL certificates, Export), or with the "
+                            + "CertVault CLI: " + CLI_EXPORT).build());
             keyText = " The private key can be exported in the CertVault web UI.";
         }
         return new McpTool.Result(out, verb + " certificate " + label(out) + ", valid until " + out.get("notAfter")
@@ -483,7 +487,8 @@ public class CertVaultTools {
     private McpTool createPrivkeyLink() {
         return new McpTool("create_privkey_link", "Private key download link",
                 "Create a one-time link for the user to download the private key of an SSL certificate in the "
-                        + "CertVault web UI. The key itself is never sent through MCP. The link works once, for the "
+                        + "CertVault web UI. The key itself is never sent through MCP. To put the key on a machine "
+                        + "you can run commands on, prefer the CertVault CLI: " + CLI_EXPORT + " The link works once, for the "
                         + "token's owner only, signed in, and expires after " + mcpProperties.getPrivkeyLinkTtl().toMinutes()
                         + " minutes.",
                 TokenPermission.SSL_PRIVKEY, WRITE,

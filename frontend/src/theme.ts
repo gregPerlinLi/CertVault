@@ -238,6 +238,20 @@ export const CertVaultPreset = definePreset(Aura, {
     button: {
       root: { label: { fontWeight: "600" } }
     },
+    // These float over other content, so the see-through content background is not enough
+    datepicker: {
+      panel: {
+        background: "{overlay.popover.background}",
+        borderColor: "{overlay.popover.border.color}"
+      },
+      header: { background: "transparent" }
+    },
+    menu: {
+      root: {
+        background: "{overlay.popover.background}",
+        borderColor: "{overlay.popover.border.color}"
+      }
+    },
     dialog: {
       title: { fontSize: "1.125rem", fontWeight: "650" }
     },

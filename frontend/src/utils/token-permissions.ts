@@ -24,6 +24,12 @@ export const TOKEN_PERMISSIONS: PermissionDef[] = [
   { value: "ssl:revoke", scope: "write", minRole: 1, explicit: false },
   { value: "ssl:delete", scope: "write", minRole: 1, explicit: false },
   { value: "ssl:privkey", scope: "write", minRole: 1, explicit: true },
+  {
+    value: "ssl:privkey:unattended",
+    scope: "write",
+    minRole: 1,
+    explicit: true
+  },
   { value: "tools", scope: "write", minRole: 1, explicit: false },
   { value: "ca:view", scope: "admin", minRole: 2, explicit: false },
   { value: "ca:manage", scope: "admin", minRole: 2, explicit: false },
@@ -36,9 +42,13 @@ export const TOKEN_PERMISSIONS: PermissionDef[] = [
   { value: "audit:all", scope: "admin", minRole: 3, explicit: false }
 ];
 
+/** Exports private keys without a password: such tokens must expire, and handing them out needs a confirmation */
+export const UNATTENDED: ApiTokenPermission = "ssl:privkey:unattended";
+export const UNATTENDED_MAX_DAYS = 365;
+
 /** i18n key suffix of a permission: "ssl:read" -> "ssl_read" */
 export const permissionKey = (p: ApiTokenPermission) =>
-  p.replace(":", "_") as PermissionKey;
+  p.replace(/:/g, "_") as PermissionKey;
 
 export type PermissionKey =
   | "profile_read"
@@ -52,6 +62,7 @@ export type PermissionKey =
   | "ssl_revoke"
   | "ssl_delete"
   | "ssl_privkey"
+  | "ssl_privkey_unattended"
   | "tools"
   | "ca_view"
   | "ca_manage"

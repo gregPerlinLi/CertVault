@@ -240,6 +240,7 @@ export type ApiTokenPermission =
   | "ssl:revoke"
   | "ssl:delete"
   | "ssl:privkey"
+  | "ssl:privkey:unattended"
   | "tools"
   | "ca:view"
   | "ca:manage"
@@ -292,6 +293,35 @@ export interface PrivkeyDetailDTO {
   fingerprints: { sha256: string; pin: string; keyId: string };
   /** PKCS#8 DER, Base64 */
   encoded: string;
+}
+
+export type CliRequestStatus =
+  "PENDING" | "APPROVED" | "REJECTED" | "COLLECTED" | "CANCELLED" | "EXPIRED";
+
+/** A private key export the CLI asked for */
+export interface CliRequestDTO {
+  uuid: string;
+  status: CliRequestStatus;
+  /** Also shown by the CLI */
+  code: string;
+  /** Only the uuid is left of deleted ones */
+  certificates: {
+    uuid: string;
+    comment: string | null;
+    algorithm: string | null;
+    keySize: number | null;
+    notAfter: string | null;
+  }[];
+  /** Host name and version are what the CLI says */
+  hostName: string | null;
+  clientVersion: string | null;
+  requestIp: string | null;
+  signIn: "TOKEN" | "OAUTH";
+  signInName: string | null;
+  createdAt: string;
+  expiresAt: string;
+  decidedAt: string | null;
+  collectedAt: string | null;
 }
 
 export interface CreatedApiTokenDTO {
@@ -381,6 +411,9 @@ export type AuditAction =
   | "SSL_REVOKE"
   | "SSL_PRIVKEY_EXPORT"
   | "SSL_PRIVKEY_LINK"
+  | "SSL_PRIVKEY_REQUEST"
+  | "SSL_PRIVKEY_APPROVE"
+  | "SSL_PRIVKEY_REJECT"
   | "CA_CREATE"
   | "CA_RENEW"
   | "CA_IMPORT"

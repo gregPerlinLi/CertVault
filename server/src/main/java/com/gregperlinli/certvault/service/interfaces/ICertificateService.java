@@ -72,6 +72,11 @@ public interface ICertificateService extends IService<Certificate> {
      * @param owner username, under the same ownership rules as {@link #getCertificatePrivkey}
      * @return Base64 of the PEM private key
      */
+    /**
+     * Private key of a certificate the user owns; managing it or its CA is not enough
+     */
+    String getOwnCertificatePrivkey(String uuid, String owner) throws Exception;
+
     String getCertificatePrivkeyOf(String uuid, String owner) throws Exception;
 
     /**

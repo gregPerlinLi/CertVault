@@ -90,6 +90,8 @@ The following table lists the configurable parameters of the CertVault chart and
 | `serviceMonitor.enabled`                    | Enable Prometheus service monitor                                     | `true`                     |
 | `serviceMonitor.path`                       | Path for Prometheus metrics endpoint                                  | `/actuator/prometheus`     |
 | `serviceMonitor.port`                       | Port for Prometheus metrics endpoint                                  | `1999`                     |
+| `probes.enabled`                            | Startup, readiness and liveness probes; they need `health` in `management.endpointsInclude` | `true` |
+| `probes.startupSeconds`                     | Time a pod has to start, including database migrations                | `300`                      |
 | `resources.requests.cpu`                    | CPU request for the application container                             | `500m`                     |
 | `resources.requests.memory`                 | Memory request for the application container                          | `512Mi`                    |
 | `resources.limits.cpu`                      | CPU limit for the application container                               | `1000m`                    |

@@ -237,10 +237,27 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
               stop-color="var(--star-warn)"
               stop-opacity="0" />
           </radialGradient>
+          <!-- Faded stars are see-through: keep lines out of them -->
+          <mask
+            id="chain-lines"
+            height="100%"
+            maskUnits="userSpaceOnUse"
+            width="100%"
+            x="0"
+            y="0">
+            <rect fill="white" height="100%" width="100%" />
+            <circle
+              v-for="s in stars"
+              :key="s.idx"
+              fill="black"
+              :cx="s.x"
+              :cy="s.y"
+              :r="selected === s.idx ? s.r * 1.25 : s.r" />
+          </mask>
         </defs>
 
         <!-- Trust links -->
-        <g fill="none" stroke-linecap="round">
+        <g fill="none" mask="url(#chain-lines)" stroke-linecap="round">
           <path
             v-for="l in links"
             :key="l.id"
@@ -515,6 +532,8 @@ const onKey = (ev: KeyboardEvent, idx: number) => {
 }
 .star:hover .core,
 .star:focus-visible .core {
+  /* Larger than its cut-out in the lines, so it has to cover them */
+  opacity: 1;
   transform: scale(1.4);
 }
 .star:focus-visible .hit {

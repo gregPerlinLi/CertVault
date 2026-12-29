@@ -300,6 +300,14 @@ serviceMonitor:
   path: /actuator/prometheus
   port: 1999
 
+## Startup, readiness and liveness probes on the management port. They need the health endpoint in management.endpointsInclude
+## @param probes.enabled [default: true] Send traffic to a pod only when it is ready, and restart it when it hangs
+## @param probes.startupSeconds [default: 300] Time a pod has to start, including database migrations, before it is restarted
+##
+probes:
+  enabled: true
+  startupSeconds: 300
+
 ## Resource configuration for the application
 ## @param resources.requests.cpu [default: 500m] CPU request for the application container
 ## @param resources.requests.memory [default: 512Mi] Memory request for the application container

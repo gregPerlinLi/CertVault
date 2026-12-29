@@ -25,7 +25,8 @@ import com.gregperlinli.certvault.mapper.ApiTokenMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
 import com.gregperlinli.certvault.security.CertVaultAuthenticationToken;
 import com.gregperlinli.certvault.security.CertVaultPrincipal;
-import com.gregperlinli.certvault.security.TokenPermission;
+import com.gregperlinli.certvault.security.IdentityProof;
+import com.gregperlinli.certvault.security.IdentityVerifier;
 import com.gregperlinli.certvault.security.TokenPermission;
 import com.gregperlinli.certvault.security.TokenScope;
 import com.gregperlinli.certvault.service.interfaces.IApiTokenService;
@@ -56,8 +57,14 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
 
     private static final int MAX_EXPIRES_IN_DAYS = 3650;
 
+    /** For tokens that export private keys without a password; a leap year still counts as one year */
+    private static final int MAX_UNATTENDED_DAYS = 366;
+
     @Resource
     UserMapper userMapper;
+
+    @Resource
+    IdentityVerifier identityVerifier;
 
     @Override
     public CreatedApiTokenDTO createToken(String username, CreateApiTokenDTO dto) {
@@ -73,6 +80,9 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
         long active = this.count(new QueryWrapper<ApiToken>().eq("uid", user.getId()).eq("revoked", false));
         if ( active >= MAX_TOKENS_PER_USER ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "Too many API tokens, revoke unused tokens first.");
+        }
+        if ( unattended(permissions) ) {
+            checkUnattended(user, now, expiresAt, new IdentityProof(dto.getPassword(), dto.getPasskey()));
         }
 
         String raw = newRawToken();
@@ -99,6 +109,7 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
         if ( dto == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The request is empty.");
         }
+        boolean before = unattended(TokenPermission.parse(token.getPermissions()));
         UpdateWrapper<ApiToken> update = new UpdateWrapper<ApiToken>().eq("id", token.getId()).eq("revoked", false);
         if ( dto.getName() != null ) {
             token.setName(validName(dto.getName()));
@@ -118,6 +129,12 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
         if ( dto.getExpiresAt() != null || dto.getExpiresInDays() != null ) {
             token.setExpiresAt(expiry(LocalDateTime.now(), dto.getExpiresAt(), dto.getExpiresInDays()));
             update.set("expires_at", token.getExpiresAt());
+        }
+        // Granting it, or letting such a token live longer
+        if ( unattended(TokenPermission.parse(token.getPermissions()))
+                && (!before || dto.getExpiresAt() != null || dto.getExpiresInDays() != null) ) {
+            checkUnattended(user, LocalDateTime.now(), token.getExpiresAt(),
+                    new IdentityProof(dto.getPassword(), dto.getPasskey()));
         }
         if ( !this.update(update) ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PAGE_NOT_FIND.getResultCode(), "The API token does not exist.");
@@ -145,6 +162,10 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
             }
             expiresAt = now.plus(lifetime).truncatedTo(ChronoUnit.SECONDS);
         }
+        if ( unattended(TokenPermission.parse(token.getPermissions())) ) {
+            // Whoever rotates it gets a working value
+            checkUnattended(user, now, expiresAt, dto == null ? null : new IdentityProof(dto.getPassword(), dto.getPasskey()));
+        }
         String raw = newRawToken();
         boolean updated = this.update(new UpdateWrapper<ApiToken>()
                 .eq("id", token.getId()).eq("revoked", false).eq("token_hash", token.getTokenHash())
@@ -164,6 +185,19 @@ public class ApiTokenServiceImpl extends ServiceImpl<ApiTokenMapper, ApiToken> i
         token.setLastUsedAt(null);
         log.info("User [{}] rotated API token: {} ({})", username, token.getName(), token.getUuid());
         return new CreatedApiTokenDTO(raw, new ApiTokenDTO(token, user.getUsername()));
+    }
+
+    private static boolean unattended(Set<String> permissions) {
+        return permissions.contains(TokenPermission.SSL_PRIVKEY_UNATTENDED.getValue());
+    }
+
+    /** Tokens that export private keys without a password have to expire, and are only given out to the person */
+    private void checkUnattended(User user, LocalDateTime now, LocalDateTime expiresAt, IdentityProof proof) {
+        if ( expiresAt == null || expiresAt.isAfter(now.plusDays(MAX_UNATTENDED_DAYS)) ) {
+            throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(),
+                    "A token with the ssl:privkey:unattended permission must expire within one year.");
+        }
+        identityVerifier.verify(user, proof);
     }
 
     /** A token of the user that is not revoked (expired tokens may still be edited and rotated) */

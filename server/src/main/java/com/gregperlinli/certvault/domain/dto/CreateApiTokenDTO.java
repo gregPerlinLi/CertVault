@@ -2,6 +2,7 @@ package com.gregperlinli.certvault.domain.dto;
 
 import io.swagger.v3.oas.annotations.media.Schema;
 import lombok.*;
+import tools.jackson.databind.JsonNode;
 
 import java.util.Set;
 
@@ -40,4 +41,12 @@ public class CreateApiTokenDTO {
 
     @Schema(name = "expiresInDays", description = "Lifetime in days, null or 0 for never", example = "90", type = "integer", nullable = true)
     private Integer expiresInDays;
+
+    @ToString.Exclude
+    @Schema(name = "password", description = "Account password, only needed for the ssl:privkey:unattended permission", nullable = true)
+    private String password;
+
+    @ToString.Exclude
+    @Schema(name = "passkey", description = "Answer of a passkey, instead of the password", nullable = true)
+    private JsonNode passkey;
 }

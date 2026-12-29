@@ -8,7 +8,52 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
-## 3.12.2 - 2026-12-27
+## 4.1.0 - 2026-12-29
+
+### Added
+
+- Command palette: the search field in the header, or Ctrl+K (⌘K on a Mac), finds certificates and CAs by name, owner or UUID, opens every page, and runs actions such as requesting a certificate, switching the theme or signing out. It works with the keyboard alone, and finds commands by their Chinese and English names.
+
+### Fixed
+
+- Searching certificates, CAs, tokens and sessions ignores upper and lower case on PostgreSQL too: `root` finds `Example Root CA`.
+
+## 4.0.2 - 2026-12-29
+
+### Added
+
+- Helm chart: startup, readiness and liveness probes, so that a new pod gets requests only once it is ready, and an old one finishes its requests before it stops. **Upgrading**: if you changed `management.endpointsInclude`, it has to contain `health`, or set `probes.enabled: false`.
+
+### Changed
+
+- The MCP tools and instructions tell the AI to ask you before it installs the CLI, never to install it silently, and to offer the CLI's skill for AI agents in the same question.
+
+### Fixed
+
+- The calendar and other texts built into the components follow the language of the web UI. In Chinese the week starts on Monday.
+
+## 4.0.1 - 2026-12-29
+
+### Fixed
+
+- The calendar for choosing a date, such as the expiry of an API token, was so transparent that the form behind it showed through. The account menu and the export menu of the audit log had the same background and are fixed too.
+- In the trust constellation and the certificate chain, lines no longer show through faded stars, such as disabled CAs.
+
+## 4.0.0 - 2026-12-28
+
+The server side of CertVault CLI 4.0, which is released separately.
+
+### Added
+
+- **CLI requests**: the CLI can ask for the private keys of up to 20 SSL certificates, and you approve or reject the request in the web UI with your password or a passkey. Both show the same code. The keys are encrypted for the CLI process that asked and can be collected once.
+- Token permission `ssl:privkey:unattended` for CI and scheduled jobs: exports the private keys of the owner's own certificates without a password. Such tokens must expire within one year, and creating, extending or rotating one needs the password or a passkey.
+- Audit actions for requested, approved and rejected private key exports.
+
+### Changed
+
+- The MCP tools and instructions recommend the CLI for putting a private key on a machine, so that the key does not pass through the AI.
+
+## [3.12.2] - 2026-12-27
 
 ### Added
 
@@ -413,6 +458,7 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 First release: root and intermediate CAs, SSL certificates, import of CAs, user management with three roles, binding of users to CAs, OIDC sign-in, Docker Compose files and a Helm chart.
 
 [Unreleased]: https://github.com/gregPerlinLi/CertVault/commits/dev
+[3.12.2]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.12.2
 [3.0.19]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.19
 [3.0.15]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.15
 [2.11.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.11.0

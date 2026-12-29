@@ -385,7 +385,7 @@ const open = (s: Star) => {
               viewBox="0 0 6 6">
               <path class="cross-head" d="M0,0.5 L5.5,3 L0,5.5 Z" />
             </marker>
-            <!-- Hollow stars are see-through: keep lines out of them -->
+            <!-- Hollow and faded stars are see-through: keep lines out of them -->
             <mask
               id="sky-lines"
               height="100%"
@@ -394,13 +394,12 @@ const open = (s: Star) => {
               x="0"
               y="0">
               <rect fill="white" height="100%" width="100%" />
-              <template v-for="s in stars.all" :key="s.id">
-                <path
-                  v-if="s.foreign !== undefined"
-                  fill="black"
-                  :d="s.kind === 'issuer' ? diamond(s.r) : disc(s.r)"
-                  :transform="`translate(${s.x} ${s.y})`" />
-              </template>
+              <path
+                v-for="s in stars.all"
+                :key="s.id"
+                fill="black"
+                :d="s.kind === 'issuer' ? diamond(s.r) : disc(s.r)"
+                :transform="`translate(${s.x} ${s.y})`" />
             </mask>
           </defs>
 
@@ -748,6 +747,8 @@ const open = (s: Star) => {
 }
 .star:hover .core,
 .star:focus-visible .core {
+  /* Larger than its cut-out in the lines, so it has to cover them */
+  opacity: 1;
   transform: scale(1.6);
 }
 /* Stays the size of its cut-out in the lines */

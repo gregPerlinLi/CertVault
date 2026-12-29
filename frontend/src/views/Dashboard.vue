@@ -116,6 +116,7 @@ onBeforeUnmount(() => clearTimeout(timer));
     </div>
 
     <AboutDlg />
+    <CommandPalette />
   </div>
 </template>
 

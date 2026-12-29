@@ -26,7 +26,9 @@ const refTable = useTemplateRef<ComponentPublicInstance>("table");
 const { variant } = defineProps<{ variant: "ca" | "ssl" }>();
 
 /* Services */
+const route = useRoute();
 const confirm = useConfirm();
+const { changes } = useCommandPalette();
 const { t, fmtDate, fmtNumber } = useI18n();
 const { success, info, error, remove } = useNotify();
 const { isActive, getSignal } = useAsyncGuard();
@@ -38,7 +40,10 @@ const { isUser, isAdmin, isSuperadmin } = useUserStore();
 const loading = ref(false);
 /** Row action in progress, "<action>:<uuid>" */
 const busyRow = ref<string | null>(null);
-const searchKeyword = ref("");
+/** ?q= comes from the command palette */
+const linkedKeyword = () =>
+  typeof route.query.q === "string" ? route.query.q : "";
+const searchKeyword = ref(linkedKeyword());
 const filters = reactive({
   status: null as CertStatusFilter | null,
   algorithm: null as KeyAlgorithm | null,
@@ -190,6 +195,16 @@ watch(
 watch(sortParams, toFirstPage);
 watch(() => ({ ...filters }), toFirstPage);
 watchDebounced(searchKeyword, toFirstPage, { debounce: 500 });
+watch(
+  () => route.query.q,
+  (q) => {
+    // Leaving the page also clears it
+    if (typeof q === "string") {
+      searchKeyword.value = q;
+    }
+  }
+);
+watch(changes, () => refresh());
 usePageMotion({
   target: () => refTable.value?.$el,
   first: () => pagination.first,

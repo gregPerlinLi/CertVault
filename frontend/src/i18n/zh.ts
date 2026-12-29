@@ -61,7 +61,6 @@ const zh: typeof en = {
     superadmin: "超级管理员"
   },
   cross: {
-    waiting: "项待处理",
     intro:
       "让信任一个根证书的设备，也信任另一个 CA 签发的证书。不需要在设备上安装新的根证书，也不用重新签发证书。",
     uses: {
@@ -156,6 +155,8 @@ const zh: typeof en = {
     bundleHint: "上级签发证书与已发布的交叉证书（PKCS#7）"
   },
   nav: {
+    cliRequests: "CLI 请求",
+    waiting: "项待处理",
     cross: "交叉签发",
     integrations: "API 与集成",
     privkeyLink: "下载私钥",
@@ -189,6 +190,22 @@ const zh: typeof en = {
     switchLang: "Switch to English",
     langShort: "EN",
     userMenu: "账户菜单"
+  },
+  palette: {
+    title: "命令面板",
+    open: "搜索或执行命令",
+    placeholder: "输入命令、证书或 CA 名称…",
+    actions: "操作",
+    goTo: "前往",
+    interface: "界面与账户",
+    all: "查看全部 {n} 个结果",
+    empty: "没有匹配的结果",
+    searching: "正在搜索",
+    failed: "证书搜索失败，请稍后重试",
+    results: "{n} 个结果",
+    select: "选择",
+    run: "执行",
+    close: "关闭"
   },
   auth: {
     passkey: "使用通行密钥登录",
@@ -1334,6 +1351,50 @@ const zh: typeof en = {
     safetyAudit:
       "AI 发起的每次签发、续期和修改都记入审计日志，并标明来源客户端。"
   },
+  cli: {
+    pending: "待处理",
+    intro:
+      "CertVault CLI 导出私钥前会在这里征求你的同意。用你的账户发起的请求，只有你本人能处理。",
+    loading: "正在加载请求",
+    nonePending: "没有待处理的请求。",
+    review: "查看",
+    history: "最近 30 天",
+    historyDesc: "已处理、已取消或超时未处理的请求。",
+    empty: "还没有请求。",
+    details: "详细信息",
+    loadFailed: "请求加载失败",
+    notFound: "找不到该请求",
+    failed: "处理请求失败",
+    dlgTitle: "导出私钥",
+    dlgSubtitle: "CertVault CLI 请求你的批准",
+    code: "校验码",
+    codeHint: "请确认终端中显示的校验码与此相同，再批准。",
+    certificates: "证书（{n}）",
+    colCertificates: "证书",
+    validUntil: "有效期至 {date}",
+    host: "计算机",
+    ip: "IP 地址",
+    signIn: "登录方式",
+    signInKind: { TOKEN: "API 令牌", OAUTH: "浏览器登录" },
+    version: "CLI 版本",
+    createdAt: "请求时间",
+    timeLeft: "剩余时间",
+    statusLabel: "状态",
+    warning:
+      "如果不是你本人发起的，请拒绝。计算机名称和版本由 CLI 上报，未经验证。",
+    approve: "批准",
+    reject: "拒绝",
+    approved: "已批准，CLI 现在可以领取私钥",
+    rejected: "已拒绝请求",
+    status: {
+      PENDING: "待处理",
+      APPROVED: "已批准，未领取",
+      REJECTED: "已拒绝",
+      COLLECTED: "已导出",
+      CANCELLED: "已取消",
+      EXPIRED: "已过期"
+    }
+  },
   privkeyLink: {
     title: "下载私钥",
     desc: "AI 客户端为你生成了一个一次性链接。私钥只能下载一次，下载后链接立即失效。",
@@ -1386,6 +1447,8 @@ const zh: typeof en = {
     empty: "暂无会话。"
   },
   tokens: {
+    unattendedNote:
+      "此令牌导出你自己的证书私钥时不再询问。请确认身份，并只用于自动化；有效期最长一年。",
     edit: "编辑",
     editTitle: "编辑 API 令牌",
     editNote: "保存后令牌值不变，使用它的程序无需更新，新的权限立即生效。",
@@ -1426,6 +1489,7 @@ const zh: typeof en = {
       ssl_revoke: "吊销 SSL 证书",
       ssl_delete: "删除 SSL 证书",
       ssl_privkey: "导出 SSL 私钥",
+      ssl_privkey_unattended: "免密码导出 SSL 私钥",
       tools: "证书工具",
       ca_view: "查看管理的 CA",
       ca_manage: "管理 CA",
@@ -1449,6 +1513,8 @@ const zh: typeof en = {
       ssl_revoke: "将证书列入 CRL",
       ssl_delete: "删除证书，可同时吊销",
       ssl_privkey: "下载私钥、PFX 或含私钥的 Apple 描述文件（仍需账户密码）",
+      ssl_privkey_unattended:
+        "用于 CI 和定时任务：只能导出你自己的证书私钥，每次导出都会记录",
       tools: "解析、检查与格式转换，不保存任何内容",
       ca_view: "列出自己管理的 CA 及证书数量",
       ca_manage: "创建、导入、续期 CA，修改备注与启停",
@@ -1728,6 +1794,9 @@ const zh: typeof en = {
       SSL_REVOKE: "吊销 SSL 证书",
       SSL_PRIVKEY_EXPORT: "导出 SSL 私钥",
       SSL_PRIVKEY_LINK: "生成私钥下载链接",
+      SSL_PRIVKEY_REQUEST: "请求导出私钥",
+      SSL_PRIVKEY_APPROVE: "批准导出私钥",
+      SSL_PRIVKEY_REJECT: "拒绝导出私钥",
       CA_CREATE: "创建 CA",
       CA_RENEW: "续期 CA",
       CA_IMPORT: "导入 CA",

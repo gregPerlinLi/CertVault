@@ -16,6 +16,7 @@ declare global {
   const auditClients: typeof import('./src/composables/audit')['auditClients']
   const auditRisks: typeof import('./src/composables/audit')['auditRisks']
   const autoResetRef: typeof import('@vueuse/core')['autoResetRef']
+  const cliRequestTone: typeof import('./src/composables/cli-requests')['cliRequestTone']
   const computed: typeof import('vue')['computed']
   const computedAsync: typeof import('@vueuse/core')['computedAsync']
   const computedEager: typeof import('@vueuse/core')['computedEager']
@@ -146,10 +147,12 @@ declare global {
   const useBroadcastChannel: typeof import('@vueuse/core')['useBroadcastChannel']
   const useBrowserLocation: typeof import('@vueuse/core')['useBrowserLocation']
   const useCached: typeof import('@vueuse/core')['useCached']
+  const useCliRequests: typeof import('./src/composables/cli-requests')['useCliRequests']
   const useClipboard: typeof import('@vueuse/core')['useClipboard']
   const useClipboardItems: typeof import('@vueuse/core')['useClipboardItems']
   const useCloned: typeof import('@vueuse/core')['useCloned']
   const useColorMode: typeof import('@vueuse/core')['useColorMode']
+  const useCommandPalette: typeof import('./src/composables/command-palette')['useCommandPalette']
   const useCommonStore: typeof import('./src/stores/common')['useCommonStore']
   const useConfirmDialog: typeof import('@vueuse/core')['useConfirmDialog']
   const useCountdown: typeof import('@vueuse/core')['useCountdown']
@@ -216,6 +219,7 @@ declare global {
   const useMouseInElement: typeof import('@vueuse/core')['useMouseInElement']
   const useMousePressed: typeof import('@vueuse/core')['useMousePressed']
   const useMutationObserver: typeof import('@vueuse/core')['useMutationObserver']
+  const useNavigation: typeof import('./src/composables/navigation')['useNavigation']
   const useNavigatorLanguage: typeof import('@vueuse/core')['useNavigatorLanguage']
   const useNetwork: typeof import('@vueuse/core')['useNetwork']
   const useNotify: typeof import('./src/composables/notify')['useNotify']
@@ -254,6 +258,7 @@ declare global {
   const useSessionStorage: typeof import('@vueuse/core')['useSessionStorage']
   const useShare: typeof import('@vueuse/core')['useShare']
   const useSidebar: typeof import('./src/composables/sidebar')['useSidebar']
+  const useSignOut: typeof import('./src/composables/sign-out')['useSignOut']
   const useSlots: typeof import('vue')['useSlots']
   const useSorted: typeof import('@vueuse/core')['useSorted']
   const useSpeechRecognition: typeof import('@vueuse/core')['useSpeechRecognition']
@@ -325,6 +330,9 @@ declare global {
   // @ts-ignore
   export type { Locale, MessageKey } from './src/composables/i18n'
   import('./src/composables/i18n')
+  // @ts-ignore
+  export type { NavItem, NavGroup } from './src/composables/navigation'
+  import('./src/composables/navigation')
   // @ts-ignore
   export type { ThemeMode } from './src/composables/theme'
   import('./src/composables/theme')

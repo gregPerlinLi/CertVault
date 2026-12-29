@@ -8,7 +8,52 @@
 
 ## [未发布]
 
-## 3.12.2 - 2026-12-27
+## 4.1.0 - 2026-12-29
+
+### 新增
+
+- 命令面板：点击顶栏的搜索框，或按 Ctrl+K（Mac 上为 ⌘K），可以按名称、所有者或 UUID 查找证书和 CA，打开任意页面，以及执行申请证书、切换主题、退出登录等操作。全程可以只用键盘，命令的中英文名称都能搜到。
+
+### 修复
+
+- 使用 PostgreSQL 时，搜索证书、CA、令牌和会话也不再区分大小写：输入 `root` 能找到 `Example Root CA`。
+
+## 4.0.2 - 2026-12-29
+
+### 新增
+
+- Helm Chart 增加启动、就绪和存活探针：新 Pod 准备好之后才会接收请求，旧 Pod 处理完手上的请求才停止。**升级注意**：如果改过 `management.endpointsInclude`，其中必须包含 `health`，否则请设置 `probes.enabled: false`。
+
+### 变更
+
+- MCP 的工具和说明要求 AI 在安装 CLI 之前先征得你的同意，不得静默安装，并在询问时一并提供 CLI 的 AI 技能（Skill）。
+
+### 修复
+
+- 日历等组件自带的文字跟随界面语言。中文界面下，一周从星期一开始。
+
+## 4.0.1 - 2026-12-29
+
+### 修复
+
+- 选择日期的日历面板（例如设置 API 令牌的过期时间）过于透明，后面的表单会透出来。账户菜单和审计日志的导出菜单用的是同一种背景，也一并修复。
+- 信任星图和证书链图中，连线不再从停用的 CA 等变暗的星点里透出来。
+
+## 4.0.0 - 2026-12-28
+
+为 CertVault CLI 4.0 提供服务端支持，CLI 单独发布。
+
+### 新增
+
+- **CLI 请求**：CLI 可以请求导出最多 20 张 SSL 证书的私钥，由你在网页上用密码或通行密钥批准，也可以拒绝。终端和网页显示同一组校验码。私钥经过加密，只有发起请求的 CLI 进程能解开，并且只能领取一次。
+- 令牌权限 `ssl:privkey:unattended`，用于 CI 和定时任务：无需密码即可导出令牌所有者自己的证书私钥。这类令牌必须在一年内到期，创建、延长或轮换时需要密码或通行密钥。
+- 审计日志记录私钥导出的请求、批准和拒绝。
+
+### 变更
+
+- MCP 的工具和说明会建议用 CLI 把私钥放到机器上，避免私钥经过 AI。
+
+## [3.12.2] - 2026-12-27
 
 ### 新增
 
@@ -413,6 +458,7 @@
 首个正式版本：根 CA 与中间 CA、SSL 证书、导入 CA、三种角色的用户管理、CA 绑定用户、OIDC 登录、Docker Compose 文件和 Helm Chart。
 
 [未发布]: https://github.com/gregPerlinLi/CertVault/commits/dev
+[3.12.2]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.12.2
 [3.0.19]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.19
 [3.0.15]: https://github.com/gregPerlinLi/CertVault/releases/tag/v3.0.15
 [2.11.0]: https://github.com/gregPerlinLi/CertVault/releases/tag/v2.11.0
