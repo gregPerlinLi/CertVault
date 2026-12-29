@@ -8,6 +8,20 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.0.2 - 2026-12-29
+
+### Added
+
+- Helm chart: startup, readiness and liveness probes, so that a new pod gets requests only once it is ready, and an old one finishes its requests before it stops. **Upgrading**: if you changed `management.endpointsInclude`, it has to contain `health`, or set `probes.enabled: false`.
+
+### Changed
+
+- The MCP tools and instructions tell the AI to ask you before it installs the CLI, never to install it silently, and to offer the CLI's skill for AI agents in the same question.
+
+### Fixed
+
+- The calendar and other texts built into the components follow the language of the web UI. In Chinese the week starts on Monday.
+
 ## 4.0.1 - 2026-12-29
 
 ### Fixed
