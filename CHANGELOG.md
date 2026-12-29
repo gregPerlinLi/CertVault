@@ -8,6 +8,13 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.0.1 - 2026-12-29
+
+### Fixed
+
+- The calendar for choosing a date, such as the expiry of an API token, was so transparent that the form behind it showed through. The account menu and the export menu of the audit log had the same background and are fixed too.
+- In the trust constellation and the certificate chain, lines no longer show through faded stars, such as disabled CAs.
+
 ## 4.0.0 - 2026-12-28
 
 The server side of CertVault CLI 4.0, which is released separately.
