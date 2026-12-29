@@ -112,6 +112,17 @@ class CaRulesFlowTest {
     }
 
     @Test
+    void searchIgnoresCase() throws Exception {
+        Map<String, Object> body = request(null, true, 3650);
+        body.put("comment", "Example Root CA");
+        String ca = uuid(call(post(BASE), owner, body));
+        for ( String keyword : List.of("root ca", "EXAMPLE", ca.toUpperCase(Locale.ROOT)) ) {
+            JsonNode r = call(get(BASE).param("keyword", keyword).param("page", "1").param("limit", "5"), owner, Map.of());
+            assertEquals(ca, r.at("/data/list/0/uuid").asString(), keyword + ": " + r);
+        }
+    }
+
+    @Test
     void onlyTheOwnerOrASuperadminBinds() throws Exception {
         String ca = uuid(issue(null, true, 3650));
         Map<String, String> binding = Map.of("caUuid", ca, "username", user);

@@ -191,6 +191,22 @@ const zh: typeof en = {
     langShort: "EN",
     userMenu: "账户菜单"
   },
+  palette: {
+    title: "命令面板",
+    open: "搜索或执行命令",
+    placeholder: "输入命令、证书或 CA 名称…",
+    actions: "操作",
+    goTo: "前往",
+    interface: "界面与账户",
+    all: "查看全部 {n} 个结果",
+    empty: "没有匹配的结果",
+    searching: "正在搜索",
+    failed: "证书搜索失败，请稍后重试",
+    results: "{n} 个结果",
+    select: "选择",
+    run: "执行",
+    close: "关闭"
+  },
   auth: {
     passkey: "使用通行密钥登录",
     title: "登录 {app}",

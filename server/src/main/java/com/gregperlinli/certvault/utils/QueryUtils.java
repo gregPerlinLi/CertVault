@@ -6,6 +6,7 @@ import com.gregperlinli.certvault.domain.entities.User;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.Locale;
 
 /**
  * Shared helpers for list queries (search, filter and sort)
@@ -116,7 +117,8 @@ public class QueryUtils {
     }
 
     /**
-     * Match a keyword against several columns, and optionally a set of owner ids
+     * Match a keyword against several columns, and optionally a set of owner ids. Ignores upper and lower case on
+     * every database: LIKE alone does so only on MySQL.
      *
      * @param wrapper     query wrapper
      * @param keyword     keyword
@@ -129,13 +131,13 @@ public class QueryUtils {
         if ( !hasText(keyword) ) {
             return;
         }
-        String kw = keyword.trim();
+        String kw = keyword.trim().toLowerCase(Locale.ROOT);
         wrapper.and(w -> {
             for ( int i = 0; i < columns.length; i++ ) {
                 if ( i > 0 ) {
                     w.or();
                 }
-                w.like(columns[i], kw);
+                w.like("LOWER(" + columns[i] + ")", kw);
             }
             if ( ownerColumn != null && ownerIds != null && !ownerIds.isEmpty() ) {
                 w.or().in(ownerColumn, ownerIds);

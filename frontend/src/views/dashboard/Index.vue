@@ -295,6 +295,8 @@ const refresh = async () => {
 };
 
 /* Hooks */
+const { changes } = useCommandPalette();
+watch(changes, () => refresh());
 onBeforeMount(() => refresh());
 </script>
 
