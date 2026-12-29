@@ -1,148 +1,173 @@
 <div align="center">
-    <img src="docs/img/Logo.svg" width="240" alt="Logo">
-    <br/>
-    <p style="font-size: large"><strong>自签署 SSL 证书颁发与管理平台</strong></p>
-    <a href="https://github.com/gregPerlinLi/CertVault/releases"><img src="https://img.shields.io/github/v/release/gregPerlinLi/CertVault" alt="Latest release" /></a>
-    <a href="https://github.com/gregPerlinLi/CertVault/actions/workflows/backend-ci.yaml"><img src="https://img.shields.io/github/actions/workflow/status/gregPerlinLi/CertVault/backend-ci.yaml?branch=dev" alt="CI status" /></a>
-    <a href="https://github.com/gregPerlinLi/CertVault/blob/main/LICENSE"><img src="https://img.shields.io/github/license/gregPerlinLi/CertVault" alt="License" /></a>
-    <a href="https://github.com/gregPerlinLi/CertVault/issues"><img src="https://img.shields.io/github/issues/gregPerlinLi/CertVault?color=f85149" alt="Issues" /></a>
-    <a href="https://github.com/gregPerlinLi/CertVault/issues?q=is%3Aissue%20state%3Aclosed"><img src="https://img.shields.io/github/issues-closed/gregPerlinLi/CertVault?color=ab7df8" alt="Closed issues" /></a>
-    <a href="https://github.com/gregPerlinLi/CertVault/contributors"><img src="https://img.shields.io/github/contributors/gregPerlinLi/CertVault" alt="Contributors" /> </a>
-    <a href="https://github.com/gregPerlinLi/CertVault/commits"><img src="https://img.shields.io/github/commit-activity/t/gregPerlinLi/CertVault" alt="Commit activity" /> </a>
-    <a href="https://github.com/gregPerlinLi/CertVault/stargazers"><img src="https://img.shields.io/github/stars/gregPerlinLi/CertVault" alt="Stars" /></a>
-    <a href="https://github.com/gregPerlinLi/CertVault/releases"><img src="https://img.shields.io/github/downloads/gregPerlinLi/CertVault/total" alt="GitHub Downloads"></a>
+
+<img src="docs/img/Logo.svg" width="320" alt="CertVault">
+
+**自己运行证书颁发机构，让整个团队在网页上申请和管理证书。**
+
+[![Release](https://img.shields.io/github/v/release/gregPerlinLi/CertVault)](https://github.com/gregPerlinLi/CertVault/releases)
+[![CI](https://img.shields.io/github/actions/workflow/status/gregPerlinLi/CertVault/backend-ci.yaml?branch=dev)](https://github.com/gregPerlinLi/CertVault/actions/workflows/backend-ci.yaml)
+[![License](https://img.shields.io/github/license/gregPerlinLi/CertVault)](LICENSE)
+
+**中文** · [English](README.md)
+
+[快速开始](#快速开始) · [使用文档](https://github.com/gregPerlinLi/CertVault/wiki/Home-CN) · [命令行工具](https://github.com/gregPerlinLi/CertVaultCLI/blob/main/README_CN.md) · [更新日志](CHANGELOG_CN.md)
+
 </div>
 
----
+<picture>
+  <source media="(prefers-color-scheme: light)" srcset="docs/img/readme/dashboard-light.zh.webp">
+  <img src="docs/img/readme/dashboard.zh.webp" alt="仪表盘，包含信任星图和到期跑道">
+</picture>
 
-> **中文 | [English](README.md)**
+CertVault 是一个自托管的私有 PKI，适合内部服务、测试环境和设备。管理员创建或导入 CA，并决定谁可以使用；用户自己申请、续期和导出 SSL 证书，可以用网页、终端、API 或 AI 客户端。
 
-## 🌍 CertVault 是什么
+## 功能
 
+- **证书**：申请、续期、吊销，导出为 PEM、DER、PFX 或 Apple 描述文件，支持 RSA、EC 和 Ed25519 密钥。
+- **CA**：创建根 CA 和中间 CA，导入已有的 CA，发布吊销列表，并可通过交叉签发更换根证书。
+- **权限**：三种角色，用户只能用绑定给自己的 CA 签发证书。
+- **登录**：密码、通行密钥，以及 OIDC 第三方登录。
+- **私钥**：在数据库中加密保存，从网页导出时需要账户密码或通行密钥。
+- **审计**：记录变更、私钥导出和登录。
+- **自动化**：可在服务器上自动续期的[命令行工具](https://github.com/gregPerlinLi/CertVaultCLI/blob/main/README_CN.md)、可细分令牌权限的 REST API，以及供 AI 客户端使用的 MCP。
+- **运维**：支持 Docker 和 Kubernetes、PostgreSQL 和 MySQL，提供健康检查和 Prometheus 指标。
+- **界面**：中文和英文，浅色和深色，电脑和手机都能用。
 
-CertVault 是一个专注于自签署 SSL 证书签发与管理的平台，提供了一套可扩展、可配置的解决方案。它通过模块化设计实现了证书全生命周期管理，支持自签署 CA 证书创建、SSL 证书签发、证书详情查看、评论编辑、导出及自动续期功能。平台采用前后端分离架构（Vue.js 3 + Spring Boot 3），支持 MySQL/PostgreSQL 双数据库适配，并通过 Helm Chart 和 Docker Compose 实现多环境部署。集成 Prometheus 监控与 OIDC 认证体系，确保系统可观测性和高安全性。
+## 截图
 
+| 证书列表 | 证书链 |
+|---|---|
+| ![SSL 证书列表，显示状态和到期时间](docs/img/readme/certificates.zh.webp) | ![证书到根证书的完整信任链](docs/img/readme/chain.zh.webp) |
+| **命令面板**（`Ctrl+K` / `⌘K`） | **AI 客户端（MCP）** |
+| ![命令面板，搜索到几张证书](docs/img/readme/palette.zh.webp) | ![连接 AI 客户端](docs/img/readme/mcp.zh.webp) |
 
-<table>
-  <tr>
-    <td width="50%" align="center"><b>仪表盘</b></td>
-    <td width="50%" align="center"><b>CA 证书管理</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/img/Screenshot2.png"></td>
-    <td><img src="docs/img/Screenshot1.png"></td>
-  </tr>
-  <tr>
-    <td width="50%" align="center"><b>SSL 证书管理</b></td>
-    <td width="50%" align="center"><b>用户管理</b></td>
-  </tr>
-  <tr>
-    <td><img src="docs/img/Screenshot3.png"></td>
-    <td><img src="docs/img/Screenshot4.png"></td>
-  </tr>
-</table>
+截图中的数据均为虚构。
 
-## 🎯 设计初衷
+## 快速开始
 
-随着企业级应用对 HTTPS 安全性的要求提升，自签署证书在开发测试、私有化部署等场景中广泛应用。但传统手动管理方式存在以下痛点：
-1. **管理低效**：证书有效期跟踪、权限分配、版本迭代等操作依赖人工记录，易出现证书过期或权限失控
-2. **安全性不足**：缺乏统一密钥管理体系，敏感数据存储和传输存在泄露风险
-3. **扩展性差**：无法适配不同环境（开发/生产）的数据库和部署需求
-4. **审计缺失**：缺乏操作日志和权限变更追踪机制
+以下步骤在你自己的电脑上运行 CertVault 和 PostgreSQL，需要 Docker（含 Compose）和 OpenSSL。
 
-CertVault 的设计目标是：
-- 🛠 **自动化管理**：通过 API 化证书生命周期管理，支持自动续期
-- 🔒 **安全增强**：采用加密存储敏感数据，集成 OIDC 认证体系，实现细粒度 RBAC 权限控制
-- 🔄 **环境适配**：支持 Docker/Kubernetes 多环境部署，兼容主流数据库系统
-- 📊 **可观测性**：通过 Prometheus/Grafana 实现证书状态和系统性能的可视化监控
-- 🤝 **开源协作**：提供完整文档和社区贡献机制，促进生态共建
+1. 在空目录中把以下内容保存为 `compose.yaml`：
 
-该平台特别适用于需要自主掌控证书体系的私有化部署场景，如企业内部服务、微服务网关、IoT 设备证书管理等场景。
+   ```yaml
+   services:
+     certvault:
+       image: ghcr.io/gregperlinli/certvault:4.1.0
+       restart: always
+       depends_on:
+         db:
+           condition: service_healthy
+       ports:
+         - "127.0.0.1:1888:1888"
+       environment:
+         SPRING_PROFILES_ACTIVE: prod
+         SERVER_BASE_URL: ${SERVER_BASE_URL}
+         AUTH_REFRESH_COOKIE_SECURE: ${AUTH_REFRESH_COOKIE_SECURE:-true}
+         DATABASE_TYPE: postgresql
+         SPRING_DATASOURCE_DRIVER: org.postgresql.Driver
+         SPRING_DATASOURCE_URL: jdbc:postgresql://db:5432/certvault
+         SPRING_DATASOURCE_USERNAME: certvault
+         SPRING_DATASOURCE_PASSWORD: ${DB_PASSWORD}
+         SPRING_RSA_PRIVATE_KEY: ${RSA_PRIVATE_KEY}
+         AUTH_JWT_PRIVATE_KEY: ${JWT_PRIVATE_KEY}
+         SUPERADMIN_EMAIL: ${SUPERADMIN_EMAIL}
+         SUPERADMIN_PASSWORD: ${SUPERADMIN_PASSWORD}
+         ENABLE_OIDC: "false"
+     db:
+       image: postgres:17-alpine
+       restart: always
+       environment:
+         POSTGRES_DB: certvault
+         POSTGRES_USER: certvault
+         POSTGRES_PASSWORD: ${DB_PASSWORD}
+       volumes:
+         - db-data:/var/lib/postgresql/data
+       healthcheck:
+         test: ["CMD", "pg_isready", "-U", "certvault", "-d", "certvault"]
+         interval: 5s
+         timeout: 3s
+         retries: 20
+   volumes:
+     db-data:
+   ```
 
-## 🚀 功能
+2. 在同一目录中生成密钥和密码：
 
-### 核心功能
+   ```bash
+   umask 077
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out rsa.key
+   openssl genpkey -algorithm RSA -pkeyopt rsa_keygen_bits:2048 -out jwt.key
+   cat > .env <<EOF
+   SERVER_BASE_URL=http://localhost:1888
+   AUTH_REFRESH_COOKIE_SECURE=false
+   DB_PASSWORD=$(openssl rand -hex 24)
+   SUPERADMIN_EMAIL=admin@example.com
+   SUPERADMIN_PASSWORD=$(openssl rand -hex 12)
+   RSA_PRIVATE_KEY=$(openssl base64 -A -in rsa.key)
+   JWT_PRIVATE_KEY=$(openssl base64 -A -in jwt.key)
+   EOF
+   ```
 
-- 🔐 **证书管理**  
-  支持自签署 CA 创建、SSL 证书签发、证书详情查看、评论编辑、导出和续期
-- 🛠 **用户权限**  
-  基于 RBAC 的访问控制、角色绑定、用户角色管理及审计日志
-- 🌐 **多环境部署**  
-  支持 MySQL/PostgreSQL 数据库，提供 Docker Compose 和 Helm Chart 部署方案
-- 🔍 **监控集成**  
-  提供 Prometheus 监控指标，支持 Grafana 集成
-- 🔑 **安全增强**  
-  OIDC 与通行密钥（WebAuthn）认证、敏感数据加密存储、细粒度 API 权限
-- 🤖 **AI 客户端（MCP）**  
-  通过 MCP 在 Claude、Cursor、VS Code 中查询、签发和续期证书，使用 OAuth 登录，私钥不会经过 AI
+3. 启动，并查看密码：
 
-## 技术栈
+   ```bash
+   docker compose up -d
+   grep SUPERADMIN_PASSWORD .env
+   ```
 
-### 🌐 前端
+4. 等待几秒后打开 <http://localhost:1888>，用 `superadmin` 登录。如果页面还打不开，可以用 `docker compose logs -f certvault` 查看进度，出现 `Started CertVaultApplication` 就表示已启动。
 
-- **Vue.js 3** + **Vite**
-- **PrimeVue** UI 组件
-- **TailwindCSS** 响应式样式
-- **TypeScript** 类型化开发
+> [!IMPORTANT]
+> 请把 `rsa.key` 另外备份一份。数据库中的所有私钥都用它加密，丢失后无法恢复。
 
-### 🖥️ 后端
+接下来可以[创建 CA 并签发第一张证书](https://github.com/gregPerlinLi/CertVault/wiki/Quick-Start-CN)。正式使用时请启用 HTTPS，并按照 [Docker](https://github.com/gregPerlinLi/CertVault/wiki/Deployment-Docker-CN) 或 [Kubernetes](https://github.com/gregPerlinLi/CertVault/wiki/Deployment-Kubernetes-CN) 部署指南操作。
 
-- **Java 25** + **Spring Boot 4**
-- **MyBatis-Plus** ORM 框架
-- **Druid** 数据库连接池
-- **Helm Chart** Kubernetes 部署
+## 终端、脚本和 CI
 
-### 📦 其他
+[CertVault CLI](https://github.com/gregPerlinLi/CertVaultCLI/blob/main/README_CN.md)（`cvcli`）既有终端界面，也有适合脚本的命令，还能在服务器上自动续期证书并重载服务。
 
-- **Kubernetes** 容器编排
-- **Prometheus** 监控指标
-- **传统/OIDC/通行密钥** 认证
-- **MySQL/PostgreSQL** 数据库
+```bash
+curl -fsSL https://raw.githubusercontent.com/gregPerlinLi/CertVaultCLI/main/install.sh | sh
+cvcli login https://certvault.example.com
+cvcli cert list
+```
 
-## 🖋️ 快速开始
+CLI 可以通过浏览器或 API 令牌登录。使用浏览器登录时，服务器需要设置 `OAUTH_SERVER_ENABLED=true` 并使用 HTTPS 地址。
 
-### 前提条件
-- Docker 
-- Docker Compose
+## AI 客户端
 
-### 安装
+在服务器上启用 MCP 后，OpenCode、Codex、Claude、Cursor 和 VS Code 可以查询、签发和续期证书。它们只有你允许的权限，也看不到私钥。详见 [AI 客户端（MCP）](https://github.com/gregPerlinLi/CertVault/wiki/MCP-CN)。
+
+## 文档
+
+| 你想做什么 | 阅读 |
+|---|---|
+| 了解 CA、证书链、绑定和角色 | [基本概念](https://github.com/gregPerlinLi/CertVault/wiki/Concepts-CN) |
+| 在服务器和设备上安装证书 | [导出与安装](https://github.com/gregPerlinLi/CertVault/wiki/Export-and-Install-CN) |
+| 使用命令行 | [CertVault CLI](https://github.com/gregPerlinLi/CertVault/wiki/CLI-CN) |
+| 调用 API | [REST API](https://github.com/gregPerlinLi/CertVault/wiki/REST-API-CN) |
+| 查找配置项 | [配置参考](https://github.com/gregPerlinLi/CertVault/wiki/Configuration-CN) |
+| 备份或升级 | [备份与升级](https://github.com/gregPerlinLi/CertVault/wiki/Backup-and-Upgrade-CN) |
+| 解决问题 | [故障排查](https://github.com/gregPerlinLi/CertVault/wiki/Troubleshooting-CN) |
+
+## 从源码构建
+
+需要 JDK 25、Maven、Node.js 22 或更高版本，以及 pnpm。
+
 ```bash
 git clone https://github.com/gregPerlinLi/CertVault.git
-cd docker-compose
-docker compose -f docker-compose-with-postgres.yml up -d
+cd CertVault
+make    # 生成 certvault.jar
 ```
-## 📚 使用指南
 
-- [如何部署](docs/Deployment_CN.md)
-- [连接 AI 客户端（MCP）](docs/MCP_CN.md)
-- [CA 交叉签发](docs/Cross-signing_CN.md)
-- [如何使用](https://github.com/gregPerlinLi/CertVault/wiki/Home-CN)
-- [更新日志](CHANGELOG_CN.md)
+服务端使用 Java 和 Spring Boot，网页使用 TypeScript、Vue 和 PrimeVue。
 
-## ⚙️ API 文档
+## 参与贡献
 
-[CertVault API 文档（英文）](https://gregperlinli.github.io/certvault-api-doc/)
+欢迎反馈问题和提交 Pull Request，请先阅读[贡献指南](CONTRIBUTING.md)和[行为准则](CODE_OF_CONDUCT.md)。发现安全漏洞时，请按 [SECURITY.md](SECURITY.md) 中的方式报告，不要公开提交 Issue。
 
-## 🧰 相关项目
+相关项目：[CertVault CLI](https://github.com/gregPerlinLi/CertVaultCLI/blob/main/README_CN.md) · [Helm Chart](https://github.com/gregPerlinLi/certvault-charts) · [API 文档](https://gregperlinli.github.io/certvault-api-doc/)
 
-- [CertVault CLI](https://github.com/gregPerlinLi/CertVaultCLI): CertVault 的命令行工具
-- [CertVault Charts](https://github.com/gregPerlinLi/certvault-charts): CertVault 的 Helm Chart
-- [CertVault API Docs](https://github.com/gregPerlinLi/certvault-api-doc): CertVault 平台 API 文档
+## 许可证
 
-## 📊 统计
-
-<img alt="Alt" src="https://repobeats.axiom.co/api/embed/cf9bca15eb390e1b9ee9cb5564672e8bf7760618.svg" title="Repobeats analytics image"/>
-
-## 🤝 贡献
-贡献使开源社区成为学习、启发和创造的绝佳场所。您所做的任何贡献都**非常宝贵**。
-
-如果您有改进建议，请 fork 仓库并创建 pull request。您也可以直接提交带有 "enhancement" 标签的 issue。别忘了给项目点赞～
-
-## 📄 行为准则
-请阅读 [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md) 了解我们的行为准则，以及提交 pull request 的流程。
-
-## 🛡️ 安全
-更多信息请参见 [SECURITY.md](SECURITY.md)。
-
-## 📝 许可证
-本项目基于 Apache 2.0 许可证发布 - 具体信息请参见 [LICENSE](LICENSE) 文件。
+[Apache License 2.0](LICENSE)

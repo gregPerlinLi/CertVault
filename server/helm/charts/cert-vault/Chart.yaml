@@ -33,10 +33,10 @@ annotations:
       url: https://github.com/gregPerlinLi/CertVault/issues
   artifacthub.io/screenshots: |
     - title: Dashboard
-      url: https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/docs/img/Screenshot2.png
-    - title: CA Certificate Management
-      url: https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/docs/img/Screenshot1.png
-    - title: SSL Certificate Management
-      url: https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/docs/img/Screenshot3.png
-    - title: User Management
-      url: https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/docs/img/Screenshot4.png
+      url: https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/docs/img/readme/dashboard.en.webp
+    - title: SSL certificates
+      url: https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/docs/img/readme/certificates.en.webp
+    - title: Certificate chain
+      url: https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/docs/img/readme/chain.en.webp
+    - title: AI clients (MCP)
+      url: https://raw.githubusercontent.com/gregPerlinLi/CertVault/main/docs/img/readme/mcp.en.webp
