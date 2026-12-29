@@ -50,7 +50,7 @@ CertVault automates the issuance, management, and lifecycle control of self-sign
 
 ## Evidence on Hand
 
-- Product screenshots: `docs/img/Screenshot1.png` (CA management), `Screenshot2.png` (dashboard), `Screenshot3.png` (SSL management), `Screenshot4.png` (user management).
+- Product screenshots: `docs/img/readme/` (dashboard in dark and light, SSL certificates, certificate chain, command palette, AI clients), each in English and Chinese, with fictional data.
 - Docs: `README.md` / `README_CN.md`, `docs/Deployment*.md`, `docs/Configuration*.md`.
 - Related projects: CertVault CLI, CertVault Charts, CertVault API Docs.
 - Not on hand: customer names, testimonials, adoption numbers, benchmarks, or security certifications. Do not fabricate any of these.
