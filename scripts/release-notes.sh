@@ -14,7 +14,7 @@ cd "$(dirname "$0")/.."
 # Shared by both awk calls: 3.12.2 -> 3012002
 NUM='function num(v, p) { split(v, p, "."); return p[1] * 1000000 + p[2] * 1000 + p[3] }'
 
-PREVIOUS=${2:-$(git ls-remote --tags origin 2>/dev/null | awk -v version="$VERSION" "$NUM"'
+PREVIOUS=${2:-$(git ls-remote --tags origin | awk -v version="$VERSION" "$NUM"'
   match($2, /^refs\/tags\/v[0-9]+\.[0-9]+\.[0-9]+$/) {
     v = substr($2, 12)
     if (num(v) < num(version) && num(v) > num(best)) best = v
