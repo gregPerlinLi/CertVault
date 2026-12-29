@@ -383,6 +383,8 @@ release-new-version:
     - job: package-build:main
       artifacts: true
   script:
+    # The checkout belongs to another user; without this git refuses to look up the previous release
+    - git config --global --add safe.directory "${CI_PROJECT_DIR}"
     # The release step runs separately from script, so hand the notes over as a file.
     - sh scripts/release-notes.sh "${VERSION}" > release-notes.md
     - echo "Creating release for v${VERSION}"
