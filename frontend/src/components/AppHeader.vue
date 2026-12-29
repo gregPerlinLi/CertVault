@@ -1,8 +1,6 @@
 <script setup lang="ts">
 import type { MessageKey } from "@/composables/i18n";
 import type { ThemeMode } from "@/composables/theme";
-import { logout } from "@api/authentication";
-import { useConfirm } from "primevue/useconfirm";
 
 // Emits
 defineEmits<{ openMenu: [] }>();
@@ -10,19 +8,17 @@ defineEmits<{ openMenu: [] }>();
 /* Services */
 const route = useRoute();
 const router = useRouter();
-const confirm = useConfirm();
 const { t, locale } = useI18n();
 const { preference, setPreference } = useTheme();
-const { success, info, error, remove } = useNotify();
 const { pinned, toggle: toggleSidebar } = useSidebar();
 const { visible: aboutOpen } = useAbout();
+const { visible: paletteOpen, shortcut } = useCommandPalette();
+const { busy, trySignOut } = useSignOut();
 
 /* Stores */
-const user = useUserStore();
-const { displayName, username, displayRole, getRoleClass } = user;
+const { displayName, username, displayRole, getRoleClass } = useUserStore();
 
 /* Reactives */
-const busy = ref(false);
 const userMenu = useTemplateRef("user-menu");
 
 /* Computed */
@@ -91,30 +87,6 @@ const cycleTheme = (ev: MouseEvent) => {
 const toggleLocale = () => {
   locale.value = locale.value === "zh-CN" ? "en" : "zh-CN";
 };
-const trySignOut = () =>
-  confirm.require({
-    header: t("auth.signOutHeader"),
-    message: t("auth.signOutMessage"),
-    icon: "pi pi-sign-out",
-    acceptProps: { severity: "danger", label: t("auth.signOut") },
-    accept: async () => {
-      busy.value = true;
-      const msg = info(t("auth.signingOut"));
-
-      try {
-        await logout({ abort: { timeout: -1 } });
-
-        user.clear();
-        router.push("/");
-        success(t("auth.signedOut"));
-      } catch (err: unknown) {
-        error((err as Error).message, t("auth.signOutFailed"));
-      }
-
-      remove(msg);
-      busy.value = false;
-    }
-  });
 const menuOpen = ref(false);
 </script>
 
@@ -167,6 +139,28 @@ const menuOpen = ref(false);
     </Transition>
 
     <div class="flex gap-1 items-center ml-auto">
+      <!-- Command palette: looks like a search field where there is room for one -->
+      <button
+        class="hidden md:flex mr-1 palette-trigger"
+        type="button"
+        aria-haspopup="dialog"
+        aria-keyshortcuts="Control+K Meta+K"
+        :aria-expanded="paletteOpen"
+        @click="paletteOpen = true">
+        <i class="pi pi-search text-xs" aria-hidden="true"></i>
+        <span class="grow text-left truncate">{{ t("palette.open") }}</span>
+        <kbd aria-hidden="true">{{ shortcut }}</kbd>
+      </button>
+      <Button
+        class="md:hidden"
+        icon="pi pi-search"
+        severity="secondary"
+        variant="text"
+        rounded
+        aria-haspopup="dialog"
+        :aria-expanded="paletteOpen"
+        :aria-label="t('palette.open')"
+        @click="paletteOpen = true"></Button>
       <ToggleIconButton
         v-tooltip.bottom="themeLabel"
         :aria-label="themeLabel"
@@ -218,6 +212,38 @@ const menuOpen = ref(false);
 }
 .side-fill[data-on] {
   opacity: 0.35;
+}
+.palette-trigger {
+  gap: 0.625rem;
+  align-items: center;
+  width: 13rem;
+  height: 2.25rem;
+  padding: 0 0.5rem 0 0.875rem;
+  border-radius: 999px;
+  background: var(--well);
+  border: 1px solid var(--hairline);
+  color: var(--ink-faint);
+  font-size: 0.8125rem;
+  cursor: pointer;
+  transition:
+    color var(--dur-fast) ease,
+    background-color var(--dur-fast) ease;
+}
+@media (width >= 80rem) {
+  .palette-trigger {
+    width: 18rem;
+  }
+}
+.palette-trigger:hover {
+  color: var(--ink);
+  background: var(--accent-soft);
+}
+.palette-trigger kbd {
+  flex-shrink: 0;
+  padding: 0.05rem 0.4rem;
+  border: 1px solid var(--hairline);
+  border-radius: 999px;
+  font-size: 0.6875rem;
 }
 .chip-chevron {
   transition: transform var(--dur) var(--ease-out);

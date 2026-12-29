@@ -31,6 +31,7 @@ declare module 'vue' {
     CliRequestDlg: typeof import('./src/components/dialog/cert/CliRequestDlg.vue')['default']
     Collapse: typeof import('./src/components/ui/Collapse.vue')['default']
     Column: typeof import('primevue/column')['default']
+    CommandPalette: typeof import('./src/components/CommandPalette.vue')['default']
     ConfirmDialog: typeof import('primevue/confirmdialog')['default']
     CreateNewUsrsDlg: typeof import('./src/components/dialog/user/CreateNewUsrsDlg.vue')['default']
     CreateUsrDlg: typeof import('./src/components/dialog/user/CreateUsrDlg.vue')['default']

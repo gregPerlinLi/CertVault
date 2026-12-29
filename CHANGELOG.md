@@ -8,6 +8,16 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.1.0 - 2026-12-29
+
+### Added
+
+- Command palette: the search field in the header, or Ctrl+K (⌘K on a Mac), finds certificates and CAs by name, owner or UUID, opens every page, and runs actions such as requesting a certificate, switching the theme or signing out. It works with the keyboard alone, and finds commands by their Chinese and English names.
+
+### Fixed
+
+- Searching certificates, CAs, tokens and sessions ignores upper and lower case on PostgreSQL too: `root` finds `Example Root CA`.
+
 ## 4.0.2 - 2026-12-29
 
 ### Added

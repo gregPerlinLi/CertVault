@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import type { MessageKey } from "@/composables/i18n";
 import { countCrossRequests } from "@api/admin/cert/cross";
 
 // Properties
@@ -16,19 +15,7 @@ const { visible: aboutOpen } = useAbout();
 
 /* Stores */
 const { displayRole, isAdmin, isSuperadmin } = useUserStore();
-
-/* Types */
-interface NavItem {
-  to: string;
-  label: MessageKey;
-  icon: string;
-  /** Things waiting for the user */
-  badge?: number;
-}
-interface NavGroup {
-  label: MessageKey;
-  items: NavItem[];
-}
+const { groups } = useNavigation();
 
 /* Cross-signing requests waiting for this user, checked again on every page */
 const waiting = ref(0);
@@ -58,91 +45,11 @@ const openAbout = () => {
 };
 
 /* Computed */
-const groups = computed<NavGroup[]>(() => {
-  const ret: NavGroup[] = [
-    {
-      label: "nav.overview",
-      items: [{ to: "/dashboard", label: "nav.dashboard", icon: "pi-gauge" }]
-    },
-    {
-      label: "nav.certificates",
-      items: [
-        {
-          to: "/dashboard/certificates/ca",
-          label: "nav.caCerts",
-          icon: "pi-building-columns"
-        },
-        {
-          to: "/dashboard/certificates/ssl",
-          label: "nav.sslCerts",
-          icon: "pi-verified"
-        },
-        { to: "/dashboard/tools", label: "nav.tools", icon: "pi-wrench" },
-        {
-          to: "/dashboard/cli-requests",
-          label: "nav.cliRequests",
-          icon: "pi-code",
-          badge: cliWaiting.value
-        }
-      ]
-    }
-  ];
-  if (isAdmin.value || isSuperadmin.value) {
-    ret.push({
-      label: "nav.administration",
-      items: [
-        { to: "/dashboard/users", label: "nav.users", icon: "pi-users" },
-        { to: "/dashboard/binding", label: "nav.binding", icon: "pi-link" },
-        {
-          to: "/dashboard/cross-signing",
-          label: "nav.cross",
-          icon: "pi-arrow-right-arrow-left",
-          badge: waiting.value
-        },
-        ...(isSuperadmin.value
-          ? [
-              {
-                to: "/dashboard/sessions",
-                label: "nav.sessions" as MessageKey,
-                icon: "pi-desktop"
-              },
-              {
-                to: "/dashboard/audit",
-                label: "nav.audit" as MessageKey,
-                icon: "pi-history"
-              },
-              {
-                to: "/dashboard/settings",
-                label: "nav.settings" as MessageKey,
-                icon: "pi-sliders-h"
-              }
-            ]
-          : [])
-      ]
-    });
-  }
-  ret.push({
-    label: "nav.account",
-    items: [
-      {
-        to: "/dashboard/account/profile",
-        label: "nav.profile",
-        icon: "pi-user"
-      },
-      {
-        to: "/dashboard/account/security",
-        label: "nav.security",
-        icon: "pi-shield"
-      },
-      {
-        to: "/dashboard/account/integrations",
-        label: "nav.integrations",
-        icon: "pi-key"
-      }
-    ]
-  });
-  return ret;
-});
+/** Things waiting for the user, by page */
+const badges = computed<Record<string, number>>(() => ({
+  "/dashboard/cli-requests": cliWaiting.value,
+  "/dashboard/cross-signing": waiting.value
+}));
 
 /* Liquid pill: follows the active link with a transform */
 const listEl = useTemplateRef<HTMLElement>("list");
@@ -196,8 +103,8 @@ useResizeObserver(listEl, syncPill);
           <i class="pi shrink-0 text-[0.95rem]" :class="item.icon"></i>
           <span class="nav-text">{{ t(item.label) }}</span>
           <Transition name="fade">
-            <span v-if="item.badge" class="ml-auto nav-badge num">
-              {{ item.badge }}
+            <span v-if="badges[item.to]" class="ml-auto nav-badge num">
+              {{ badges[item.to] }}
               <span class="sr-only">{{ t("nav.waiting") }}</span>
             </span>
           </Transition>

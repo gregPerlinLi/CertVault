@@ -53,6 +53,12 @@ export const useI18n = createGlobalState(() => {
     );
   };
 
+  /** A text in every language, for searching: "audit" also finds 审计日志 */
+  const tAll = (key: MessageKey) =>
+    Object.values(dictionaries)
+      .map((d) => lookup(d, key) ?? "")
+      .join(" ");
+
   const toDate = (v: string | number | Date) => {
     let d = new Date(v);
     if (Number.isNaN(d.getTime()) && typeof v === "string") {
@@ -93,5 +99,5 @@ export const useI18n = createGlobalState(() => {
     return rtf.format(Math.round(diff / 86400_000), "day");
   };
 
-  return { locale, t, fmtDate, fmtDateTime, fmtNumber, fmtRelative };
+  return { locale, t, tAll, fmtDate, fmtDateTime, fmtNumber, fmtRelative };
 });

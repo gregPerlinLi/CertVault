@@ -312,7 +312,11 @@ PrimeVue Toast with glass styling, via `useNotify()`: `success/info/warn/error(d
 
 ### Navigation
 
-`AppSidebar.vue` has grouped links, and a liquid pill indicator slides to the active item. `AppHeader.vue` has the route title, the theme cycle, the language toggle and a user chip with a menu.
+`AppSidebar.vue` has grouped links, and a liquid pill indicator slides to the active item. `AppHeader.vue` has the route title, the search field of the command palette, the theme cycle, the language toggle and a user chip with a menu. The pages and who may see them are in `useNavigation()`, for the sidebar and the palette alike.
+
+### Command palette
+
+`CommandPalette.vue` opens with Ctrl+K (⌘K on a Mac) or from the header, and lists actions, pages, certificates and CAs. The focus stays in the field and the arrow keys move the selection. Commands are found by their name in every language (`tAll()`), certificates and CAs by the server. A new page appears there by itself; add a new global action to `commands`. The palette closes before a command opens its dialog, so dialogs never stack.
 
 ### Name and logo
 

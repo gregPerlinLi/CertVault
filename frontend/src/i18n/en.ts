@@ -199,6 +199,22 @@ const en = {
     langShort: "中",
     userMenu: "Account menu"
   },
+  palette: {
+    title: "Command palette",
+    open: "Search or run a command",
+    placeholder: "Type a command, certificate or CA…",
+    actions: "Actions",
+    goTo: "Go to",
+    interface: "Interface and account",
+    all: "Show all {n} results",
+    empty: "Nothing matches",
+    searching: "Searching",
+    failed: "The certificates could not be searched. Try again later.",
+    results: "{n} results",
+    select: "Select",
+    run: "Run",
+    close: "Close"
+  },
   auth: {
     passkey: "Sign in with a passkey",
     title: "Sign in to {app}",
