@@ -23,6 +23,8 @@ spec:
         checksum/configmap: {{ include (print $.Template.BasePath "/configmap.yaml") . | sha256sum }}
         {{- end }}
     spec:
+      # 10 seconds before the shutdown starts, and up to 30 for running requests
+      terminationGracePeriodSeconds: 45
       {{- with .Values.nodeSelector }}
       nodeSelector:
         {{- toYaml . | nindent 8 }}
@@ -330,6 +332,35 @@ spec:
           command: ["sh", "-c"]
           args:
             - exec java $JAVA_OPTS -jar /app.jar
+          {{- if .Values.probes.enabled }}
+          # The other two probes wait until this one has succeeded; the first start also migrates the database
+          startupProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 3
+            timeoutSeconds: 3
+            failureThreshold: {{ max 1 (div (int .Values.probes.startupSeconds) 3) }}
+          readinessProbe:
+            httpGet:
+              path: /actuator/health/readiness
+              port: management
+            periodSeconds: 5
+            timeoutSeconds: 3
+            failureThreshold: 3
+          livenessProbe:
+            httpGet:
+              path: /actuator/health/liveness
+              port: management
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 6
+          {{- end }}
+          lifecycle:
+            preStop:
+              exec:
+                # Keep answering until the ingress no longer sends requests here
+                command: ["sleep", "10"]
           volumeMounts:
             - name: config
               mountPath: /config/certvault

@@ -62,10 +62,14 @@ public final class CertVaultPrompts {
                                 1. %s
                                 2. Call get_ssl_cert with includeChain=true to get the certificate and its chain. Check \
                                 that it is valid now and that its names cover the host I will serve.
-                                3. The private key is never sent through this connection. If the CertVault CLI (cvcli) is \
-                                installed on the server and you can run commands there, use `cvcli cert export <uuid> \
+                                3. The private key is never sent through this connection. If you can run commands on the \
+                                server, use the CertVault CLI (cvcli) there: `cvcli cert export <uuid> \
                                 --out <directory>`; I approve it in the web UI and the key is written to a file, which \
-                                you must not read. Otherwise, if the token allows it, \
+                                you must not read. If cvcli is not installed, never install it on your own: ask me \
+                                first and wait for my yes, and offer its skill for AI agents (`cvcli skill install`) \
+                                in the same question. How to install it: \
+                                https://github.com/gregPerlinLi/CertVaultCLI#install. I sign in with `cvcli login` \
+                                myself. If I do not want the CLI and the token allows it, \
                                 create_privkey_link gives me a one-time link to download it myself; otherwise tell me \
                                 to export it from the CertVault web UI.
                                 4. Give the exact files to create (certificate chain, key), where to put them, file \

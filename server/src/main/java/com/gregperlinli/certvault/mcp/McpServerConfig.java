@@ -35,13 +35,23 @@ import java.util.Map;
 @ConditionalOnProperty(prefix = "mcp", name = "enabled", havingValue = "true")
 public class McpServerConfig {
 
+    /** What an AI has to do when the CLI is missing: it installs nothing without the user's consent */
+    static final String CLI_INSTALL = "If cvcli is not installed, never install it on your own: ask the user first, "
+            + "say what would be installed and where, and wait for a clear yes. In the same question offer its skill for "
+            + "AI agents (`cvcli skill install`). Once they agree, follow https://github.com/gregPerlinLi/CertVaultCLI#install, "
+            + "install the skill if they want it, and let the user run `cvcli login` themselves. If they decline, use the "
+            + "one-time link or the web UI.";
+
     static final String INSTRUCTIONS = """
             CertVault issues and manages SSL certificates from private CAs. The tools act as the owner of the API \
             token and only list what the token may do. Private keys are never sent through MCP: when a key is \
-            needed on a machine you can run commands on and the CertVault CLI (cvcli) is installed there, prefer \
-            `cvcli cert export <uuid> --out <directory>`: the user approves it in the web UI and the key is written \
-            to a file, which you must not read. Otherwise give the user the one-time link that issue_ssl_cert or create_privkey_link returns, for them \
-            to open while signed in to CertVault. Confirm with the user before issuing or renewing.""";
+            needed on a machine you can run commands on, prefer the CertVault CLI (cvcli) there: \
+            `cvcli cert export <uuid> --out <directory>`. The user approves it in the web UI and the key is written \
+            to a file, which you must not read. Otherwise give the user the one-time link that issue_ssl_cert or \
+            create_privkey_link returns, for them to open while signed in to CertVault. Confirm with the user before \
+            issuing or renewing.
+
+            """ + CLI_INSTALL;
 
     // ---- stateless (2025 revisions) ----
 

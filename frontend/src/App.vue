@@ -1,6 +1,23 @@
 <script setup lang="ts">
+import { usePrimeVue } from "primevue/config";
+import primevueZh from "@/i18n/primevue-zh";
+
 /* Services */
-const { t } = useI18n();
+const { t, locale } = useI18n();
+const { config } = usePrimeVue();
+
+/* Texts inside PrimeVue components follow the language of the web UI */
+const primevueEn = { ...config.locale! };
+watchImmediate(locale, (l) => {
+  config.locale =
+    l === "zh-CN"
+      ? {
+          ...primevueEn,
+          ...primevueZh,
+          aria: { ...primevueEn.aria, ...primevueZh.aria }
+        }
+      : primevueEn;
+});
 </script>
 
 <template>
