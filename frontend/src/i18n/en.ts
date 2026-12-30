@@ -163,6 +163,8 @@ const en = {
       "Certificate from the parent and published cross certificates (PKCS#7)"
   },
   nav: {
+    messages: "Messages",
+    unread: "unread",
     cliRequests: "CLI requests",
     waiting: "waiting",
     cross: "Cross-signing",
@@ -1399,6 +1401,95 @@ const en = {
     safetyAudit:
       "Every certificate the AI issues, renews or changes is in the audit log, with the client it came from."
   },
+  messages: {
+    all: "All messages",
+    allDesc:
+      "Select a message to go to the page where you can deal with it. Kept for 90 days, CLI requests for 30 days.",
+    filterAll: "All",
+    filterUnread: "Unread",
+    anyCategory: "All types",
+    category: "Type of message",
+    categories: {
+      REQUEST: "Requests",
+      EXPIRY: "Expiry",
+      ACCOUNT: "Account security",
+      CA: "CA changes",
+      ANNOUNCEMENT: "Announcements"
+    },
+    bell: "Messages, {n} unread",
+    bellNone: "Messages, none unread",
+    unread: "Unread",
+    readAll: "Mark all as read",
+    markRead: "Mark as read",
+    remove: "Delete message",
+    viewAll: "View all",
+    loading: "Loading messages",
+    empty: "No messages yet.",
+    emptyFilter: "No messages match the filter.",
+    loadFailed: "Could not load the messages",
+    failed: "That did not work",
+    more: "Show more",
+    less: "Show less",
+    cliTitle: "The CLI asks for the private key of {name}",
+    crossTitle: "{by} asks to cross-sign {subject}",
+    crossDetail: "Signed by {issuer} · valid for {days} days",
+    cliTitleMany:
+      "The CLI asks for the private keys of {n} certificates, {name} among them",
+    byUser: "Done by {by}",
+    fromIp: "IP address {ip}",
+    notYou:
+      "If this was not you, change your password and check your sessions now.",
+    kinds: {
+      CROSS_APPROVED: "{by} approved the cross-signing of {subject}",
+      CROSS_REJECTED: "{by} rejected the cross-signing of {subject}",
+      CROSS_WITHDRAWN:
+        "{by} withdrew the approval for the cross-signing of {subject}",
+      SSL_EXPIRING: "The SSL certificate {name} expires soon",
+      SSL_EXPIRED: "The SSL certificate {name} has expired",
+      CA_EXPIRING: "The CA “{name}” expires soon",
+      CA_EXPIRED: "The CA “{name}” has expired",
+      TOKEN_EXPIRING: "The API token “{name}” expires soon",
+      PASSWORD_CHANGED: "Your password was changed",
+      PASSWORD_RESET: "An administrator reset your password",
+      PASSWORD_RESET_PASSKEYS:
+        "An administrator reset your password and removed your passkeys",
+      PASSKEY_ADDED: "The passkey “{name}” was added",
+      PASSKEY_REMOVED: "The passkey “{name}” was removed",
+      PASSKEYS_REMOVED: "An administrator removed all your passkeys",
+      ROLE_CHANGED: "Your role changed from {from} to {to}",
+      APP_AUTHORIZED: "{name} was given access to your account",
+      SESSION_REUSED: "A session was ended because of unusual activity",
+      APP_REUSED:
+        "The access of {name} was revoked because of unusual activity",
+      CA_BOUND: "You can now use the CA “{name}”",
+      CA_UNBOUND: "You can no longer use the CA “{name}”",
+      CA_DISABLED: "The CA “{name}” was disabled",
+      CA_ENABLED: "The CA “{name}” was enabled again",
+      CA_REVOKED: "The CA “{name}” was revoked"
+    },
+    details: {
+      until: "Valid until {date}",
+      expiredAt: "Expired on {date}",
+      SESSION_REUSED:
+        "Sign-in credentials that were already replaced were used again. Someone may have stolen them.",
+      APP_REUSED:
+        "Credentials that were already replaced were used again. Someone may have stolen them. Authorize the application again if you need it.",
+      CA_DISABLED:
+        "It cannot issue or renew certificates while it is disabled.",
+      CA_REVOKED:
+        "Certificates it issued are no longer trusted. Request new ones from another CA."
+    },
+    announce: "New announcement",
+    announceDesc: "Every user receives it",
+    announceTitle: "Title",
+    announceBody: "Text",
+    announceSend: "Send",
+    announced: "Announcement sent",
+    announceFailed: "Could not send the announcement",
+    withdraw: "Withdraw announcement",
+    withdrawMessage: "It is deleted from the messages of every user.",
+    withdrawn: "Announcement withdrawn"
+  },
   cli: {
     pending: "Waiting for you",
     intro:
@@ -1904,7 +1995,9 @@ const en = {
       AUDIT_EXPORT: "Exported audit log",
       SETTINGS_UPDATE: "Changed system settings",
       OIDC_PROVIDER_SAVE: "Saved a sign-in provider",
-      OIDC_PROVIDER_DELETE: "Deleted or restored a sign-in provider"
+      OIDC_PROVIDER_DELETE: "Deleted or restored a sign-in provider",
+      ANNOUNCEMENT_SEND: "Sent an announcement",
+      ANNOUNCEMENT_WITHDRAW: "Withdrew an announcement"
     }
   }
 };

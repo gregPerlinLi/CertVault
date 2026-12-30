@@ -99,6 +99,11 @@ const router = createRouter({
           meta: { title: "nav.cliRequests" }
         },
         {
+          path: "messages",
+          component: () => import("@views/dashboard/Messages.vue"),
+          meta: { title: "nav.messages" }
+        },
+        {
           path: "audit",
           component: () => import("@views/dashboard/Audit.vue"),
           meta: { title: "nav.audit", minRole: UserRole.Superadmin }

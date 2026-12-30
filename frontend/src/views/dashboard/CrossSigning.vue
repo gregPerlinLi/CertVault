@@ -14,6 +14,7 @@ const confirm = useConfirm();
 const { t, fmtDateTime } = useI18n();
 const { success, error } = useNotify();
 const { isActive, getSignal } = useAsyncGuard();
+const { refresh: refreshMessages } = useMessages();
 
 /* Reactive */
 const table = reactive({
@@ -279,5 +280,8 @@ onMounted(refresh);
     v-model:visible="answering"
     :mode="mode"
     :request="target"
-    @success="refresh" />
+    @success="
+      refresh();
+      refreshMessages();
+    " />
 </template>

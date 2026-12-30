@@ -17,6 +17,7 @@ const { t, fmtDateTime } = useI18n();
 const { error } = useNotify();
 const { isActive, getSignal } = useAsyncGuard();
 const { refresh: refreshCount } = useCliRequests();
+const { refresh: refreshMessages } = useMessages();
 
 /* Reactive */
 const pending = ref<CliRequestDTO[] | null>(null);
@@ -84,7 +85,12 @@ const loadHistory = async () => {
   table.loading = false;
 };
 const refresh = () =>
-  Promise.all([loadPending(), loadHistory(), refreshCount()]);
+  Promise.all([
+    loadPending(),
+    loadHistory(),
+    refreshCount(),
+    refreshMessages()
+  ]);
 const open = (r: CliRequestDTO) => {
   selected.value = r;
   dialog.value = true;
