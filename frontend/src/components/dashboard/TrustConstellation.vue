@@ -216,7 +216,7 @@ const stars = computed(() => {
 
 const links = computed(() => {
   const { all, byId } = stars.value;
-  const ret: { id: string; d: string; dim: boolean }[] = [];
+  const ret: { id: string; parent: string; d: string; dim: boolean }[] = [];
   for (const s of all) {
     const parentId =
       s.kind === "leaf"
@@ -230,6 +230,7 @@ const links = computed(() => {
     const my = (p.y + s.y) / 2;
     ret.push({
       id: s.id,
+      parent: p.id,
       d: vertical.value
         ? `M${p.x},${p.y} C${p.x},${my} ${s.x},${my} ${s.x},${s.y}`
         : `M${p.x},${p.y} C${mx},${p.y} ${mx},${s.y} ${s.x},${s.y}`,
@@ -289,6 +290,17 @@ const counts = computed(() => {
 
 /* Focus readout */
 const focused = ref<Star | null>(null);
+/** Links from the focused star up to its root, with their distance from the star */
+const litLinks = computed(() => {
+  const parents = new Map(links.value.map((l) => [l.id, l.parent]));
+  const ret = new Map<string, number>();
+  let id = focused.value?.id;
+  while (id !== undefined && parents.has(id) && !ret.has(id)) {
+    ret.set(id, ret.size);
+    id = parents.get(id);
+  }
+  return ret;
+});
 const phaseLabel = (s: Star) =>
   ({
     live: t("dashboard.sky.live"),
@@ -409,8 +421,19 @@ const open = (s: Star) => {
               v-for="l in links"
               :key="l.id"
               class="link link-in"
-              :class="{ 'link-dim': l.dim, 'link-hot': focused?.id === l.id }"
+              :class="{ 'link-dim': l.dim }"
               :d="l.d" />
+          </g>
+          <!-- The same links lit up, from the focused star to its root -->
+          <g aria-hidden="true" fill="none" mask="url(#sky-lines)">
+            <path
+              v-for="l in links"
+              :key="l.id"
+              class="link-light"
+              pathLength="1"
+              :d="l.d"
+              :data-lit="litLinks.has(l.id) || undefined"
+              :style="{ '--step': litLinks.get(l.id) ?? 0 }" />
           </g>
 
           <Transition name="fade">
@@ -590,17 +613,27 @@ const open = (s: Star) => {
 .link {
   stroke: var(--star-link);
   stroke-width: 1;
-  transition:
-    stroke var(--dur-fast) ease,
-    stroke-width var(--dur-fast) ease;
 }
 .link-dim {
   stroke-dasharray: 2 4;
   opacity: 0.6;
 }
-.link-hot {
+/* Links run from the issuer to what it signed: the light enters at that end, link after link, and draws back to it */
+.link-light {
   stroke: var(--accent);
   stroke-width: 1.75;
+  stroke-dasharray: 1 1.1;
+  stroke-dashoffset: -1.05;
+  transition: stroke-dashoffset var(--dur) var(--ease-out);
+}
+.link-light[data-lit] {
+  stroke-dashoffset: 0;
+  transition-delay: calc(var(--step) * 140ms);
+}
+@media (prefers-reduced-motion: reduce) {
+  .link-light[data-lit] {
+    transition-delay: 0ms;
+  }
 }
 
 .cross-link {

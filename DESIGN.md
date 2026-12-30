@@ -324,7 +324,7 @@ Both can be changed by superadmins. Never write the product name or import the l
 
 ### Dashboard
 
-`TrustConstellation.vue` is an SVG sky of CAs and certificates: roots on the left, or on top below 640px. Cross-signings are dashed accent arrows from the signing CA to the one it vouches for, and can be hidden from the key. CAs of other admins at the far end are drawn hollow, name their owner, and open nothing. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.
+`TrustConstellation.vue` is an SVG sky of CAs and certificates: roots on the left, or on top below 640px. Pointing at or focusing a star lights its whole path to the root in accent, link after link, and the light draws back on leaving. Cross-signings are dashed accent arrows from the signing CA to the one it vouches for, and can be hidden from the key. CAs of other admins at the far end are drawn hollow, name their owner, and open nothing. `ExpiryRunway.vue` is an expiry timeline. Data is aggregated on the client from the first 100 CAs and SSL certificates.
 
 ## Internationalization
 
