@@ -266,7 +266,9 @@ const crossLinks = computed(() => {
       {
         id: c.certificate.uuid,
         ends: [from.id, to.id],
-        d: `M${from.x},${from.y} Q${cx},${cy} ${x},${y}`
+        d: `M${from.x},${from.y} Q${cx},${cy} ${x},${y}`,
+        // A little further, to include the tip of the arrow
+        wipe: `M${from.x},${from.y} Q${cx},${cy} ${x},${y} l${((to.x - cx) / end) * 2},${((to.y - cy) / end) * 2}`
       }
     ];
   });
@@ -446,11 +448,33 @@ const open = (s: Star) => {
                 v-for="l in crossLinks"
                 :key="l.id"
                 class="cross-link link-in"
-                :class="{
-                  'cross-hot': focused && l.ends.includes(focused.id)
-                }"
                 :d="l.d"
                 marker-end="url(#cross-arrow)" />
+              <!-- Lit up from the focused end. The dashes stay in place, so a mask uncovers them -->
+              <g v-for="l in crossLinks" :key="l.id" aria-hidden="true">
+                <mask
+                  :id="`cross-light-${l.id}`"
+                  height="100%"
+                  maskUnits="userSpaceOnUse"
+                  width="100%"
+                  x="0"
+                  y="0">
+                  <path
+                    v-for="(end, i) in l.ends"
+                    :key="end"
+                    class="cross-wipe"
+                    pathLength="1"
+                    stroke-linecap="butt"
+                    :d="l.wipe"
+                    :data-from="i === 0 ? 'issuer' : 'subject'"
+                    :data-lit="focused?.id === end || undefined" />
+                </mask>
+                <path
+                  class="cross-light cross-link"
+                  marker-end="url(#cross-arrow)"
+                  :d="l.d"
+                  :mask="`url(#cross-light-${l.id})`" />
+              </g>
             </g>
           </Transition>
 
@@ -641,13 +665,23 @@ const open = (s: Star) => {
   stroke-width: 1.25;
   stroke-dasharray: 5 4;
   opacity: 0.75;
-  transition:
-    opacity var(--dur-fast) ease,
-    stroke-width var(--dur-fast) ease;
 }
-.cross-hot {
+.cross-light {
   stroke-width: 2;
   opacity: 1;
+}
+.cross-wipe {
+  stroke: white;
+  stroke-width: 16;
+  stroke-dasharray: 1 1.1;
+  stroke-dashoffset: 1.05;
+  transition: stroke-dashoffset var(--dur) var(--ease-out);
+}
+.cross-wipe[data-from="subject"] {
+  stroke-dashoffset: -1.05;
+}
+.cross-wipe[data-lit] {
+  stroke-dashoffset: 0;
 }
 .cross-head {
   fill: var(--accent);

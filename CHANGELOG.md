@@ -8,6 +8,12 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.1.5 - 2026-12-30
+
+### Changed
+
+- Trust constellation: cross-signing arrows light up and go dark the same way, starting at the CA you point at.
+
 ## 4.1.4 - 2026-12-30
 
 ### Changed
