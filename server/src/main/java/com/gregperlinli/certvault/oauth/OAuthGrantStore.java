@@ -249,7 +249,14 @@ public class OAuthGrantStore implements OAuth2AuthorizationService {
     private OAuth2Authorization byRefreshToken(String token, String hash) {
         OAuthAuthorization row = one("refresh_hash", hash);
         if ( row != null ) {
-            return ACTIVE.equals(row.getStatus()) ? builder(row).refreshToken(refreshToken(token, row)).build() : null;
+            if ( !ACTIVE.equals(row.getStatus()) ) {
+                return null;
+            }
+            // The framework expects the current access token next to it, of which only the hash is known
+            return builder(row).refreshToken(refreshToken(token, row))
+                    .accessToken(new OAuth2AccessToken(OAuth2AccessToken.TokenType.BEARER, "-",
+                            instant(row.getAccessIssuedAt()), instant(row.getAccessExpiresAt()), split(row.getAccessScopes())))
+                    .build();
         }
         OAuthRefreshHistory old = historyMapper.selectById(hash);
         if ( old != null && old.getUsedAt().plus(REUSE_GRACE).isBefore(LocalDateTime.now()) ) {
