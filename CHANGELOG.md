@@ -8,6 +8,12 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.1.4 - 2026-12-30
+
+### Changed
+
+- Trust constellation: pointing at a star lights up the whole path to its root instead of only the link to its issuer. The light runs along the path, and draws back when you leave.
+
 ## 4.1.3 - 2026-12-30
 
 ### Security
