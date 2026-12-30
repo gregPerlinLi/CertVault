@@ -8,6 +8,12 @@
 
 ## [未发布]
 
+## 4.1.3 - 2026-12-30
+
+### 安全
+
+- 升级到 Spring Boot 4.2.1，其中包括 Actuator 4.2.1、Spring Security 7.2.1、PostgreSQL 驱动 42.7.15 和 Tomcat 11.0.30。新版 Tomcat 修复了 CVE-2026-118028，该漏洞涉及 RewriteValve，CertVault 没有使用这个组件。
+
 ## 4.1.0 - 2026-12-29
 
 ### 新增

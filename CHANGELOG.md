@@ -8,6 +8,12 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.1.3 - 2026-12-30
+
+### Security
+
+- Spring Boot 4.2.1, with Actuator 4.2.1, Spring Security 7.2.1, the PostgreSQL driver 42.7.15 and Tomcat 11.0.30. This Tomcat fixes CVE-2026-118028, which concerns the RewriteValve; CertVault does not use it.
+
 ## 4.1.0 - 2026-12-29
 
 ### Added

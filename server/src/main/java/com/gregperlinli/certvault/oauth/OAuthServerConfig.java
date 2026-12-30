@@ -5,6 +5,7 @@ import com.gregperlinli.certvault.utils.AuthUtils;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.cache.support.NoOpCache;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.core.annotation.Order;
@@ -93,7 +94,8 @@ public class OAuthServerConfig {
                                 })
                                 .errorResponseHandler((req, res, e) -> authorizeError(grants, issuer, res, e))
                                 .consentPage(issuer + CONSENT_PAGE))
-                        .tokenEndpoint(t -> t.accessTokenRequestConverters(converters ->
+                        .tokenEndpoint(t -> t.authenticationProviders(p -> p.forEach(OAuthServerConfig::singleUseByStore))
+                                .accessTokenRequestConverters(converters ->
                                 converters.replaceAll(OAuthServerConfig::keepGrantedScopes)))
                         .deviceAuthorizationEndpoint(d -> d.verificationUri(issuer + "/device"))
                         .authorizationServerMetadataEndpoint(m -> m.authorizationServerMetadataCustomizer(b ->
@@ -202,6 +204,22 @@ public class OAuthServerConfig {
     }
 
     // ---- token endpoint ----
+
+    /**
+     * The version column of {@link OAuthGrantStore} makes sure that codes and refresh tokens are exchanged once, on all
+     * replicas. The framework's own registry only knows one replica, and ends the authorization when a client sends the
+     * same refresh token twice at once, so it is replaced by one that remembers nothing.
+     */
+    private static void singleUseByStore(AuthenticationProvider provider) {
+        OAuth2TokenSingleUseRegistry none = new OAuth2TokenSingleUseRegistry(new NoOpCache("oauth-single-use"));
+        switch ( provider ) {
+            case OAuth2AuthorizationCodeAuthenticationProvider p -> p.setTokenSingleUseRegistry(none);
+            case OAuth2RefreshTokenAuthenticationProvider p -> p.setTokenSingleUseRegistry(none);
+            case OAuth2DeviceCodeAuthenticationProvider p -> p.setTokenSingleUseRegistry(none);
+            default -> {
+            }
+        }
+    }
 
     private static OAuth2TokenGenerator<OAuth2Token> tokenGenerator(OAuthResources resources) {
         return context -> {

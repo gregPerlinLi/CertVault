@@ -383,7 +383,9 @@ class OAuthFlowTest extends McpTestSupport {
                     "refresh_token", first)).getStatus();
             int ok = 0;
             for ( var f : pool.invokeAll(Collections.nCopies(6, call)) ) {
-                ok += f.get() == 200 ? 1 : 0;
+                int status = f.get();
+                assertTrue(status == 200 || status == 400, "status " + status);
+                ok += status == 200 ? 1 : 0;
             }
             assertEquals(1, ok);
         }
