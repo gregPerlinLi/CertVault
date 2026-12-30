@@ -90,7 +90,9 @@ public enum AuditAction {
     // System settings
     SETTINGS_UPDATE(SYSTEM, HIGH),
     OIDC_PROVIDER_SAVE(SYSTEM, HIGH),
-    OIDC_PROVIDER_DELETE(SYSTEM, HIGH);
+    OIDC_PROVIDER_DELETE(SYSTEM, HIGH),
+    ANNOUNCEMENT_SEND(SYSTEM, NORMAL),
+    ANNOUNCEMENT_WITHDRAW(SYSTEM, NORMAL);
 
     private final AuditCategory category;
 

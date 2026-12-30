@@ -105,6 +105,8 @@ public class WebSecurityConfig {
                                 "/api/*/user/privkey-link/**",
                                 // Requests of the CLI are answered by the person, never by the CLI
                                 "/api/*/user/cli-request", "/api/*/user/cli-request/**",
+                                "/api/*/user/message", "/api/*/user/message/**",
+                                "/api/*/superadmin/announcement", "/api/*/superadmin/announcement/**",
                                 "/api/*/user/passkey", "/api/*/user/passkey/**",
                                 "/api/*/superadmin/settings",
                                 "/api/*/superadmin/oidc", "/api/*/superadmin/oidc/**",

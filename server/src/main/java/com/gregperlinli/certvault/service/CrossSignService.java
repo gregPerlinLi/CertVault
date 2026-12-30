@@ -20,6 +20,8 @@ import com.gregperlinli.certvault.mapper.CaCrossRequestMapper;
 import com.gregperlinli.certvault.mapper.CaMapper;
 import com.gregperlinli.certvault.mapper.CertificateMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
+import com.gregperlinli.certvault.message.MessageKind;
+import com.gregperlinli.certvault.message.MessageStore;
 import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.security.IdentityVerifier;
 import com.gregperlinli.certvault.utils.CertUtils;
@@ -75,12 +77,14 @@ public class CrossSignService {
     private final RevocationService revocations;
     private final PkiExtensions pkiExtensions;
     private final IdentityVerifier identityVerifier;
+    private final MessageStore messages;
 
     public CrossSignService(CaMapper caMapper, UserMapper userMapper, CertificateMapper sslMapper,
                             CaCrossRequestMapper requestMapper, CaCertificateService certificates, CaPathFinder paths,
                             RevocationService revocations, PkiExtensions pkiExtensions,
-                            IdentityVerifier identityVerifier) {
+                            IdentityVerifier identityVerifier, MessageStore messages) {
         this.identityVerifier = identityVerifier;
+        this.messages = messages;
         this.caMapper = caMapper;
         this.userMapper = userMapper;
         this.sslMapper = sslMapper;
@@ -283,10 +287,12 @@ public class CrossSignService {
         return new PageDTO<>(result.getTotal(), result.getRecords().stream().map(c -> ref(c, user, names)).toList());
     }
 
+    @Transactional(rollbackFor = Exception.class)
     public Request request(String username, Spec spec, String note) throws Exception {
         User user = user(username);
         Plan plan = plan(spec, true);
-        if ( other(user, plan.subject, plan.issuer) == null ) {
+        Ca other = other(user, plan.subject, plan.issuer);
+        if ( other == null ) {
             throw invalid("Both CAs are yours to use, no approval is needed.");
         }
         if ( requestMapper.exists(new QueryWrapper<CaCrossRequest>().eq("requested_by", user.getId())
@@ -300,6 +306,9 @@ public class CrossSignService {
                 .setNote(cut(note)).setStatus(PENDING).setRequestedBy(user.getId()).setCreatedAt(now)
                 .setExpiresAt(now.plus(PENDING_FOR));
         requestMapper.insert(r);
+        Map<String, Object> data = about(r, user, r.getNote());
+        data.put("days", r.getExpiryDays());
+        messages.post(List.of(other.getOwner()), MessageKind.CROSS_REQUEST, r.getUuid(), data);
         return view(List.of(r), user).getFirst();
     }
 
@@ -357,6 +366,11 @@ public class CrossSignService {
         change(r, new UpdateWrapper<CaCrossRequest>().set("status", approve ? APPROVED : REJECTED)
                 .set("decided_by", user.getId()).set("decided_at", now).set("decision_note", cut(note))
                 .set(approve, "expires_at", now.plus(APPROVED_FOR)));
+        messages.settle(uuid, MessageKind.CROSS_REQUEST, MessageKind.CROSS_APPROVED);
+        Map<String, Object> data = about(r, user, cut(note));
+        data.put("withdrawn", APPROVED.equals(r.getStatus()) ? true : null);
+        messages.post(List.of(r.getRequestedBy()), approve ? MessageKind.CROSS_APPROVED : MessageKind.CROSS_REJECTED,
+                uuid, data);
         return view(List.of(requestMapper.selectById(uuid)), user).getFirst();
     }
 
@@ -368,6 +382,7 @@ public class CrossSignService {
             throw forbidden("The request is not yours.");
         }
         change(r, new UpdateWrapper<CaCrossRequest>().set("status", CANCELLED));
+        messages.settle(uuid, MessageKind.CROSS_REQUEST, MessageKind.CROSS_APPROVED);
         return view(List.of(requestMapper.selectById(uuid)), user).getFirst();
     }
 
@@ -389,6 +404,7 @@ public class CrossSignService {
             throw forbidden("Neither of the CAs is yours.");
         }
         change(r, new UpdateWrapper<CaCrossRequest>().set("status", USED));
+        messages.settle(uuid, MessageKind.CROSS_APPROVED);
         return issue(user, spec, plan);
     }
 
@@ -450,6 +466,23 @@ public class CrossSignService {
                     r.getCreatedAt(), r.getExpiresAt(), names.get(r.getDecidedBy()), r.getDecidedAt(), r.getDecisionNote(),
                     live && mayDecide(user, r, subject, issuer), live && mine && APPROVED.equals(r.getStatus()), live && mine);
         }).toList();
+    }
+
+    /** Status of requests by UUID, those that do not exist left out */
+    public Map<String, String> statuses(Collection<String> uuids) {
+        LocalDateTime now = LocalDateTime.now();
+        return uuids.isEmpty() ? Map.of() : requestMapper.selectByIds(uuids).stream().collect(Collectors.toMap(
+                CaCrossRequest::getUuid, r -> Set.of(PENDING, APPROVED).contains(r.getStatus())
+                        && !r.getExpiresAt().isAfter(now) ? "EXPIRED" : r.getStatus()));
+    }
+
+    private Map<String, Object> about(CaCrossRequest r, User by, String note) {
+        Map<String, Object> data = new HashMap<>();
+        data.put("subject", ca(r.getSubjectUuid()).getComment());
+        data.put("issuer", ca(r.getIssuerUuid()).getComment());
+        data.put("by", by.getUsername());
+        data.put("note", note);
+        return data;
     }
 
     private static Spec spec(CaCrossRequest r) {

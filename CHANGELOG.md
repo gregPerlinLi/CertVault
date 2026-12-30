@@ -8,6 +8,22 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.2.0 - 2026-12-30
+
+### Added
+
+- **Messages**: a bell in the header shows how many messages are unread and the newest ones, and a new page lists all of them, with filters. Selecting a message opens the page where you can deal with it. There are messages about
+  - private key exports the CLI asks for, and cross-signing requests: asked, approved, rejected or withdrawn;
+  - SSL certificates and CAs that expire in 30 days, 7 days and 1 day, or have expired, and API tokens 7 days and 1 day before they expire;
+  - your account: password changed or reset, passkeys added or removed, role changed, applications authorized, sessions or applications stopped because old credentials were used again;
+  - CAs you use: assigned to you or no longer, disabled, enabled or revoked.
+- Superadmins can send an announcement to all users, and withdraw it.
+- Messages are kept for 90 days. They are marked as read by themselves once the request is answered, or the certificate or token is renewed, revoked or deleted.
+
+### Changed
+
+- On phones, the theme and language buttons moved from the header into the account menu.
+
 ## 4.1.5 - 2026-12-30
 
 ### Changed

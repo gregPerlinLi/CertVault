@@ -324,6 +324,66 @@ export interface CliRequestDTO {
   collectedAt: string | null;
 }
 
+export type MessageCategory =
+  "REQUEST" | "EXPIRY" | "ACCOUNT" | "CA" | "ANNOUNCEMENT";
+export type MessageKind =
+  | "CLI_REQUEST"
+  | "CROSS_REQUEST"
+  | "CROSS_APPROVED"
+  | "CROSS_REJECTED"
+  | "SSL_EXPIRING"
+  | "CA_EXPIRING"
+  | "TOKEN_EXPIRING"
+  | "PASSWORD_CHANGED"
+  | "PASSWORD_RESET"
+  | "PASSKEY_ADDED"
+  | "PASSKEY_REMOVED"
+  | "ROLE_CHANGED"
+  | "APP_AUTHORIZED"
+  | "SESSION_REUSED"
+  | "APP_REUSED"
+  | "CA_BOUND"
+  | "CA_UNBOUND"
+  | "CA_DISABLED"
+  | "CA_ENABLED"
+  | "CA_REVOKED"
+  | "ANNOUNCEMENT";
+
+export interface MessageDTO {
+  uuid: string;
+  kind: MessageKind;
+  category: MessageCategory;
+  /** Request, certificate, CA, token or announcement it is about */
+  refId: string | null;
+  /** Values for the text; which ones depends on the kind */
+  data: {
+    name?: string;
+    names?: string[];
+    host?: string | null;
+    code?: string;
+    subject?: string;
+    issuer?: string;
+    days?: number;
+    note?: string;
+    withdrawn?: boolean;
+    /** Days before the expiry, 0 once expired */
+    step?: number;
+    until?: string;
+    /** Who did it, when it was not the user */
+    by?: string;
+    ip?: string;
+    passkeys?: boolean;
+    from?: number;
+    to?: number;
+    title?: string;
+    body?: string;
+  };
+  /** Of the request it is about, as it is now */
+  status: CliRequestStatus | CrossRequestStatus | null;
+  createdAt: string;
+  read: boolean;
+}
+
 export interface CreatedApiTokenDTO {
   token: string;
   info: ApiTokenDTO;
@@ -454,7 +514,9 @@ export type AuditAction =
   | "AUDIT_EXPORT"
   | "SETTINGS_UPDATE"
   | "OIDC_PROVIDER_SAVE"
-  | "OIDC_PROVIDER_DELETE";
+  | "OIDC_PROVIDER_DELETE"
+  | "ANNOUNCEMENT_SEND"
+  | "ANNOUNCEMENT_WITHDRAW";
 
 export interface AuditLogDTO {
   uuid: string;

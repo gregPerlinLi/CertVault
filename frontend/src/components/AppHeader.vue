@@ -14,6 +14,7 @@ const { pinned, toggle: toggleSidebar } = useSidebar();
 const { visible: aboutOpen } = useAbout();
 const { visible: paletteOpen, shortcut } = useCommandPalette();
 const { busy, trySignOut } = useSignOut();
+const isPhone = useMediaQuery("(max-width: 639px)");
 
 /* Stores */
 const { displayName, username, displayRole, getRoleClass } = useUserStore();
@@ -66,6 +67,22 @@ const menuItems = computed(() => [
     command: () => router.push("/dashboard/account/integrations")
   },
   { separator: true },
+  // On phones the buttons for these have no room in the header
+  ...(isPhone.value
+    ? [
+        {
+          label: themeLabel.value,
+          icon: `pi ${themeIcon.value}`,
+          command: () => cycleTheme()
+        },
+        {
+          label: t("header.switchLang"),
+          icon: "pi pi-language",
+          command: () => toggleLocale()
+        },
+        { separator: true }
+      ]
+    : []),
   {
     label: t("about.title"),
     icon: "pi pi-info-circle",
@@ -80,9 +97,9 @@ const menuItems = computed(() => [
 ]);
 
 /* Actions */
-const cycleTheme = (ev: MouseEvent) => {
+const cycleTheme = (ev?: MouseEvent) => {
   const idx = themeOrder.indexOf(preference.value);
-  setPreference(themeOrder[(idx + 1) % themeOrder.length], ev.currentTarget);
+  setPreference(themeOrder[(idx + 1) % themeOrder.length], ev?.currentTarget);
 };
 const toggleLocale = () => {
   locale.value = locale.value === "zh-CN" ? "en" : "zh-CN";
@@ -161,14 +178,16 @@ const menuOpen = ref(false);
         :aria-expanded="paletteOpen"
         :aria-label="t('palette.open')"
         @click="paletteOpen = true"></Button>
+      <MessageBell />
       <ToggleIconButton
         v-tooltip.bottom="themeLabel"
+        class="max-sm:hidden"
         :aria-label="themeLabel"
         :icon="themeIcon"
         @click="cycleTheme" />
       <ToggleIconButton
         v-tooltip.bottom="t('header.switchLang')"
-        class="w-10"
+        class="max-sm:hidden w-10"
         :aria-label="t('header.switchLang')"
         :text="t('header.langShort')"
         @click="toggleLocale" />

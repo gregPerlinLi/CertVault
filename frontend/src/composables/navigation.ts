@@ -19,7 +19,10 @@ export const useNavigation = createGlobalState(() => {
     const ret: NavGroup[] = [
       {
         label: "nav.overview",
-        items: [{ to: "/dashboard", label: "nav.dashboard", icon: "pi-gauge" }]
+        items: [
+          { to: "/dashboard", label: "nav.dashboard", icon: "pi-gauge" },
+          { to: "/dashboard/messages", label: "nav.messages", icon: "pi-bell" }
+        ]
       },
       {
         label: "nav.certificates",

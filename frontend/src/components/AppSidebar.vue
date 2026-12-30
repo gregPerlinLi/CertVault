@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { countCrossRequests } from "@api/admin/cert/cross";
 
+const MESSAGES = "/dashboard/messages";
+
 // Properties
 /** Only the icons fit; the texts are faded out but keep their place, so nothing jumps */
 defineProps<{ compact?: boolean }>();
@@ -38,6 +40,9 @@ useIntervalFn(() => {
   }
 }, 30_000);
 
+/* Kept up to date by the bell in the header */
+const { unread } = useMessages();
+
 /* Actions */
 const openAbout = () => {
   emit("navigate");
@@ -45,8 +50,9 @@ const openAbout = () => {
 };
 
 /* Computed */
-/** Things waiting for the user, by page */
+/** Unread messages and requests waiting for the user, by page */
 const badges = computed<Record<string, number>>(() => ({
+  [MESSAGES]: unread.value,
   "/dashboard/cli-requests": cliWaiting.value,
   "/dashboard/cross-signing": waiting.value
 }));
@@ -105,7 +111,9 @@ useResizeObserver(listEl, syncPill);
           <Transition name="fade">
             <span v-if="badges[item.to]" class="ml-auto nav-badge num">
               {{ badges[item.to] }}
-              <span class="sr-only">{{ t("nav.waiting") }}</span>
+              <span class="sr-only">{{
+                t(item.to === MESSAGES ? "nav.unread" : "nav.waiting")
+              }}</span>
             </span>
           </Transition>
         </RouterLink>

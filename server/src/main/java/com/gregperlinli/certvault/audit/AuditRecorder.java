@@ -55,6 +55,9 @@ public class AuditRecorder {
     @Resource
     AuditProperties auditProperties;
 
+    @Resource
+    com.gregperlinli.certvault.message.MessageFeed messageFeed;
+
     private final ThreadPoolExecutor writer = new ThreadPoolExecutor(1, 1, 0, TimeUnit.MILLISECONDS,
             new LinkedBlockingQueue<>(10_000), r -> {
         Thread thread = new Thread(r, "audit-writer");
@@ -75,7 +78,10 @@ public class AuditRecorder {
             log.error("Failed to build audit entry {}: {}", event.getAction(), e.getMessage(), e);
             return;
         }
-        submit(() -> write(entry));
+        submit(() -> {
+            write(entry);
+            messageFeed.accept(event, entry);
+        });
     }
 
     /**

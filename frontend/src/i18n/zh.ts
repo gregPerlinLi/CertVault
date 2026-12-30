@@ -155,6 +155,8 @@ const zh: typeof en = {
     bundleHint: "上级签发证书与已发布的交叉证书（PKCS#7）"
   },
   nav: {
+    messages: "消息",
+    unread: "条未读",
     cliRequests: "CLI 请求",
     waiting: "项待处理",
     cross: "交叉签发",
@@ -1351,6 +1353,86 @@ const zh: typeof en = {
     safetyAudit:
       "AI 发起的每次签发、续期和修改都记入审计日志，并标明来源客户端。"
   },
+  messages: {
+    all: "全部消息",
+    allDesc: "点击消息可前往对应页面处理。消息保留 90 天，CLI 请求保留 30 天。",
+    filterAll: "全部",
+    filterUnread: "未读",
+    anyCategory: "全部类型",
+    category: "消息类型",
+    categories: {
+      REQUEST: "请求",
+      EXPIRY: "到期提醒",
+      ACCOUNT: "账户安全",
+      CA: "CA 变动",
+      ANNOUNCEMENT: "公告"
+    },
+    bell: "消息，{n} 条未读",
+    bellNone: "消息，没有未读",
+    unread: "未读",
+    readAll: "全部标为已读",
+    markRead: "标为已读",
+    remove: "删除消息",
+    viewAll: "查看全部",
+    loading: "正在加载消息",
+    empty: "还没有消息。",
+    emptyFilter: "没有符合条件的消息。",
+    loadFailed: "消息加载失败",
+    failed: "操作失败",
+    more: "展开",
+    less: "收起",
+    cliTitle: "CLI 请求导出 {name} 的私钥",
+    crossTitle: "{by} 申请交叉签发 {subject}",
+    crossDetail: "由 {issuer} 签发 · 有效期 {days} 天",
+    cliTitleMany: "CLI 请求导出 {name} 等 {n} 张证书的私钥",
+    byUser: "操作人：{by}",
+    fromIp: "IP 地址：{ip}",
+    notYou: "如果不是你本人操作，请立即修改密码并检查登录会话。",
+    kinds: {
+      CROSS_APPROVED: "{by} 批准了 {subject} 的交叉签发申请",
+      CROSS_REJECTED: "{by} 拒绝了 {subject} 的交叉签发申请",
+      CROSS_WITHDRAWN: "{by} 撤回了对 {subject} 交叉签发的批准",
+      SSL_EXPIRING: "SSL 证书 {name} 即将到期",
+      SSL_EXPIRED: "SSL 证书 {name} 已过期",
+      CA_EXPIRING: "CA“{name}”即将到期",
+      CA_EXPIRED: "CA“{name}”已过期",
+      TOKEN_EXPIRING: "API 令牌“{name}”即将到期",
+      PASSWORD_CHANGED: "你的密码已修改",
+      PASSWORD_RESET: "管理员重置了你的密码",
+      PASSWORD_RESET_PASSKEYS: "管理员重置了你的密码，并移除了你的通行密钥",
+      PASSKEY_ADDED: "已添加通行密钥“{name}”",
+      PASSKEY_REMOVED: "已移除通行密钥“{name}”",
+      PASSKEYS_REMOVED: "管理员移除了你的所有通行密钥",
+      ROLE_CHANGED: "你的角色由{from}变为{to}",
+      APP_AUTHORIZED: "{name} 获得了访问你账户的授权",
+      SESSION_REUSED: "一个登录会话因异常被终止",
+      APP_REUSED: "{name} 的授权因异常被撤销",
+      CA_BOUND: "你现在可以使用 CA“{name}”",
+      CA_UNBOUND: "你不能再使用 CA“{name}”",
+      CA_DISABLED: "CA“{name}”已停用",
+      CA_ENABLED: "CA“{name}”已重新启用",
+      CA_REVOKED: "CA“{name}”已吊销"
+    },
+    details: {
+      until: "有效期至 {date}",
+      expiredAt: "已于 {date} 过期",
+      SESSION_REUSED: "已失效的登录凭据被再次使用，可能有人窃取了它。",
+      APP_REUSED:
+        "已失效的凭据被再次使用，可能有人窃取了它。需要时请重新授权。",
+      CA_DISABLED: "停用期间不能用它签发或续期证书。",
+      CA_REVOKED: "由它签发的证书不再受信任，请改用其他 CA 重新申请。"
+    },
+    announce: "发布公告",
+    announceDesc: "所有用户都会收到",
+    announceTitle: "标题",
+    announceBody: "内容",
+    announceSend: "发布",
+    announced: "公告已发布",
+    announceFailed: "公告发布失败",
+    withdraw: "撤回公告",
+    withdrawMessage: "撤回后，这条公告会从所有用户的消息中删除。",
+    withdrawn: "公告已撤回"
+  },
   cli: {
     pending: "待处理",
     intro:
@@ -1837,7 +1919,9 @@ const zh: typeof en = {
       AUDIT_EXPORT: "导出审计日志",
       SETTINGS_UPDATE: "修改系统设置",
       OIDC_PROVIDER_SAVE: "保存第三方登录提供商",
-      OIDC_PROVIDER_DELETE: "删除或恢复第三方登录提供商"
+      OIDC_PROVIDER_DELETE: "删除或恢复第三方登录提供商",
+      ANNOUNCEMENT_SEND: "发布公告",
+      ANNOUNCEMENT_WITHDRAW: "撤回公告"
     }
   }
 };

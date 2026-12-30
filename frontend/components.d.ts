@@ -10,6 +10,7 @@ declare module 'vue' {
   export interface GlobalComponents {
     AboutDlg: typeof import('./src/components/dialog/AboutDlg.vue')['default']
     AddPasskeyDlg: typeof import('./src/components/dialog/passkey/AddPasskeyDlg.vue')['default']
+    AnnouncementDlg: typeof import('./src/components/message/AnnouncementDlg.vue')['default']
     ApiTokenFormDlg: typeof import('./src/components/dialog/token/ApiTokenFormDlg.vue')['default']
     ApiTokenTbl: typeof import('./src/components/table/ApiTokenTbl.vue')['default']
     AppBrand: typeof import('./src/components/ui/AppBrand.vue')['default']
@@ -63,6 +64,8 @@ declare module 'vue' {
     LogoField: typeof import('./src/components/ui/LogoField.vue')['default']
     McpConnectPanel: typeof import('./src/components/ui/McpConnectPanel.vue')['default']
     Menu: typeof import('primevue/menu')['default']
+    MessageBell: typeof import('./src/components/message/MessageBell.vue')['default']
+    MessageItem: typeof import('./src/components/message/MessageItem.vue')['default']
     MngUsrSessDlg: typeof import('./src/components/dialog/user/MngUsrSessDlg.vue')['default']
     OAuthAppTbl: typeof import('./src/components/table/OAuthAppTbl.vue')['default']
     OAuthOutcome: typeof import('./src/components/oauth/OAuthOutcome.vue')['default']

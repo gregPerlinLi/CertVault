@@ -108,6 +108,12 @@ class CliRequestFlowTest extends McpTestSupport {
         assertEquals("build-01", seen.get("hostName").asString());
         assertEquals("a.example", seen.at("/certificates/0/comment").asString());
         assertEquals("TOKEN", seen.get("signIn").asString());
+        String inbox = "/api/v1/user/message?category=REQUEST";
+        JsonNode message = rest(get(inbox), session, null).at("/data/list/0");
+        assertEquals("CLI_REQUEST", message.get("kind").asString());
+        assertEquals("PENDING", message.get("status").asString());
+        assertEquals("b.example", message.at("/data/names/1").asString());
+        assertFalse(message.get("read").asBoolean());
 
         // Only this user, signed in, with the password
         assertEquals(403, code(decide(token, uuid, true, PASSWORD)), "not the token itself");
@@ -117,6 +123,9 @@ class CliRequestFlowTest extends McpTestSupport {
         assertEquals("PENDING", rest(get(CLI + "/" + uuid), token, null).at("/data/status").asString());
         assertEquals("APPROVED", decide(session, uuid, true, PASSWORD).at("/data/status").asString());
         assertEquals(422, code(decide(session, uuid, false, "")), "already answered");
+        message = rest(get(inbox), session, null).at("/data/list/0");
+        assertEquals("APPROVED", message.get("status").asString());
+        assertTrue(message.get("read").asBoolean());
 
         // Another token of the same user gets nothing
         String second = token(user, RW, List.of("ssl:privkey"));

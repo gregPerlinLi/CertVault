@@ -19,6 +19,8 @@ import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.CertificateMapper;
 import com.gregperlinli.certvault.mapper.CliRequestMapper;
 import com.gregperlinli.certvault.mapper.UserMapper;
+import com.gregperlinli.certvault.message.MessageKind;
+import com.gregperlinli.certvault.message.MessageStore;
 import com.gregperlinli.certvault.security.CertVaultPrincipal;
 import com.gregperlinli.certvault.security.IdentityProof;
 import com.gregperlinli.certvault.security.IdentityVerifier;
@@ -37,6 +39,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
+import java.util.Collection;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -106,6 +109,9 @@ public class CliRequestService {
 
     @Resource
     TransactionTemplate transactionTemplate;
+
+    @Resource
+    MessageStore messages;
 
     /**
      * @param publicKey     raw X25519 public key, Base64
@@ -180,6 +186,7 @@ public class CliRequestService {
         r.setCreatedAt(now);
         r.setExpiresAt(now.plus(TTL));
         cliRequestMapper.insert(r);
+        messages.post(List.of(r.getUid()), MessageKind.CLI_REQUEST, r.getUuid(), Map.of());
         events(r, AuditAction.SSL_PRIVKEY_REQUEST).forEach(e ->
                 auditRecorder.record(e.detail("host", r.getHostName())));
         return ticket(r);
@@ -193,6 +200,7 @@ public class CliRequestService {
         CliRequest r = ofCredential(principal, uuid);
         cliRequestMapper.update(null, new UpdateWrapper<CliRequest>().eq("id", r.getId())
                 .in("status", PENDING, APPROVED).gt("expires_at", now()).set("status", CANCELLED));
+        messages.settle(uuid, MessageKind.CLI_REQUEST);
         return ticket(cliRequestMapper.selectById(r.getId()));
     }
 
@@ -254,6 +262,12 @@ public class CliRequestService {
                 .eq("status", PENDING).gt("expires_at", now()));
     }
 
+    /** Requests of a user by UUID, those that do not exist left out */
+    public Map<String, View> byUuid(Integer uid, Collection<String> uuids) {
+        return uuids.isEmpty() ? Map.of() : views(cliRequestMapper.selectList(new QueryWrapper<CliRequest>()
+                .eq("uid", uid).in("uuid", uuids))).stream().collect(Collectors.toMap(View::uuid, Function.identity()));
+    }
+
     public View get(String username, String uuid) {
         return views(List.of(ofUser(user(username), uuid))).getFirst();
     }
@@ -286,6 +300,7 @@ public class CliRequestService {
             if ( cliRequestMapper.update(null, update) != 1 ) {
                 throw gone();
             }
+            messages.settle(uuid, MessageKind.CLI_REQUEST);
             events(r, action).forEach(e -> auditRecorder.recordRequired(e.detail("host", r.getHostName())
                     .detail("confirm", approve ? proof.usesPasskey() ? "passkey" : "password" : null)));
         });
@@ -295,8 +310,9 @@ public class CliRequestService {
     @Scheduled(cron = "0 25 * * * *")
     public void cleanup() {
         schedulerLock.runExclusively("cli-request-cleanup", Duration.ofMinutes(30), () -> {
-            int n = cliRequestMapper.delete(new QueryWrapper<CliRequest>()
-                    .lt("created_at", now().minusDays(KEEP_DAYS)));
+            LocalDateTime cutoff = now().minusDays(KEEP_DAYS);
+            int n = cliRequestMapper.delete(new QueryWrapper<CliRequest>().lt("created_at", cutoff));
+            messages.deleteBefore(MessageKind.CLI_REQUEST, cutoff);
             if ( n > 0 ) {
                 log.info("Deleted {} old CLI requests", n);
             }

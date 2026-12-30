@@ -282,6 +282,10 @@ PrimeVue `Button` with the `CertVaultPreset` (`src/theme.ts`, Aura base).
 
 `ui/StatusPill.vue`: `tone` = `accent | success | warn | danger | muted`, `label`, and an optional `dot`. Certificate phase comes from `utils/cert.ts` `certPhase()` (`pending | active | expiring | expired`).
 
+### Messages
+
+`MessageBell` in the header (count, newest messages in a popover) and `views/dashboard/Messages.vue`. Both show a `MessageItem`: a tinted icon, a title that is bold with an accent dot while unread, one line of detail, and the time. Icon, tone, text and destination of each kind come from `composables/message-text.ts`; a new kind needs an entry there and in both languages. Messages only tell: requests are answered on their own page, which the message opens. The server sends values, never sentences. The bell swings once when a message arrives.
+
 ### Role name
 
 Shown with `roleName(role)`, colored with `.role-2` / `.role-3`. In tables it appears as a StatusPill (Superadmin danger, Admin accent, User muted).
