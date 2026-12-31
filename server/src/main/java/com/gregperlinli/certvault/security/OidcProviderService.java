@@ -7,10 +7,12 @@ import com.gregperlinli.certvault.config.properties.PkiProperties;
 import com.gregperlinli.certvault.constant.ResultStatusCodeConstant;
 import com.gregperlinli.certvault.domain.dto.OidcProviderDTO;
 import com.gregperlinli.certvault.domain.entities.OidcProvider;
+import com.gregperlinli.certvault.domain.entities.User;
 import com.gregperlinli.certvault.domain.entities.UserIdentity;
 import com.gregperlinli.certvault.domain.exception.ParamValidateException;
 import com.gregperlinli.certvault.mapper.OidcProviderMapper;
 import com.gregperlinli.certvault.mapper.UserIdentityMapper;
+import com.gregperlinli.certvault.service.GroupService;
 import com.gregperlinli.certvault.utils.EncryptAndDecryptUtils;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.SmartInitializingSingleton;
@@ -24,6 +26,7 @@ import org.springframework.security.oauth2.client.registration.ClientRegistratio
 import org.springframework.security.oauth2.core.AuthorizationGrantType;
 import org.springframework.security.oauth2.core.ClientAuthenticationMethod;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
@@ -53,6 +56,8 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
     /** Fits the text column of MySQL */
     private static final int MAX_LOGO = 60_000;
 
+    private static final String DEFAULT_GROUP_CLAIM = "groups";
+
     private static final Set<String> AUTH_METHODS = Set.of(ClientAuthenticationMethod.CLIENT_SECRET_BASIC.getValue(),
             ClientAuthenticationMethod.CLIENT_SECRET_POST.getValue());
 
@@ -65,17 +70,19 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
     public record View(String id, Source source, boolean enabled, String name, String logo, String clientId,
                        boolean hasSecret, String scopes, String authMethod, String issuer, String authorizationUri,
                        String tokenUri, String userInfoUri, String jwkSetUri, String userNameAttribute,
-                       String redirectUri, String problem, long linkedUsers, String updatedBy, LocalDateTime updatedAt) {
+                       boolean groupSync, String groupClaim, boolean groupAutoCreate, String redirectUri, String problem, long linkedUsers, String updatedBy, LocalDateTime updatedAt) {
     }
 
     /**
      * New values of a provider
      *
      * @param clientSecret null keeps the current one
+     * @param groupSync    take over the groups of users when they sign in; turning it off ends these memberships
      */
     public record Draft(String name, String logo, Boolean enabled, String clientId, String clientSecret, String scopes,
                         String authMethod, String issuer, String authorizationUri, String tokenUri, String userInfoUri,
-                        String jwkSetUri, String userNameAttribute) {
+                        String jwkSetUri, String userNameAttribute, Boolean groupSync, String groupClaim,
+                        Boolean groupAutoCreate) {
         @Override
         public String toString() {
             return "Draft[" + name + "]";
@@ -96,13 +103,15 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
     private final UserIdentityMapper userIdentityMapper;
     private final OidcProperties oidcProperties;
     private final PkiProperties pkiProperties;
+    private final GroupService groupService;
     private final Map<String, ClientRegistration> environment;
     private volatile State state;
 
     public OidcProviderService(OidcProviderMapper mapper, UserIdentityMapper userIdentityMapper,
                                OidcProperties oidcProperties, PkiProperties pkiProperties,
-                               OAuth2ClientProperties clientProperties) {
+                               OAuth2ClientProperties clientProperties, GroupService groupService) {
         this.mapper = mapper;
+        this.groupService = groupService;
         this.userIdentityMapper = userIdentityMapper;
         this.oidcProperties = oidcProperties;
         this.pkiProperties = pkiProperties;
@@ -142,6 +151,24 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
         return state.login();
     }
 
+    /**
+     * Take over the groups of a user who is signing in, if this is turned on for the provider
+     *
+     * @param claims what the provider says about the user
+     * @return the user with the role now in effect
+     */
+    public User syncGroups(User user, String id, Map<String, Object> claims) {
+        OidcProvider p = state.rows().stream().filter(r -> r.getProviderId().equals(id)).findFirst().orElse(null);
+        if ( p == null || !Boolean.TRUE.equals(p.getGroupSync()) ) {
+            return user;
+        }
+        List<String> names = GroupService.externalNames(claims, p.getGroupClaim());
+        if ( names.isEmpty() ) {
+            log.info("Provider {} sent no groups for [{}] in the claim {}", id, user.getUsername(), p.getGroupClaim());
+        }
+        return groupService.syncExternal(user, id, names, Boolean.TRUE.equals(p.getGroupAutoCreate()));
+    }
+
     // ---- management ----
 
     public List<View> list() {
@@ -163,8 +190,9 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
      * Add a provider or change one. Changing one of the environment stores a copy that replaces it.
      *
      * @param create refuse when the id is taken
+     * @param actor  who does it; must not lose their own role by it
      */
-    public synchronized View save(String id, boolean create, Draft draft, String username) {
+    public synchronized View save(String id, boolean create, Draft draft, String username, Integer actor) {
         if ( id == null || !id.matches("[a-z0-9][a-z0-9_-]{0,49}") ) {
             throw invalid("The identifier may only have lower case letters, digits, - and _, up to 50.");
         }
@@ -206,6 +234,10 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
         row.setUserInfoUri(address("user info endpoint", draft.userInfoUri(), !oidc));
         row.setJwkSetUri(address("key set (JWKS) address", draft.jwkSetUri(), oidc));
         row.setUserNameAttribute(text("user name attribute", draft.userNameAttribute(), 100, false));
+        row.setGroupSync(Boolean.TRUE.equals(draft.groupSync()));
+        String claim = text("group claim", draft.groupClaim(), 200, false);
+        row.setGroupClaim(claim.isEmpty() ? DEFAULT_GROUP_CLAIM : claim);
+        row.setGroupAutoCreate(Boolean.TRUE.equals(draft.groupAutoCreate()));
         row.setClientSecret(secret(draft, row, current));
         LocalDateTime now = LocalDateTime.now().truncatedTo(ChronoUnit.MILLIS);
         row.setCreatedAt(stored ? current.getCreatedAt() : now);
@@ -215,6 +247,10 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
             registration(row);
         } catch ( Exception e ) {
             throw invalid("The provider is not usable: " + e.getMessage());
+        }
+        if ( stored && Boolean.TRUE.equals(current.getGroupSync()) && !row.getGroupSync() ) {
+            // Nothing would ever end them again
+            groupService.dropProvider(id, false, actor);
         }
         if ( stored ) {
             mapper.updateById(row);
@@ -229,12 +265,14 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
      * Delete a provider, or go back to the one of the environment. Without the latter the links to accounts go too:
      * the identifier could later belong to a provider whose subjects mean other people.
      */
-    @Transactional(rollbackFor = Exception.class)
-    public synchronized void remove(String id) {
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
+    public synchronized void remove(String id, Integer actor) {
         if ( mapper.deleteById(id) == 0 ) {
             throw missing();
         }
-        if ( !listedInEnvironment().contains(id) ) {
+        boolean listed = listedInEnvironment().contains(id);
+        groupService.dropProvider(id, !listed, actor);
+        if ( !listed ) {
             userIdentityMapper.delete(new QueryWrapper<UserIdentity>().eq("provider", id));
         }
         sync();
@@ -361,6 +399,9 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
         p.setUserInfoUri(orEmpty(details.getUserInfoEndpoint().getUri()));
         p.setJwkSetUri(orEmpty(details.getJwkSetUri()));
         p.setUserNameAttribute(orEmpty(details.getUserInfoEndpoint().getUserNameAttributeName()));
+        p.setGroupSync(false);
+        p.setGroupClaim(DEFAULT_GROUP_CLAIM);
+        p.setGroupAutoCreate(false);
         return p;
     }
 
@@ -368,6 +409,7 @@ public class OidcProviderService implements ClientRegistrationRepository, SmartI
         return new View(p.getProviderId(), source, Boolean.TRUE.equals(p.getEnabled()), p.getName(), p.getLogo(),
                 p.getClientId(), !p.getClientSecret().isEmpty(), p.getScopes(), p.getAuthMethod(), p.getIssuer(),
                 p.getAuthorizationUri(), p.getTokenUri(), p.getUserInfoUri(), p.getJwkSetUri(), p.getUserNameAttribute(),
+                Boolean.TRUE.equals(p.getGroupSync()), p.getGroupClaim(), Boolean.TRUE.equals(p.getGroupAutoCreate()),
                 redirectUri(p.getProviderId()), now.problems().get(p.getProviderId()),
                 userIdentityMapper.selectCount(new QueryWrapper<UserIdentity>().eq("provider", p.getProviderId())),
                 p.getUpdatedBy(), p.getUpdatedAt());

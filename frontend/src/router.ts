@@ -57,6 +57,11 @@ const router = createRouter({
           meta: { title: "nav.users", minRole: UserRole.Admin }
         },
         {
+          path: "groups",
+          component: () => import("@views/dashboard/Groups.vue"),
+          meta: { title: "nav.groups", minRole: UserRole.Superadmin }
+        },
+        {
           path: "certificates/ca",
           component: () => import("@views/dashboard/certificates/CA.vue"),
           meta: { title: "nav.caCerts" }

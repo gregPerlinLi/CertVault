@@ -81,6 +81,7 @@ public class CreateUserDTO {
             user.setPassword(AuthUtils.encryptPassword(this.password));
         }
         user.setRole(this.role);
+        user.setOwnRole(this.role);
         user.setCreatedAt(now);
         user.setModifiedAt(now);
         user.setDeleted(false);

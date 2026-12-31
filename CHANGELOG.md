@@ -8,6 +8,19 @@ Before upgrading, back up the database and the RSA key, and read the entries mar
 
 ## [Unreleased]
 
+## 4.3.0 - 2026-12-31
+
+### Added
+
+- **Groups** (superadmins): put users into groups, and grant the admin or superadmin role to a whole group. The highest of a user's own role and the roles of their groups is in effect; after leaving the group, the own role counts again. Members whose role changes have to sign in again.
+- **Group sync for sign-in providers**, off by default and set for each provider: at every sign-in, the user's memberships follow the groups the provider sends (`groups` claim, or another one such as `realm_access.roles`). Link a group to one or more groups of a provider, or have groups that are not linked created automatically. Created groups grant no role, and never take over an existing group.
+- Granting the superadmin role to a group, or linking a group that grants it, needs the password or a passkey. Nobody can take away their own role this way.
+- The user list and the profile show the groups of a user. Changes of groups and roles are audited.
+
+### Upgrading
+
+- `user.role` in the database is now the role in effect and is worked out by the server; the own role is in `user.own_role`. If you change roles directly in the database, change both.
+
 ## 4.2.0 - 2026-12-30
 
 ### Added

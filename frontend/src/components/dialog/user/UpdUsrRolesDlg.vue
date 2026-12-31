@@ -25,9 +25,15 @@ const options = computed(() => [
   { role: 2 as const, name: t("role.admin"), icon: "pi-briefcase" }
 ]);
 
+/** Users whose role in effect comes from a group and stays higher than the new one */
+const raised = computed(
+  () =>
+    props.users.filter((u) => u.role > u.ownRole && u.role > role.value).length
+);
+
 /* Actions */
 const submit = async () => {
-  if (props.users.filter(({ role }) => role === 3).length > 0) {
+  if (props.users.some(({ ownRole }) => ownRole === 3)) {
     warn(t("roles.noSuperadmin"));
     return;
   }
@@ -83,6 +89,12 @@ watch(visible, () => {
           <span>{{ o.name }}</span>
         </button>
       </div>
+      <Collapse :open="raised > 0">
+        <p class="flex gap-2 items-start pt-3 text-ink-muted text-sm">
+          <i class="mt-1 pi pi-info-circle" aria-hidden="true"></i>
+          {{ t("roles.raised", { n: raised }) }}
+        </p>
+      </Collapse>
     </fieldset>
     <template #footer>
       <Button

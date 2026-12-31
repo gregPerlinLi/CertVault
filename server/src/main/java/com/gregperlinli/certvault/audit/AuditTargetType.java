@@ -19,6 +19,8 @@ public enum AuditTargetType {
     TOKEN,
     /** Authorized OAuth application, id is the authorization id */
     APP,
+    /** User group, id is the group UUID */
+    GROUP,
     /** No target */
     NONE
 }

@@ -178,6 +178,7 @@ const en = {
     sslCerts: "SSL certificates",
     administration: "Administration",
     users: "Users",
+    groups: "Groups",
     binding: "CA binding",
     tools: "Certificate tools",
     sessions: "Sessions & tokens",
@@ -787,7 +788,65 @@ const en = {
     failed: "Failed to load CAs",
     noSubCa: "Cannot issue sub-CAs"
   },
+  groups: {
+    intro:
+      "Put users into groups and grant a role to a whole group. Members are added here, or taken over from a sign-in provider.",
+    create: "New group",
+    edit: "Edit group",
+    search: "Search groups…",
+    empty: "No groups yet.",
+    noMatch: "No groups match.",
+    loadFailed: "Could not load the groups",
+    name: "Name",
+    description: "Description",
+    role: "Grants role",
+    noRole: "None",
+    roleHint:
+      "The highest of a user's own role and the roles of their groups counts. Members whose role changes have to sign in again.",
+    mappings: "Linked provider groups",
+    mappingsHint:
+      "Users in these groups join when they sign in with that provider, and leave at the next sign-in once they are no longer in them.",
+    noProviders:
+      "There are no sign-in providers yet. Add one in the system settings.",
+    moreMappings: "and {n} more",
+    provider: "Provider",
+    external: "Name of the group at the provider",
+    externalPlaceholder: "e.g. /pki-admins",
+    addMapping: "Link a group",
+    removeMapping: "Remove link",
+    syncOff:
+      "Group sync is turned off for {names}. Turn it on under Sign-in providers in the system settings, or the links have no effect.",
+    superadminWarning:
+      "Every member of this group will have full control of CertVault.",
+    superadminLinked:
+      "Whoever manages these groups at the provider can make anyone a superadmin of CertVault. Only link groups you trust.",
+    created: "Group created",
+    updated: "Group updated",
+    saveFailed: "Group not saved",
+    delete: "Delete group",
+    deleteMessage: "Delete the group “{name}”? Its users are not deleted.",
+    deleteWithRole:
+      "Delete the group “{name}”? Its users are not deleted, but lose the role it grants ({role}).",
+    deleted: "Group deleted",
+    deleteFailed: "Group not deleted",
+    members: "Members",
+    memberCount: "Members: {n}",
+    membersLoading: "Loading members",
+    membersFailed: "Could not load the members",
+    noMembers: "No members yet.",
+    addMembers: "Add members",
+    addHint: "Users whose role changes have to sign in again.",
+    choose: "Choose users",
+    add: "Add",
+    from: "from {name}",
+    removeMember: "Remove from group",
+    synced: "Comes from a sign-in provider, remove the user there",
+    memberAdded: "Members added",
+    memberRemoved: "Member removed",
+    memberFailed: "Members not changed"
+  },
   users: {
+    throughGroup: "Through a group, own role: {role}",
     total: "{n} users",
     create: "New user",
     import: "Import CSV",
@@ -864,6 +923,8 @@ const en = {
     title: "Change role",
     subtitle: "Applies to {n} selected users",
     label: "New role",
+    raised:
+      "A group grants a higher role to some of them ({n}); that role stays in effect.",
     noSuperadmin: "Superadmin roles cannot be changed",
     progress: "Updating roles",
     done: "Roles updated",
@@ -1236,6 +1297,18 @@ const en = {
     attributeHint: "Usually left empty.",
     enabled: "Enabled",
     enabledHint: "While disabled, the sign-in page does not offer it.",
+    secGroups: "Groups",
+    groupSync: "Sync groups on sign-in",
+    groupSyncHint:
+      "Each sign-in updates the user's memberships with the groups the provider sends. Link them on the Groups page.",
+    groupClaim: "Group claim",
+    groupClaimHint:
+      "Where the provider sends the groups. Use dots for nested ones, such as realm_access.roles.",
+    groupAutoCreate: "Create groups automatically",
+    groupAutoCreateHint:
+      "Adds a group for each one that is not linked yet. New groups grant no role.",
+    groupSyncOff:
+      "When you save, members synced from this provider leave their groups and lose the roles these grant.",
     trust:
       "Only add providers you trust: a verified email address from it that matches an existing account signs in to that account.",
     saved: "Sign-in provider applied",
@@ -1937,7 +2010,8 @@ const en = {
       USER: "User",
       SESSION: "Session",
       TOKEN: "API token",
-      APP: "Authorized application"
+      APP: "Authorized application",
+      GROUP: "Group"
     },
     actions: {
       LOGIN: "Signed in",
@@ -1977,6 +2051,12 @@ const en = {
       USER_PASSWORD_RESET: "Reset user password",
       USER_ROLE_CHANGE: "Changed user role",
       USER_DELETE: "Deleted user",
+      GROUP_CREATE: "Created group",
+      GROUP_UPDATE: "Changed group",
+      GROUP_DELETE: "Deleted group",
+      GROUP_MEMBER_ADD: "Added group member",
+      GROUP_MEMBER_REMOVE: "Removed group member",
+      GROUP_SYNC: "Synced provider groups",
       PROFILE_UPDATE: "Updated profile",
       PASSWORD_CHANGE: "Changed password",
       PASSKEY_ADD: "Added a passkey",

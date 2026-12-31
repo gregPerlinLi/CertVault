@@ -97,6 +97,29 @@ public class UserProfileDTO {
     )
     private Boolean emailConfirmed = true;
 
+    /**
+     * The user's own role; the role in effect can be higher through a group
+     */
+    @Schema(
+            name = "ownRole",
+            description = "The user's own role. `role` is the one in effect, which a group can raise",
+            example = "1",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+            type = "integer"
+    )
+    private Integer ownRole;
+
+    /**
+     * Names of the groups the user is in, null when not looked up
+     */
+    @Schema(
+            name = "groups",
+            description = "Names of the groups the user is in; null where they are not looked up",
+            requiredMode = Schema.RequiredMode.NOT_REQUIRED,
+            type = "array"
+    )
+    private java.util.List<String> groups;
+
     public UserProfileDTO(String testUser, String testDisplayName, String mail, int role) {
         this.username = testUser;
         this.displayName = testDisplayName;
@@ -109,6 +132,7 @@ public class UserProfileDTO {
         this.displayName = user.getDisplayName();
         this.email = user.getEmail();
         this.role = user.getRole();
+        this.ownRole = user.getOwnRole() == null ? user.getRole() : user.getOwnRole();
         this.emailConfirmed = !Boolean.FALSE.equals(user.getEmailConfirmed());
         if ( user.getPassword() == null || user.getPassword().isEmpty() ) {
             this.isPasswordInitialized = false;

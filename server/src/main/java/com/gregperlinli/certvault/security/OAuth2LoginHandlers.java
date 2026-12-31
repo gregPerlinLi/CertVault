@@ -41,6 +41,9 @@ public class OAuth2LoginHandlers implements AuthenticationSuccessHandler, Authen
     IUserService userService;
 
     @Resource
+    OidcProviderService oidcProviderService;
+
+    @Resource
     AuthSessionService authSessionService;
 
     @Resource
@@ -82,6 +85,7 @@ public class OAuth2LoginHandlers implements AuthenticationSuccessHandler, Authen
                         oauthUser.getAttribute("name")
                 );
             }
+            user = oidcProviderService.syncGroups(user, provider, oauthUser.getAttributes());
         } catch ( ParamValidateException e ) {
             log.warn("OIDC login rejected for provider {}: {}", provider, e.getMessage());
             auditOidcFailure(provider, e.getMessage());

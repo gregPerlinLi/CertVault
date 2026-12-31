@@ -144,7 +144,7 @@ public class AuditAspect {
             AuditTarget target = p.target();
             if ( ok && !audited.targetAfter().isEmpty() ) {
                 target = auditTargets.resolve(audited.type(), string(eval(audited.targetAfter(), context)));
-            } else if ( ok && target != null && target.ownerUid() == null ) {
+            } else if ( ok && target != null && target.ownerUid() == null && target.name() == null ) {
                 // Created by the call: resolve again
                 target = auditTargets.resolve(target.type(), target.id());
             }

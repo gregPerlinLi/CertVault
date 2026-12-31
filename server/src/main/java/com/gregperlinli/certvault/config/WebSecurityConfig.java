@@ -108,6 +108,7 @@ public class WebSecurityConfig {
                                 "/api/*/user/message", "/api/*/user/message/**",
                                 "/api/*/superadmin/announcement", "/api/*/superadmin/announcement/**",
                                 "/api/*/user/passkey", "/api/*/user/passkey/**",
+                                "/api/*/superadmin/group", "/api/*/superadmin/group/**",
                                 "/api/*/superadmin/settings",
                                 "/api/*/superadmin/oidc", "/api/*/superadmin/oidc/**",
                                 // Applications cannot authorize applications

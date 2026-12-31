@@ -228,16 +228,17 @@ defineExpose({
                 :title="data.username">
                 {{ data.username }}
               </p>
-              <StatusPill
-                class="md:hidden"
-                :label="roleName(data.role) ?? ''"
-                :tone="
-                  data.role === 3
-                    ? 'danger'
-                    : data.role === 2
-                      ? 'accent'
-                      : 'muted'
-                " />
+              <span class="md:hidden">
+                <StatusPill
+                  :label="roleName(data.role) ?? ''"
+                  :tone="
+                    data.role === 3
+                      ? 'danger'
+                      : data.role === 2
+                        ? 'accent'
+                        : 'muted'
+                  " />
+              </span>
             </div>
             <p class="max-w-44 md:hidden text-ink-muted text-xs truncate">
               {{ data.displayName }} · {{ data.email }}
@@ -321,6 +322,17 @@ defineExpose({
           :tone="
             data.role === 3 ? 'danger' : data.role === 2 ? 'accent' : 'muted'
           " />
+        <p
+          v-if="data.role > data.ownRole"
+          class="mt-0.5 text-ink-faint text-xs whitespace-nowrap">
+          {{ t("users.throughGroup", { role: roleName(data.ownRole) }) }}
+        </p>
+        <p
+          v-if="data.groups?.length"
+          class="max-w-52 mt-0.5 text-ink-faint text-xs truncate"
+          :title="data.groups.join(t('tokens.listSep'))">
+          {{ data.groups.join(t("tokens.listSep")) }}
+        </p>
       </template>
     </Column>
 
