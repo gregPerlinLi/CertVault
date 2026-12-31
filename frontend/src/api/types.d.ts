@@ -183,6 +183,43 @@ export interface UserProfileDTO {
   isPasswordInitialized: boolean;
   /** False after the user changed the address, until a superadmin confirms it */
   emailConfirmed: boolean;
+  /** `role` is the one in effect, which a group can raise */
+  ownRole: 1 | 2 | 3;
+  /** Null where they are not looked up */
+  groups: string[] | null;
+}
+
+/** A group of a sign-in provider, exactly as it sends it */
+export interface ExternalGroup {
+  provider: string;
+  name: string;
+}
+
+export interface GroupDraft {
+  name: string;
+  description: string | null;
+  /** Granted to every member */
+  role: 2 | 3 | null;
+  /** Their members join when they sign in */
+  mappings: ExternalGroup[];
+}
+
+export interface GroupDTO extends GroupDraft {
+  uuid: string;
+  members: number;
+  createdAt: string;
+}
+
+export interface GroupMemberDTO {
+  username: string;
+  displayName: string;
+  email: string;
+  /** In effect */
+  role: 1 | 2 | 3;
+  /** Added here */
+  manual: boolean;
+  /** Sign-in providers the membership comes from */
+  providers: string[];
 }
 
 export interface PasskeyDTO {
@@ -424,6 +461,11 @@ export interface OidcProviderDraft {
   userInfoUri: string;
   jwkSetUri: string;
   userNameAttribute: string;
+  /** Take over the groups of users when they sign in */
+  groupSync: boolean;
+  groupClaim: string;
+  /** Also add groups that are not linked to one here */
+  groupAutoCreate: boolean;
 }
 
 export interface OidcProviderSettingDTO extends Omit<
@@ -457,7 +499,7 @@ export type AuditCategory =
 export type AuditRisk = "NORMAL" | "SENSITIVE" | "HIGH";
 export type AuditClient = "WEB" | "CLI" | "API" | "MCP" | "SYSTEM";
 export type AuditTargetType =
-  "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "APP";
+  "SSL" | "CA" | "USER" | "SESSION" | "TOKEN" | "APP" | "GROUP";
 export type AuditAction =
   | "LOGIN"
   | "LOGIN_FAILED"
@@ -496,6 +538,12 @@ export type AuditAction =
   | "USER_PASSWORD_RESET"
   | "USER_ROLE_CHANGE"
   | "USER_DELETE"
+  | "GROUP_CREATE"
+  | "GROUP_UPDATE"
+  | "GROUP_DELETE"
+  | "GROUP_MEMBER_ADD"
+  | "GROUP_MEMBER_REMOVE"
+  | "GROUP_SYNC"
   | "PROFILE_UPDATE"
   | "PASSWORD_CHANGE"
   | "PASSKEY_ADD"

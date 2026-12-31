@@ -65,10 +65,16 @@ public class User implements Serializable {
     private String password;
 
     /**
-     * 角色
+     * 生效角色：个人角色和所在群组授予的角色中最高的一个，由 GroupService 维护
      */
     @TableField("role")
     private Integer role;
+
+    /**
+     * 个人角色，空表示与生效角色相同
+     */
+    @TableField("own_role")
+    private Integer ownRole;
 
     /**
      * 创建时间

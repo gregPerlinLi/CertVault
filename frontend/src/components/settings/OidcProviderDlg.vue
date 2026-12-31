@@ -36,7 +36,10 @@ const empty = (): OidcProviderDraft => ({
   tokenUri: "",
   userInfoUri: "",
   jwkSetUri: "",
-  userNameAttribute: ""
+  userNameAttribute: "",
+  groupSync: false,
+  groupClaim: "groups",
+  groupAutoCreate: false
 });
 const id = ref("");
 const form = ref(empty());
@@ -331,12 +334,71 @@ watch(visible, (open) => {
         </div>
       </fieldset>
 
+      <fieldset class="form-section">
+        <legend>{{ t("oidc.secGroups") }}</legend>
+        <div class="flex gap-3 items-center justify-between">
+          <label class="cursor-pointer flex flex-col" :for="`${uid}-sync`">
+            <span class="font-medium text-ink text-sm">{{
+              t("oidc.groupSync")
+            }}</span>
+            <span class="font-normal text-ink-muted text-xs">{{
+              t("oidc.groupSyncHint")
+            }}</span>
+          </label>
+          <ToggleSwitch
+            v-model="form.groupSync"
+            class="shrink-0"
+            :disabled="busy"
+            :input-id="`${uid}-sync`" />
+        </div>
+        <Collapse :open="form.groupSync">
+          <div class="flex flex-col gap-4 pt-4">
+            <Field
+              :for="`${uid}-claim`"
+              :hint="t('oidc.groupClaimHint')"
+              :label="t('oidc.groupClaim')">
+              <InputText
+                :id="`${uid}-claim`"
+                v-model.trim="form.groupClaim"
+                class="font-code"
+                maxlength="200"
+                placeholder="groups"
+                spellcheck="false"
+                :disabled="busy" />
+            </Field>
+            <div class="flex gap-3 items-center justify-between">
+              <label class="cursor-pointer flex flex-col" :for="`${uid}-auto`">
+                <span class="font-medium text-ink text-sm">{{
+                  t("oidc.groupAutoCreate")
+                }}</span>
+                <span class="font-normal text-ink-muted text-xs">{{
+                  t("oidc.groupAutoCreateHint")
+                }}</span>
+              </label>
+              <ToggleSwitch
+                v-model="form.groupAutoCreate"
+                class="shrink-0"
+                :disabled="busy"
+                :input-id="`${uid}-auto`" />
+            </div>
+          </div>
+        </Collapse>
+        <Collapse :open="!!provider?.groupSync && !form.groupSync">
+          <p
+            class="flex gap-2 items-start pt-3 text-sm text-warn"
+            role="status">
+            <i class="mt-1 pi pi-exclamation-triangle" aria-hidden="true"></i>
+            {{ t("oidc.groupSyncOff") }}
+          </p>
+        </Collapse>
+      </fieldset>
+
       <div class="flex gap-3 items-center justify-between">
         <label class="cursor-pointer flex flex-col" :for="`${uid}-enabled`">
           <span class="font-medium text-ink text-sm">{{
             t("oidc.enabled")
           }}</span>
-          <span class="text-ink-muted text-xs">{{
+          <span class="font-normal text-ink-muted text-xs">{{
             t("oidc.enabledHint")
           }}</span>
         </label>

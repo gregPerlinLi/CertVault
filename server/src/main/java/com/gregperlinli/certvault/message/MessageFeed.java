@@ -7,9 +7,11 @@ import com.gregperlinli.certvault.domain.entities.AuditLog;
 import com.gregperlinli.certvault.domain.entities.Ca;
 import com.gregperlinli.certvault.domain.entities.CaBinding;
 import com.gregperlinli.certvault.domain.entities.Certificate;
+import com.gregperlinli.certvault.domain.entities.User;
 import com.gregperlinli.certvault.mapper.CaBindingMapper;
 import com.gregperlinli.certvault.mapper.CaMapper;
 import com.gregperlinli.certvault.mapper.CertificateMapper;
+import com.gregperlinli.certvault.mapper.UserMapper;
 import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
@@ -39,6 +41,9 @@ public class MessageFeed {
 
     @Resource
     CertificateMapper certificateMapper;
+
+    @Resource
+    UserMapper userMapper;
 
     /** Never fails */
     public void accept(AuditEvent event, AuditLog entry) {
@@ -77,8 +82,10 @@ public class MessageFeed {
             case PASSKEY_ADD -> account(event, entry, MessageKind.PASSKEY_ADDED, detail);
             case PASSKEY_REMOVE -> account(event, entry, MessageKind.PASSKEY_REMOVED, detail);
             case USER_ROLE_CHANGE -> {
-                if ( !Objects.equals(String.valueOf(detail.get("from")), String.valueOf(detail.get("to"))) ) {
-                    account(event, entry, MessageKind.ROLE_CHANGED, detail);
+                // The own role was set, but a group may grant a higher one
+                User user = userMapper.selectById(event.getSubjectUid());
+                if ( user != null && !String.valueOf(detail.get("from")).equals(String.valueOf(user.getRole())) ) {
+                    account(event, entry, MessageKind.ROLE_CHANGED, Map.of("from", detail.get("from"), "to", user.getRole()));
                 }
             }
             case OAUTH_AUTHORIZE -> account(event, entry, MessageKind.APP_AUTHORIZED, name(event));

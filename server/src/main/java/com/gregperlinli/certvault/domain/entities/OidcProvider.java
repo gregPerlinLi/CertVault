@@ -66,6 +66,18 @@ public class OidcProvider {
     @TableField("user_name_attribute")
     private String userNameAttribute;
 
+    /** Take over the groups of users when they sign in */
+    @TableField("group_sync")
+    private Boolean groupSync;
+
+    /** Where the provider sends them; with dots a path */
+    @TableField("group_claim")
+    private String groupClaim;
+
+    /** Add groups that are not linked to one here */
+    @TableField("group_auto_create")
+    private Boolean groupAutoCreate;
+
     @TableField("created_at")
     private LocalDateTime createdAt;
 

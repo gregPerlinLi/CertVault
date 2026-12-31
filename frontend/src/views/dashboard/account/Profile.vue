@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { IdentityProof } from "@api/types";
-import { updateProfile } from "@api/user/user";
+import { getProfile, updateProfile } from "@api/user/user";
 
 /* Services */
 const { t } = useI18n();
@@ -44,6 +44,11 @@ const passkeyOnly = computed(
 
 /* Hooks */
 onMounted(ensure);
+/** Not part of the session, so it is read here */
+const groups = ref<string[]>([]);
+onMounted(async () => {
+  groups.value = (await getProfile().catch(() => null))?.groups ?? [];
+});
 
 /* Action */
 const onSubmitNewPassword = async (proof?: IdentityProof) => {
@@ -152,6 +157,16 @@ const onSubmitNewPassword = async (proof?: IdentityProof) => {
           </dd>
         </div>
       </dl>
+      <Collapse :open="groups.length > 0">
+        <dl class="border-hairline border-t">
+          <div class="row">
+            <dt>{{ t("nav.groups") }}</dt>
+            <dd class="break-words">
+              {{ groups.join(t("tokens.listSep")) }}
+            </dd>
+          </div>
+        </dl>
+      </Collapse>
     </Island>
 
     <!-- Password -->

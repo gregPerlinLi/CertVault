@@ -69,11 +69,14 @@ public class OidcProviderController {
     @Audited(value = AuditAction.OIDC_PROVIDER_SAVE, detail = {"provider=#id", "created=#body.create",
             "enabled=#body.provider?.enabled", "clientId=#body.provider?.clientId", "issuer=#body.provider?.issuer",
             "tokenUri=#body.provider?.tokenUri", "newSecret=#body.provider?.clientSecret != null",
+            "groupSync=#body.provider?.groupSync", "groupClaim=#body.provider?.groupClaim",
+            "groupAutoCreate=#body.provider?.groupAutoCreate",
             "confirm=T(com.gregperlinli.certvault.security.IdentityProof).method(#body.passkey)"})
     @PutMapping("/{id}")
     public ResultVO<OidcProviderService.View> save(@PathVariable("id") String id, @RequestBody SaveBody body) {
         verify(new IdentityProof(body.password(), body.passkey()));
-        return ok(oidcProviderService.save(id, body.create(), body.provider(), SecurityUtils.currentUsername()));
+        return ok(oidcProviderService.save(id, body.create(), body.provider(), SecurityUtils.currentUsername(),
+                SecurityUtils.currentPrincipal().uid()));
     }
 
     @Operation(summary = "Delete a Sign-in Provider", description = "Or go back to the one of the environment it replaces. "
@@ -84,7 +87,7 @@ public class OidcProviderController {
     @PostMapping("/{id}/delete")
     public ResultVO<Void> remove(@PathVariable("id") String id, @RequestBody IdentityProof proof) {
         verify(proof);
-        oidcProviderService.remove(id);
+        oidcProviderService.remove(id, SecurityUtils.currentPrincipal().uid());
         return ok(null);
     }
 

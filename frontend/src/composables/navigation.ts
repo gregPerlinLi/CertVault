@@ -49,6 +49,15 @@ export const useNavigation = createGlobalState(() => {
     if (isAdmin.value || isSuperadmin.value) {
       const items: NavItem[] = [
         { to: "/dashboard/users", label: "nav.users", icon: "pi-users" },
+        ...(isSuperadmin.value
+          ? [
+              {
+                to: "/dashboard/groups",
+                label: "nav.groups",
+                icon: "pi-sitemap"
+              } as const
+            ]
+          : []),
         { to: "/dashboard/binding", label: "nav.binding", icon: "pi-link" },
         {
           to: "/dashboard/cross-signing",

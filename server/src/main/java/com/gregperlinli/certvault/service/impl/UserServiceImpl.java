@@ -21,6 +21,7 @@ import jakarta.annotation.Resource;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.context.annotation.Lazy;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDateTime;
@@ -56,6 +57,10 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
     @Lazy
     com.gregperlinli.certvault.oauth.OAuthGrantService oauthGrantService;
 
+    @Resource
+    @Lazy
+    com.gregperlinli.certvault.service.GroupService groupService;
+
     /**
      * End the sessions of users whose role or status changed, so the change takes effect immediately
      */
@@ -68,6 +73,11 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 passkeyService.removeAll(u.getId());
             }
         }
+    }
+
+    private UserProfileDTO withGroups(UserProfileDTO profile, User user, Map<Integer, List<String>> groups) {
+        profile.setGroups(groups.getOrDefault(user.getId(), List.of()));
+        return profile;
     }
 
     @Resource
@@ -111,7 +121,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 .eq("deleted", false);
         User user = this.getOne(queryWrapper);
         if ( user != null ) {
-            return new UserProfileDTO(user);
+            return withGroups(new UserProfileDTO(user), user, groupService.groupNames(List.of(user.getId())));
         }
         throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user does not exist.");
     }
@@ -165,6 +175,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             user.setEmailConfirmed(true);
             user.setDisplayName(displayName == null || displayName.isBlank() ? user.getUsername() : displayName);
             user.setRole(AccountTypeConstant.USER.getAccountType());
+            user.setOwnRole(user.getRole());
             user.setCreatedAt(now);
             user.setModifiedAt(now);
             user.setDeleted(false);
@@ -278,6 +289,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             passkeyService.removeAll(user.getId());
         }
         user.setModifiedAt(LocalDateTime.now());
+        // Not written: they may have changed since they were read
+        user.setRole(null);
+        user.setOwnRole(null);
         boolean ok = this.updateById(user);
         if ( ok && GenericUtils.ofNullable(updateUserProfileDTO.getNewPassword()) ) {
             // Whoever knew the old password must not stay signed in
@@ -302,8 +316,9 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         QueryWrapper<User> userQueryWrapper = new QueryWrapper<>();
         QueryUtils.users(userQueryWrapper, keyword, role, isAsc, orderBy);
         resultPage = this.page(userPage, userQueryWrapper);
+        Map<Integer, List<String>> groups = groupService.groupNames(resultPage.getRecords().stream().map(User::getId).toList());
         return new PageDTO<>(resultPage.getTotal(),
-                resultPage.getRecords().stream().map(UserProfileDTO::new).toList());
+                resultPage.getRecords().stream().map(u -> withGroups(new UserProfileDTO(u), u, groups)).toList());
     }
 
     @Override
@@ -382,6 +397,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         return true;
     }
 
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     @Override
     public Boolean updateUserRole(UpdateRoleDTO updateRoleDTO, String requestUser) throws Exception {
         if ( !GenericUtils.allOfNullable(updateRoleDTO) ) {
@@ -397,16 +413,17 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         if ( user == null ) {
             throw new ParamValidateException(ResultStatusCodeConstant.PARAM_VALIDATE_EXCEPTION.getResultCode(), "The user does not exist.");
         }
-        user.setRole(updateRoleDTO.getRole());
-        user.setModifiedAt(LocalDateTime.now());
-        boolean ok = this.updateById(user);
+        checkRole(updateRoleDTO.getRole());
+        boolean ok = this.update(new UpdateWrapper<User>().eq("id", user.getId())
+                .set("own_role", updateRoleDTO.getRole()).set("modified_at", LocalDateTime.now()));
         if ( ok ) {
+            groupService.refreshRoles(List.of(user.getId()));
             endSessionsOf(List.of(user), false);
         }
         return ok;
     }
 
-    @Transactional(rollbackFor = Exception.class)
+    @Transactional(rollbackFor = Exception.class, isolation = Isolation.READ_COMMITTED)
     @Override
     public Boolean updateUsersRole(List<UpdateRoleDTO> updateRoleDTOs, String requestUser) throws Exception {
         // 1. Parameter verification
@@ -463,14 +480,14 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
                 UpdateWrapper<User> uw = new UpdateWrapper<>();
                 uw.in("username", batchUsernames)
                         .eq("deleted", false)
-                        .set("role", entry.getKey())
+                        .set("own_role", entry.getKey())
                         .set("modified_at", LocalDateTime.now());
 
                 return update(uw);
             });
         }
-        endSessionsOf(this.list(new QueryWrapper<User>().in("username",
-                updateRoleDTOs.stream().map(UpdateRoleDTO::getUsername).toList())), false);
+        groupService.refreshRoles(existingUsers.stream().map(User::getId).toList());
+        endSessionsOf(existingUsers, false);
         return true;
     }
 
@@ -493,6 +510,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
         user.setModifiedAt(LocalDateTime.now());
         boolean ok = this.updateById(user);
         if ( ok ) {
+            groupService.forget(List.of(user.getId()));
             endSessionsOf(List.of(user), true);
         }
         return ok;
@@ -553,6 +571,7 @@ public class UserServiceImpl extends ServiceImpl<UserMapper, User> implements IU
             return update(uw);
         });
 
+        groupService.forget(existingUsers.stream().map(User::getId).toList());
         endSessionsOf(this.list(new QueryWrapper<User>().in("username", usernames)), true);
         return true;
     }

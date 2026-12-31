@@ -82,6 +82,9 @@ class OidcProviderControllerTest {
     private final AtomicReference<String> nonce = new AtomicReference<>();
     private final AtomicReference<String> credentials = new AtomicReference<>();
     private final AtomicReference<String> tokenIssuer = new AtomicReference<>();
+    /** What the user info endpoint says */
+    private final AtomicReference<String> email = new AtomicReference<>();
+    private final AtomicReference<List<String>> groups = new AtomicReference<>(List.of());
 
     @BeforeEach
     void setUp() throws Exception {
@@ -100,8 +103,9 @@ class OidcProviderControllerTest {
                 "authorization_endpoint", issuer + "/auth", "token_endpoint", issuer + "/token",
                 "userinfo_endpoint", issuer + "/userinfo", "jwks_uri", issuer + "/certs"));
         json("/realm/certs", () -> new JWKSet(key).toJSONObject());
-        json("/realm/userinfo", () -> Map.of("sub", "subject-1", "email", username + "@test.example",
-                "email_verified", true, "preferred_username", username));
+        email.set(username + "@test.example");
+        json("/realm/userinfo", () -> Map.of("sub", "subject-1", "email", email.get(),
+                "email_verified", true, "preferred_username", username, "groups", groups.get()));
         idp.createContext("/realm/token", exchange -> {
             credentials.set(exchange.getRequestHeaders().getFirst("Authorization"));
             try {
@@ -226,6 +230,40 @@ class OidcProviderControllerTest {
         assertEquals(200, code(call(HttpMethod.POST, URI + "/campus/delete", token, Map.of("password", PASSWORD))));
         assertNull(find("campus"));
         assertEquals(0, userIdentityMapper.selectCount(new QueryWrapper<UserIdentity>().eq("provider", "campus")));
+    }
+
+    @Test
+    void takesOverGroupsWhenTurnedOn() throws Exception {
+        String member = "g" + username;
+        userService.createUsers(List.of(new CreateUserDTO(member.substring(0, 9), "Member", "member-" + username + "@test.example",
+                PASSWORD, 1)));
+        String name = member.substring(0, 9);
+        email.set("member-" + username + "@test.example");
+        groups.set(List.of("/pki", "/staff"));
+        Map<String, Object> draft = draft();
+        assertEquals(200, code(save("campus", true, draft)));
+        JsonNode group = call(HttpMethod.POST, "/api/v1/superadmin/group", token, Map.of("group", Map.of("name",
+                "PKI " + username, "role", 2, "mappings", List.of(Map.of("provider", "campus", "name", "/pki")))));
+        assertEquals(200, code(group), group.toString());
+
+        assertEquals("/?oauth=success", signIn("campus").getRedirectedUrl());
+        assertEquals(1, userService.getOwnProfile(name).getRole(), "off by default");
+        draft.put("groupSync", true);
+        draft.remove("clientSecret");
+        assertEquals("groups", save("campus", false, draft).at("/data/groupClaim").asString());
+        assertEquals("/?oauth=success", signIn("campus").getRedirectedUrl());
+        assertEquals(2, userService.getOwnProfile(name).getRole());
+        assertEquals(List.of("PKI " + username), userService.getOwnProfile(name).getGroups());
+
+        groups.set(List.of("/staff"));
+        signIn("campus");
+        assertEquals(1, userService.getOwnProfile(name).getRole());
+        groups.set(List.of("/pki"));
+        signIn("campus");
+        assertEquals(2, userService.getOwnProfile(name).getRole());
+        draft.put("groupSync", false);
+        assertEquals(200, code(save("campus", false, draft)));
+        assertEquals(1, userService.getOwnProfile(name).getRole(), "nothing would end it any more");
     }
 
     @Test

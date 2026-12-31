@@ -36,6 +36,9 @@ public class AuditTargets {
     ApiTokenMapper apiTokenMapper;
 
     @Resource
+    UserGroupMapper userGroupMapper;
+
+    @Resource
     com.gregperlinli.certvault.mapper.OAuthAuthorizationMapper oauthAuthorizationMapper;
 
     /**
@@ -92,6 +95,15 @@ public class AuditTargets {
                             .select("id", "uid", "client_name").eq("id", id), false);
                     yield app == null ? AuditTarget.of(type, id)
                             : new AuditTarget(type, id, app.getClientName(), app.getUid(), Map.of());
+                }
+                case GROUP -> {
+                    UserGroup group = userGroupMapper.selectOne(new QueryWrapper<UserGroup>().eq("uuid", id), false);
+                    if ( group == null ) {
+                        yield AuditTarget.of(type, id);
+                    }
+                    Map<String, Object> attrs = new HashMap<>();
+                    attrs.put("role", group.getRole());
+                    yield new AuditTarget(type, id, group.getName(), null, attrs);
                 }
                 case NONE -> null;
             };

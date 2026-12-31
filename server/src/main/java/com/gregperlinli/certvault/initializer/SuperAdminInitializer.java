@@ -61,6 +61,7 @@ public class SuperAdminInitializer implements ApplicationRunner {
                 user.setEmail(config.getEmail());
                 user.setDisplayName(config.getDisplayName());
                 user.setRole(AccountTypeConstant.SUPERADMIN.getAccountType());
+                user.setOwnRole(user.getRole());
                 user.setCreatedAt(now);
                 user.setModifiedAt(now);
                 userService.save(user);

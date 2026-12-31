@@ -288,7 +288,7 @@ PrimeVue `Button` with the `CertVaultPreset` (`src/theme.ts`, Aura base).
 
 ### Role name
 
-Shown with `roleName(role)`, colored with `.role-2` / `.role-3`. In tables it appears as a StatusPill (Superadmin danger, Admin accent, User muted).
+Shown with `roleName(role)`, colored with `.role-2` / `.role-3`. In tables it appears as a StatusPill (Superadmin danger, Admin accent, User muted). `role` is the one in effect; when a group raises it above `ownRole`, a faint line below says so.
 
 ### Inputs / Fields
 
