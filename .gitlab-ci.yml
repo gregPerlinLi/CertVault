@@ -1,4 +1,4 @@
-image: docker.sparkcr.cn/library/ubuntu:22.04
+image: registry.gdut.edu.cn/docker/library/ubuntu:22.04
 
 stages:
   - check
@@ -23,7 +23,7 @@ cache:
 sonarqube-check-frontend:
   stage: check
   image:
-    name: docker.sparkcr.cn/sonarsource/sonar-scanner-cli:latest
+    name: registry.gdut.edu.cn/docker/sonarsource/sonar-scanner-cli:latest
     entrypoint: [""]
   tags:
     - dev
@@ -43,7 +43,7 @@ sonarqube-check-frontend:
 
 sonarqube-check-backend:
   stage: check
-  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
+  image: registry.gdut.edu.cn/docker/library/maven:3.9-eclipse-temurin-25
   tags:
     - maven
   before_script:
@@ -80,7 +80,7 @@ sonarqube-check-backend:
 github-mirror:
   stage: check
   image:
-    name: docker.sparkcr.cn/alpine/git:latest
+    name: registry.gdut.edu.cn/docker/alpine/git:latest
     entrypoint: [""]
   tags:
     - dev
@@ -105,7 +105,7 @@ github-mirror:
     - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "dev"'
 
 package-build:dev:
-  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
+  image: registry.gdut.edu.cn/docker/library/maven:3.9-eclipse-temurin-25
   stage: package-build
   tags:
     - dev
@@ -174,7 +174,7 @@ package-build:dev:
   <<: *src-changes
 
 package-build:main:
-  image: docker.sparkcr.cn/library/maven:3.9-eclipse-temurin-25
+  image: registry.gdut.edu.cn/docker/library/maven:3.9-eclipse-temurin-25
   stage: package-build
   tags:
     - dev
@@ -249,12 +249,12 @@ package-build:main:
     - main
 
 docker-build-and-push:
-  image: docker.sparkcr.cn/library/docker:24-cli
+  image: registry.gdut.edu.cn/docker/library/docker:24-cli
   stage: image-build
   tags:
     - Docker
   services:
-    - name: docker.sparkcr.cn/library/docker:24-cli
+    - name: registry.gdut.edu.cn/docker/library/docker:24-cli
   before_script:
     - echo "======================== SETUP BUILDX ENVIRONMENT =========================="
     - docker info
@@ -333,7 +333,7 @@ docker-build-and-push:
   <<: *src-changes
 
 helm-build:
-  image: docker.sparkcr.cn/dtzar/helm-kubectl:3.8.0
+  image: registry.gdut.edu.cn/docker/dtzar/helm-kubectl:3.8.0
   stage: image-build
   tags:
     - dev
@@ -403,7 +403,7 @@ release-new-version:
     - main
 
 image-sign:
-  image: docker.sparkcr.cn/library/ubuntu:22.04
+  image: registry.gdut.edu.cn/docker/library/ubuntu:22.04
   stage: signing
   tags:
     - dev
@@ -510,7 +510,7 @@ image-sign:
 
 helm-deploy:
   stage: deploy
-  image: docker.sparkcr.cn/dtzar/helm-kubectl:3.8.0
+  image: registry.gdut.edu.cn/docker/dtzar/helm-kubectl:3.8.0
   tags:
     - dev
   before_script:
